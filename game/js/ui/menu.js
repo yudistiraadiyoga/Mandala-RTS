@@ -8,7 +8,7 @@ import { MAP } from '../data/map.js';
 import { FACTIONS, CULTURES, fmod } from '../data/factions.js';
 import { UNITS_BY_CULTURE, UNITS_BY_REGION, GENERAL_UNIT, RANGED, MOUNTED } from '../data/units.js';
 import { TERRAIN, WALL_NAMES } from '../data/buildings.js';
-import { el, fmt, makeRng } from '../core/util.js';
+import { el, fmt, makeRng, VERSION } from '../core/util.js';
 import { modal, confirmBox } from './modal.js';
 import { listSaves, loadGame, deleteSave, quitApp, isDesktop } from '../storage.js';
 import { iconSVG } from './icons.js';
@@ -69,7 +69,7 @@ export class MainMenu {
         item(T("Panduan bermain"), () => this.app.showHelp()),
         item(T("Pengaturan"), () => openSettings()),
         item(T("Keluar"), async () => { if (await confirmBox(T("Keluar"), T("Keluar dari MANDALA?"), T("Keluar"))) quitApp(); })),
-      el('div', { class: 'credit' }, auto ? T("Simpanan terakhir: {0}, tahun {1}", auto.faction || '', auto.year || '?') : T("Versi 0.3")),
+      el('div', { class: 'credit' }, auto ? T("Simpanan terakhir: {0}, tahun {1}", auto.faction || '', auto.year || '?') : T("Versi {0}", VERSION)),
     );
     box.append(el('div', { class: 'lang-switch' }, ...[['en', 'English'], ['id', 'Bahasa Indonesia']].map(([k, t]) => el('button', { class: LANG === k ? 'on' : '', onclick: () => { if (LANG !== k) { setLang(k); window.dispatchEvent(new CustomEvent('mandala-lang')); } } }, t))));
     if (auto) box.querySelector('.menu-list button').append(el('small', {}, `${auto.faction || ''} ${auto.year || ''}`));

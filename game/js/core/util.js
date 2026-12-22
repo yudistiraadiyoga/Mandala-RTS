@@ -1,4 +1,5 @@
 // Small helpers shared by the whole game.
+export const VERSION = '0.4';
 import { NUM_LOCALE } from '../i18n.js';
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;

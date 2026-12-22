@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "python -m http.server 8000 --directory game",
+    "dev": "node tools/dev.mjs",
     "test": "node tests/test_traits.mjs && node tests/test_i18n.mjs && node tests/test_economy.mjs",
     "sim:battle": "node tests/sim_battle.mjs",
     "sim:campaign": "node tests/sim_campaign.mjs"

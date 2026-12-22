@@ -4,7 +4,7 @@ Dec 18, 2026 · @fefe
 
 ## Ringkasan & visi
 
-MANDALA adalah game grand strategy untuk PC dengan tampilan 2D top-down. Pemain memimpin satu kerajaan Asia mulai tahun 1405, membangun dan memperluas wilayah di peta kampanye turn-based, lalu memimpin langsung pertempuran real-time dengan formasi, moral, dan medan.
+MANDALA adalah game grand strategy untuk PC dengan tampilan 2D semi-3D (2.5D). Pemain memimpin satu kerajaan Asia mulai tahun 1405, membangun dan memperluas wilayah di peta kampanye turn-based, lalu memimpin langsung pertempuran real-time dengan formasi, moral, dan medan.
 
 **Kalimat jual:** “Total War untuk Asia — dari armada jung Majapahit sampai kavaleri stepa Mongol, dalam satu peta.”
 
@@ -13,7 +13,7 @@ MANDALA adalah game grand strategy untuk PC dengan tampilan 2D top-down. Pemain 
 1. **Asia yang beragam.** Setiap kelompok budaya bermain berbeda: gajah perang, pemanah berkuda, armada jung, prajurit samurai, meriam awal. Tidak ada faksi yang sekadar ganti warna.
 2. **Kekuasaan ala Mandala.** Kekuatan memancar dari ibu kota dan melemah di pinggiran. Upeti, vassal, dan pengaruh sama penting dengan merebut kota.
 3. **Laut dan musim.** Angin monsun menentukan kapan armada bisa berlayar. Jalur rempah dan jalur sutra menjadi urat nadi ekonomi.
-4. **Pertempuran yang terbaca.** Kamera top-down membuat keputusan taktis jelas: formasi, sayap, cadangan, moral. Kemenangan datang dari rencana, bukan klik cepat.
+4. **Pertempuran yang terbaca.** Kamera miring 2.5D dengan formasi yang jelas membuat keputusan taktis jelas: formasi, sayap, cadangan, moral. Kemenangan datang dari rencana, bukan klik cepat.
 
 ### Target & platform
 
@@ -25,12 +25,68 @@ MANDALA adalah game grand strategy untuk PC dengan tampilan 2D top-down. Pemain 
 | Durasi | Kampanye penuh 20–40 jam; satu pertempuran 10–25 menit |
 | Bahasa | Indonesia dan Inggris sejak awal |
 
-## Status prototipe (v0.3)
+## Keputusan desain inti (acuan resmi implementasi)
 
-Prototipe yang bisa dimainkan sudah ada di versi 0.3: file Mandala.exe untuk Windows 10/11, dimainkan lokal tanpa internet. Game dibuat dengan HTML5 Canvas dan JavaScript, dibungkus launcher Go yang membuka jendela aplikasi Edge dan menyimpan save di %AppData%\\MANDALA\\saves.
+Bagian ini memuat keputusan yang berlaku mulai v0.4. Jika bagian lain di dokumen ini atau di [riset mekanik Total War](total_war_mechanics_deep_dive.md) berbeda, bagian inilah yang berlaku. Rumus lengkap ada di dokumen riset; di sini hanya pilihan yang sudah diputuskan.
+
+### 1. Visual 2.5D dan gerak pasukan
+
+- Rendering pindah dari top-down datar ke **perspektif miring 2.5D**: Y-sorting, bayangan searah matahari, bukit dan tembok yang punya tinggi serta sisi depan dan atas. Acuan: *Iron Kings* (instagram.com/mjg.dev), dengan fokus pada formasi besar yang terbaca, panah dan kavaleri yang hidup, dan panji heraldik.
+- **Kota unik per budaya:** candi bentar dan pendopo (Nusantara), pagoda dan atap lengkung (Tiongkok, Korea), tenshu (Jepang), gopuram (India), kubah pirus (Persia/Timuriyah), ger dan ordu (Mongol).
+- **Prajurit berproporsi semi-3D** (kaki, badan, zirah, lengan, senjata, perisai, helm) dengan perlengkapan khas budaya: kabuto dan sashimono (Jepang), ikat kepala, mahkota, dan tameng lengkung (Nusantara), helm berjumbai dan tameng rotan (Ming, Joseon), sorban dan zirah gajah (India, Persia), topi bulu dan helm kerucut (Mongol). Panglima punya jubah, helm emas, dan pengawal berpanji.
+- **Wajib:** sprite digambar sekali ke atlas offscreen per kombinasi budaya, faksi, kelas, tier, arah, dan frame animasi. Target 60 FPS dengan ribuan prajurit.
+- **Gerak organik:** steering/flocking ditambah flow field. Barisan memutar (*wheeling*) dengan mulus, merapat saat melewati gerbang, hutan, dan sungai; kavaleri bisa *cycle charge*; pemanah berkuda menjaga jarak sambil menembak.
+
+### 2. Kesehatan dan fatalitas (gaya *Total War: Pharaoh*)
+
+| Mekanik | Keputusan |
+| --- | --- |
+| Peluang kena jarak dekat | `clamp(35% + MA_eff − MD_eff, 8%, 90%)`; MD −40% dari samping, −75% dari belakang |
+| Zirah | Menahan acak 50–100% dari nilai zirah (batas 200); kerusakan tembus zirah (AP) lewat penuh; kerusakan dasar minimal 1 |
+| Lethality | Setiap serangan dan proyektil punya peluang membunuh seketika; zirah menurunkannya, tetapi tidak pernah sampai 0% |
+| Degradasi zirah | Zirah unit terkikis selama bertempur jarak dekat atau dihujani proyektil |
+| Terjangan | Bonus meluruh linier selama 13 detik; massa menentukan peluang menjatuhkan lawan |
+| Bracing | Tombak yang siap menghapus bonus terjangan dari depan dan memantulkan sebagian kerusakannya |
+| Kelelahan | 6 tingkat, dari Fresh sampai Exhausted |
+| Moral | Rata-rata bergulir, ditambah shock, kabur berantai, dan gajah yang mengamuk |
+
+### 3. Populasi berkelas (gaya *Divide et Impera*)
+
+| Kelas | Dipakai untuk | Sifat |
+| --- | --- | --- |
+| Bangsawan / Elite | Unit tier 3 (Samurai, Bhayangkara, kavaleri bangsawan) | Tumbuh lambat; kehilangan elite terasa lama |
+| Rakyat / Warga | Milisi dan reguler (tier 1–2) | Sumber utama prajurit dan pajak |
+| Lokal taklukan / Asing | 74 pasukan khas wilayah (AOR) | Terikat pada provinsi asalnya |
+
+Rekrutmen dan pemulihan prajurit mengurangi populasi kelas terkait secara nyata.
+
+### 4. Spionase: agen di peta
+
+Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka Agama, Saudagar), bukan *undercover network* yang disarankan dokumen riset. Kuota tiap jenis dibatasi oleh bangunan dan teknologi. Rinciannya ada di bagian [Agen](#agen).
+
+### 5. Trait berbasis data
+
+- Trait faksi, bangunan awal, serta perang, vassal, dan perjanjian dagang awal ada di `game/js/data/factions.js`. Daftar efek dan trait panglima ada di `game/js/data/traits.js`. Kode simulasi tidak boleh berisi aturan untuk faksi tertentu; peristiwa sejarah di `core/events.js` adalah pengecualian.
+- Setiap faksi, termasuk faksi kecil dan faksi peristiwa, punya trait.
+- Panglima punya tiga lapis trait: **khas** (tokoh sejarah utama), **bawaan** (panglima prosedural, menurut budaya), dan **diperoleh** (dari riwayat perang).
+
+### Urutan pengerjaan
+
+| Tahap | Isi | Status |
+| --- | --- | --- |
+| 1 | Migrasi repo, trait berbasis data, konsistensi bahasa, kas AI | Selesai dikerjakan, menunggu konfirmasi |
+| 2 | Visual 2.5D, detail prajurit, gerak organik, kiting pemanah berkuda | Belum mulai; dasar sprite cache dan kiting sudah ada di v0.4 |
+| 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Belum mulai |
+| 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Belum mulai |
+| 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Belum mulai |
+
+## Status prototipe (v0.4)
+
+Prototipe yang bisa dimainkan sudah ada di versi 0.4: file Mandala.exe untuk Windows 10/11, dimainkan lokal tanpa internet. Game dibuat dengan HTML5 Canvas dan JavaScript, dibungkus launcher Go yang membuka jendela aplikasi Edge dan menyimpan save di %AppData%\\MANDALA\\saves.
 
 | Versi | Isi utama |
 | --- | --- |
+| v0.4 | Trait semua kerajaan dan panglima berbasis data; arsitektur kota dan prajurit berbeda per budaya; sprite cache; kiting pemanah berkuda; catatan kejadian mengikuti bahasa aktif; AI tidak lagi menimbun emas |
 | v0.3 | Bahasa Inggris sebagai bawaan dan Bahasa Indonesia sebagai pilihan; 74 pasukan khas di 41 wilayah ala Rome 2; 164 tokoh sejarah untuk 27 kerajaan |
 | v0.2 | Gerakan prajurit lebih halus, UI baru bergaya naskah lontar dan prada emas, musik latar per budaya, efek suara, narator dan jawaban pasukan |
 | v0.1 | Kampanye 153 provinsi dengan 12 kerajaan yang bisa dimainkan, pertempuran real-time 2D, AI, simpan/muat, pertempuran kustom |
@@ -222,6 +278,7 @@ Jarak diukur dalam giliran gerak dari ibu kota, bukan garis lurus. Jalur laut da
 
 ### Diplomasi
 
+- **Nilai kesepakatan** ditampilkan sebagai angka; kesepakatan diterima jika totalnya 0 atau lebih. *Quick Deal* menampilkan kesediaan semua faksi sekaligus, dan *Reliability* mencatat apakah sebuah faksi menepati janji.
 - Aksi: perjanjian dagang, pakta non-agresi, aliansi militer, pernikahan politik, minta atau tawarkan upeti, jadikan vassal, nyatakan perang, tawarkan damai.
 - Sikap setiap faksi terhadap pemain terlihat sebagai angka dengan daftar alasan (misalnya “+20 mitra dagang”, “−30 merebut kota kami”), supaya keputusan AI bisa dibaca.
 - **Misi upeti ke Ming:** faksi mana pun bisa mengirim misi upeti ke Ming. Hasilnya bonus dagang besar dengan Tiongkok, tetapi Wibawa sendiri turun. Ming mendapat Wibawa setiap misi yang diterima.
@@ -247,7 +304,7 @@ Ketertiban di bawah −50 memicu kerusuhan. Jika berlangsung 3 giliran, pemberon
 
 ## Pertempuran real-time
 
-Pertempuran dimainkan dari atas dengan hingga 20 unit per pihak, masing-masing berisi 40–160 prajurit. Kemenangan ditentukan oleh moral: pasukan jarang dibantai habis, mereka kabur saat semangatnya patah.
+Pertempuran dimainkan dengan kamera miring 2.5D, hingga 20 unit per pihak, masing-masing berisi 40–160 prajurit. Kemenangan ditentukan oleh moral: pasukan jarang dibantai habis, mereka kabur saat semangatnya patah.
 
 ### Alur pertempuran
 
@@ -268,6 +325,8 @@ Peta pertempuran dibuat dari medan di titik pertemuan pasukan di peta kampanye.
 | Sungai | Hanya bisa diseberangi di arungan atau jembatan |
 | Stepa dan gurun | Terbuka, ideal untuk kavaleri; stamina cepat habis di gurun |
 | Kota | Jalan sempit, tembok, menara; kavaleri lemah |
+
+Rumus tempur, kelelahan, dan moral mengikuti [Keputusan desain inti](#2-kesehatan-dan-fatalitas-gaya-total-war-pharaoh).
 
 ### Statistik unit
 
@@ -295,6 +354,7 @@ Moral punya empat tahap: **Siap**, **Goyah**, **Kabur**, dan **Bubar**. Unit yan
 ### Formasi & taktik jenderal
 
 - Formasi dasar: barisan, barisan longgar, baji untuk kavaleri, lingkaran tombak, dan kotak bertahan.
+- Mode formasi per unit: *shieldwall*, longgar, baji, dan kotak, masing-masing dengan untung dan ruginya.
 - Taktik budaya bisa dipilih saat penempatan dan memberi bonus jika pasukan ditata sesuai bentuknya. Contoh: **Supit Urang** (Jawa, menjepit dari dua sayap), **Garuda Nglayang** (Jawa, inti kuat di tengah dengan sayap lebar), dan **tulughma** (Mongol dan Timuriyah, kavaleri memutar ke belakang lawan).
 
 ### Cuaca & waktu
@@ -307,6 +367,8 @@ Moral punya empat tahap: **Siap**, **Goyah**, **Kabur**, dan **Bubar**. Unit yan
 
 - Di peta kampanye, kota yang dikepung kehabisan pangan dalam beberapa giliran dan bisa menyerah tanpa bertempur.
 - Penyerang bisa membangun tangga, pendobrak, dan menara kepung. Di Era Mesiu, meriam bisa meruntuhkan tembok.
+- **Eskalasi (ala *Attila*):** setiap giliran pengepungan menambah kelaparan dan atrisi garnisun, lalu retakan tembok, lalu kerusakan menara dan kebakaran.
+- Bentuk benteng berbeda per budaya, dan api bisa menjalar searah angin.
 - Pertahanan kota: tembok, gerbang, menara pemanah, dan titik kendali di pusat kota. Penyerang menang jika menguasai titik pusat.
 
 ### Pertempuran laut
@@ -401,16 +463,16 @@ Setiap kerajaan memiliki tokoh sejarah nyata: 164 tokoh untuk 27 kerajaan, terdi
 
 - Setiap pasukan dipimpin jenderal dengan pohon keahlian berisi tiga jalur: **Panglima** (bonus pertempuran), **Ahli logistik** (gerak dan suplai), dan **Penguasa wilayah** (ketertiban dan pajak saat menjadi gubernur).
 - Sifat didapat dari tindakan, misalnya “Penakluk Kota” setelah tiga pengepungan berhasil, atau “Pengecut” setelah sering mundur.
-- Jenderal punya nilai **Kesetiaan** dan **Ambisi**. Jenderal ambisius yang tidak setia bisa memberontak bersama pasukannya.
+- Jenderal punya nilai **Kesetiaan** dan **Ambisi**. Jenderal ambisius yang tidak setia bisa memberontak bersama pasukannya, memisahkan provinsi (*secession*), atau memicu perang saudara.
 
 ### Agen
 
 | Agen | Peran | Contoh aksi |
 | --- | --- | --- |
-| Telik sandi | Mata-mata | Mengintai, menyabotase gerbang, membunuh |
-| Duta | Diplomasi | Membuka hubungan, menyuap kota, menghasut vassal lawan |
-| Pemuka agama | Kepercayaan | Menyebarkan kepercayaan, menaikkan ketertiban |
-| Saudagar | Ekonomi | Membuka jalur dagang, menguasai sumber daya di wilayah netral |
+| Telik sandi | Mata-mata | Membuka fog of war, menyabotase gerbang dan suplai, membunuh tokoh |
+| Duta | Diplomasi | Memperbaiki hubungan, menyuap kota atau pasukan, menghasut vassal lawan |
+| Pemuka agama | Kepercayaan | Menyebarkan kepercayaan, menaikkan ketertiban, meredam pemberontakan |
+| Saudagar | Ekonomi | Membuka dan memperkuat jalur dagang, menguasai sumber daya di wilayah netral |
 
 Jumlah agen dibatasi oleh bangunan dan tingkat teknologi, supaya tidak terjadi spam agen.
 
@@ -423,6 +485,7 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - **Berbasis utilitas:** setiap giliran AI menilai pilihan (serang, bangun, bersekutu, berdagang) dengan skor, lalu memilih yang terbaik.
 - **Kepribadian faksi:** ekspansionis, pedagang, bertahan, atau oportunis. Contoh: Malaka condong pedagang, Timuriyah ekspansionis.
 - AI diplomasi memakai daftar alasan sikap yang sama dengan yang dilihat pemain, jadi keputusannya bisa dipahami.
+- AI kaya yang sudah tidak punya proyek menurunkan pajak, lalu membelanjakan emas di atas kira-kira dua giliran pendapatan untuk monumen dan perayaan (Wibawa +0,5).
 - AI menghormati Sistem Mandala: AI kerajaan besar lebih suka menjadikan kota jauh sebagai vassal.
 
 ### AI pertempuran
@@ -444,7 +507,7 @@ Bonus AI ditampilkan terbuka di menu, supaya pemain tahu persis apa yang dihadap
 
 ## UI, visual & audio
 
-Arah visualnya adalah 2D top-down yang dilukis tangan: peta kampanye bergaya peta kuno Asia, dan medan pertempuran yang mudah dibaca dari atas dengan ribuan sprite prajurit kecil.
+Arah visualnya adalah 2D semi-3D (2.5D) yang dilukis tangan: peta kampanye bergaya peta kuno Asia, dan medan pertempuran berperspektif miring yang tetap mudah dibaca dengan ribuan sprite prajurit. Rinciannya ada di [Keputusan desain inti](#1-visual-25d-dan-gerak-pasukan).
 
 ### Peta kampanye
 

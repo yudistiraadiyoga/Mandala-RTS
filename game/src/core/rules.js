@@ -323,7 +323,7 @@ const d0 = u => UNITS[u.t].men;
 // ---------- strength estimates ----------
 export function unitPower(u) {
   const d = UNITS[u.t]; if (!d) return 0;
-  const rating = d.general ? 900 : d.cost + 150;
+  const rating = d.general ? 900 : (d.cost + 150) * (d.worth || 1);
   return rating * (u.men / d.men) * (1 + 0.1 * (u.xp || 0));
 }
 export function armyPower(a) { return a.units.reduce((t, u) => t + unitPower(u), 0) * (1 + 0.06 * (a.general?.stars || 0)) + 300; }

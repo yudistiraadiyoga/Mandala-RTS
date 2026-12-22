@@ -759,6 +759,8 @@ function vrow(name, desc, prog, done) { return el('div', { class: 'vrow' + (done
 export function unitTip(d) {
   let t = T("{0} — {1}\n{2}Serang {3} · Bertahan {4} · Zirah {5} · Terjang {6} · Moral {7} · Laju {8}", d.name, CLASS_NAMES[d.cls], d.desc ? d.desc + '\n' : '', d.atk, d.def, d.arm, d.chg, d.mor, d.spd);
   if (d.range) t += T("\nJangkauan {0} · Amunisi {1}", d.range, d.ammo);
+  t += T("\nKesehatan {0} · Kerusakan {1} ({2}% tembus zirah)", d.hp, d.dmg, Math.round(d.ap * 100)); if (d.vsLarge) t += T(" · +{0} lawan kavaleri dan gajah", d.vsLarge); if (d.shield) t += T("\nPerisai menahan {0}% proyektil dari depan", Math.round(d.shield * 100));
+  if (d.range) t += T("\nProyektil {0} ({1}% tembus zirah), {2}", Math.round(d.mdmg * d.rdmg), Math.round((d.rap || 0) * 100), d.arc === 'flat' ? T("butuh garis tembak bersih") : T("melengkung melewati kawan"));
   t += T("\nPemeliharaan {0}/giliran", Math.round(d.upk * 0.55));
   return t;
 }

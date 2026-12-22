@@ -8,10 +8,14 @@ import { iconSVG, uiIcon } from '../ui/icons.js';
 import { el, clamp, fmt } from '../core/util.js';
 import { audio } from '../audio.js';
 import { K, PAD } from './projection.js';
+import { FORMATIONS, MODES, DOCTRINES, DOCTRINE_NEEDS, MORALE, MORALE_WHY, doctrinesOf } from '../data/combat.js';
+import { canForm, canMode, docBonus } from './formations.js';
+import { moraleReasons } from './morale.js';
+import { fatigueOf, chargeLeft, CHARGE_SECS } from './combat-math.js';
 import { Scene, quant } from './scene.js';
 import { resetSprites } from './sprite-cache.js';
 
-const MORALE_STATE = u => u.state === 'routing' ? T("Kabur") : u.state === 'shattered' ? T("Bubar") : u.state === 'gone' ? (u.escaped ? T("Lolos") : T("Hancur")) : u.panicT > 0 ? T("Mengamuk") : u.morale < 12 ? T("Goyah") : u.engaged.length ? T("Bertempur") : T("Siap");
+const MORALE_STATE = u => u.state === 'routing' ? T("Kabur") : u.state === 'shattered' ? T("Bubar") : u.state === 'gone' ? (u.escaped ? T("Lolos") : T("Hancur")) : u.panicT > 0 ? T("Mengamuk") : u.morale < MORALE.waver ? T("Goyah") : u.engaged.length ? T("Bertempur") : T("Siap");
 export class BattleView {
   constructor(root, setup, opts) {
     this.root = root; this.opts = opts;
@@ -64,11 +68,15 @@ export class BattleView {
       ob('widen', T("Lebarkan"), '', () => this.cmdWidth(1.25)),
       ob('narrow', T("Rapatkan"), '', () => this.cmdWidth(0.8)),
       ob('all', T("Pilih semua"), T("Ctrl+A"), () => this.selectAll()));
+    const fb = (d, fn, k) => { const b = ob(d.icon, L(d.name), d.key, fn); b.title += `\n${L(d.desc)}`; b.dataset.k = k; return b; };
+    this.formBtns = Object.keys(FORMATIONS).map(k => fb(FORMATIONS[k], () => this.cmdForm(k), k)); this.modeBtns = Object.keys(MODES).map(k => fb(MODES[k], () => this.cmdMode(k), k));
+    this.orders.prepend(this.formBox = el('div', { class: 'ob-forms' }, ...this.formBtns, ...this.modeBtns));
     this.msgs = el('div', { class: 'bhud-msgs' });
     this.tip = el('div', { class: 'bhud-tip hidden' });
     this.deployBox = el('div', { class: 'deploy-box' },
       el('h3', {}, T("Atur barisan")),
       el('p', {}, T("Pilih unit dengan klik atau tarik kotak, lalu klik kanan di dalam zona emas untuk memindahkannya. Tarik klik kanan untuk membentuk barisan.")),
+      this.docBox = el('div', { class: 'doc-box' }),
       el('button', { class: 'btn-primary', 'data-sfx': 'none', onclick: () => this.begin() }, T("Mulai pertempuran")));
     this.mini = el('canvas', { class: 'minimap', width: 220, height: 154, title: T("Klik untuk memindah kamera") });
     this.miniBase = document.createElement('canvas'); this.miniBase.width = 220; this.miniBase.height = 154;
@@ -94,7 +102,7 @@ export class BattleView {
     this.mini.addEventListener('mousedown', e => { miniGo(e); this.miniDrag = true; });
     this.mini.addEventListener('mousemove', e => { if (this.miniDrag && e.buttons & 1) miniGo(e); });
     this.mini.addEventListener('mouseup', () => { this.miniDrag = false; });
-    this.buildCards();
+    this.buildCards(); this.buildDoctrines();
     this.setSpeed(1);
   }
   destroy() {
@@ -138,6 +146,14 @@ export class BattleView {
     }
   }
 
+  // The doctrine is chosen before the battle: the army lines up in its shape and keeps the bonus while its conditions hold.
+  buildDoctrines() {
+    const sd = this.sim.sides[this.player], list = doctrinesOf(sd.culture); this.docBox.innerHTML = ''; if (!list.length) return;
+    const btn = (k, name) => el('button', { class: 'doc-btn' + ((sd.doctrine || null) === k ? ' on' : ''), onclick: () => { this.sim.setDoctrine(this.player, k); this.buildDoctrines(); } }, name), D = DOCTRINES[sd.doctrine];
+    this.docBox.append(el('div', { class: 'doc-h' }, T("Taktik pasukan")), el('div', { class: 'doc-row' }, btn(null, T("Tanpa taktik")), ...list.map(k => btn(k, L(DOCTRINES[k].name)))));
+    if (D) this.docBox.append(el('p', {}, L(D.desc)), el('ul', {}, ...D.needs.map(n => el('li', {}, L(DOCTRINE_NEEDS[n])))), el('div', { class: 'doc-gain' }, doctrineGain(D)));
+  }
+
   // ---------- controls ----------
   setSpeed(i) { this.paused = i === 0; if (i > 0) this.speed = i; this.speedBtns.forEach((b, k) => b.classList.toggle('on', k === (this.paused ? 0 : this.speed))); }
   begin() {
@@ -151,6 +167,13 @@ export class BattleView {
   cmdRun() { const s = this.selected(); if (!s.length) return; const v = !s.every(u => u.run); s.forEach(u => u.run = v); if (v) audio.ack('run'); }
   cmdHalt() { const s = this.selected(); s.forEach(u => this.sim.orderHalt(u)); if (s.length) audio.ack('halt'); }
   cmdFire() { const s = this.selected(); const v = !s.every(u => u.fireAtWill); s.forEach(u => u.fireAtWill = v); }
+  cmdForm(k) { const s = this.selected().filter(u => canForm(u, k)); if (!s.length) return; const v = s.every(u => u.form === k) ? 'line' : k; s.forEach(u => this.sim.orderForm(u, v)); audio.ack('halt'); this.updateForms(); }
+  cmdMode(k) { const s = this.selected().filter(u => canMode(u, k)); const v = !s.every(u => u[k]); s.forEach(u => this.sim.orderMode(u, k, v)); this.updateForms(); }
+  updateForms() {
+    const s = this.selected();
+    for (const b of this.formBtns) { const k = b.dataset.k, can = s.filter(u => canForm(u, k)); b.disabled = !can.length; b.classList.toggle('on', can.length > 0 && can.every(u => u.form === k)); }
+    for (const b of this.modeBtns) { const k = b.dataset.k, can = s.filter(u => canMode(u, k)); b.disabled = !can.length; b.classList.toggle('on', can.length > 0 && can.every(u => u[k])); }
+  }
   cmdWidth(f) { for (const u of this.selected()) { this.sim.setFiles(u, u.files * f); if (this.sim.phase === 'deploy') this.sim.snapSoldiers(u); } }
   askRetreat() {
     if (this.sim.over) return;
@@ -210,8 +233,9 @@ export class BattleView {
     if (u && e.target === this.canvas) {
       this.tip.classList.remove('hidden');
       this.tip.style.left = (this.mouse.x + 16) + 'px'; this.tip.style.top = (this.mouse.y + 12) + 'px';
-      const mf = u.state === 'ready' ? clamp(u.morale / 60, 0, 1) : 0;
-      this.tip.innerHTML = T("<b>{0}</b><div class=\"dim\">{1}, {2}</div>\n        <div class=\"tip-row\"><span>Prajurit</span><b>{3} / {4}</b></div>\n        <div class=\"tip-row\"><span>Moral</span><b>{5}</b></div><div class=\"tip-bar\"><i style=\"width:{6}%\"></i></div>\n        {7}", u.name, CLASS_NAMES[u.cls], this.sim.sides[u.side].name, u.mount === 'ele' ? u.men + T(" gajah") : u.men, u.startMen, MORALE_STATE(u), Math.round(mf * 100), u.def.range ? T("<div class=\"tip-row\"><span>Amunisi</span><b>{0}</b></div>", u.ammo) : '') + (u.isGen ? genTraitHtml(u) : '');
+      this.tip.innerHTML = unitTip(this, u);
+      const H = this.tip.offsetHeight, W = this.tip.offsetWidth; // keep the long card on the screen
+      if (this.mouse.y + 12 + H > this.H - 6) this.tip.style.top = Math.max(6, this.H - 6 - H) + 'px'; if (this.mouse.x + 16 + W > this.W - 6) this.tip.style.left = (this.mouse.x - 12 - W) + 'px';
     } else this.tip.classList.add('hidden');
   }
   onMouseUp(e) {
@@ -286,6 +310,8 @@ export class BattleView {
     else if (k === 'r') this.cmdRun();
     else if (k === 'h') this.cmdHalt();
     else if (k === 'f') this.cmdFire();
+    else if (FORM_KEYS[k]) this.cmdForm(FORM_KEYS[k]);
+    else if (MODE_KEYS[k]) this.cmdMode(MODE_KEYS[k]);
     else if (k === 'escape') this.sim.units.forEach(u => u.selected = false);
     else if (k === 'a' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); this.selectAll(); }
   }
@@ -423,7 +449,13 @@ export class BattleView {
     }
     const recent = S.messages.slice(-5);
     this.msgs.innerHTML = recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(1 - (S.time - m.t) / 30, 0.2, 1), m.text)).join('');
+    this.updateForms(); this.updateDoctrine();
     this.drawMinimap();
+  }
+  updateDoctrine() {
+    const sd = this.sim.sides[this.player], D = DOCTRINES[sd.doctrine]; if (!this.docEl) this.wrap.append(this.docEl = el('div', { class: 'bhud-doc hidden' }));
+    this.docEl.classList.toggle('hidden', !D || this.sim.phase !== 'battle'); if (!D || !sd.docNeeds) return;
+    this.docEl.innerHTML = `<b>${L(D.name)}</b> <span class="num">${Math.round((sd.docPower || 0) * 100)}%</span><div class="tip-bar"><i style="width:${(sd.docPower || 0) * 100}%"></i></div>${D.needs.map((n, i) => `<div class="doc-need${sd.docNeeds[i] ? ' ok' : ''}">${L(DOCTRINE_NEEDS[n])}</div>`).join('')}`;
   }
   drawMinimap() {
     const g = this.mini.getContext('2d'), W = 220, H = 154, sx = W / TR.BW, sy = H / TR.BH;
@@ -456,6 +488,40 @@ export class BattleView {
   }
 }
 const TR_NAMES = { sawah: T("Sawah"), dataran: T("Dataran"), rawa: T("Rawa"), bukit: T("Perbukitan"), hutan: T("Hutan"), gurun: T("Gurun"), stepa: T("Stepa"), gunung: T("Pegunungan") };
+
+const FORM_KEYS = Object.fromEntries(Object.keys(FORMATIONS).filter(k => FORMATIONS[k].key).map(k => [FORMATIONS[k].key.toLowerCase(), k]));
+const MODE_KEYS = Object.fromEntries(Object.keys(MODES).map(k => [MODES[k].key.toLowerCase(), k]));
+const sign = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v));
+const row = (name, val, cls = '') => `<div class="tip-row"><span>${name}</span><b class="${cls}">${val}</b></div>`;
+const GROUPS = () => ({ all: T("Semua unit"), wings: T("Sayap"), centre: T("Inti barisan"), foot: T("Infanteri"), mounted: T("Pasukan berkuda"), shoot: T("Penembak") });
+const GAINS = () => ({ atk: T("serang"), def: T("bertahan"), chg: T("terjangan"), mor: T("moral") });
+function doctrineGain(D) { return Object.entries(D.bonus).map(([g, b]) => `${GROUPS()[g]}: ${Object.entries(b).map(([k, v]) => k === 'reload' ? T("isi ulang {0}%", sign((v - 1) * 100)) : `${GAINS()[k]} ${sign(v)}`).join(', ')}`).join(' · '); }
+
+// Everything the battle rules know about one unit, taken from the same functions that the simulation uses.
+function unitTip(v, u) {
+  const S = v.sim, F = fatigueOf(u.fatigue), out = u.state === 'ready', bar = (p, c = '') => `<div class="tip-bar"><i style="width:${Math.round(p)}%${c ? `;background:${c}` : ''}"></i></div>`, tags = [];
+  if (out && u.form !== 'line') tags.push([L(FORMATIONS[u.form].name), u.formT > 0 ? 'dim' : 'good']);
+  if (out && u.chargeT < CHARGE_SECS && u.chargePow > 0 && u.engaged.length) tags.push([T("Terjangan {0}%", Math.round(chargeLeft(u.chargeT) * u.chargePow * 100)), 'good']);
+  if (out && S.phase === 'battle' && (u.cls === 'spear' || u.form === 'square') && u.stillT >= 2.5 && !u.engaged.length) tags.push([T("Siap menahan terjangan"), 'good']);
+  if (u.rearT > 0) tags.push([T("Diserang dari belakang"), 'bad']); else if (u.flankedT > 0) tags.push([T("Diserang dari samping"), 'bad']);
+  if (u.down > 0.1) tags.push([T("Barisan tergilas"), 'bad']);
+  if (u.noSight) tags.push([T("Garis tembak terhalang"), 'bad']);
+  if (u.skirmish) tags.push([L(MODES.skirmish.name), 'dim']); if (u.guard) tags.push([L(MODES.guard.name), 'dim']);
+  let h = `<b>${u.name}</b><div class="dim">${CLASS_NAMES[u.cls]}, ${S.sides[u.side].name}</div>`;
+  if (tags.length) h += `<div class="tip-tags">${tags.map(([t, c]) => `<i class="${c}">${t}</i>`).join('')}</div>`;
+  h += row(T("Prajurit"), `${u.mount === 'ele' ? T("{0} gajah", u.men) : u.men} / ${u.startMen}`) + row(T("Kelelahan"), L(F.name), u.fatigue > 0.52 ? 'bad' : '') + bar(100 - u.fatigue * 100, u.fatigue > 0.72 ? '#e0702a' : u.fatigue > 0.32 ? '#e8c04a' : '');
+  const arm = Math.round(S.armorOf(u)); h += row(T("Zirah"), arm < Math.round(u.arm) ? T("{0} dari {1}", arm, Math.round(u.arm)) : arm, u.wear > 0.2 ? 'bad' : '');
+  if (u.def.range) h += row(T("Amunisi"), u.ammo, u.ammo <= 3 ? 'bad' : '');
+  const foe = out && u.engaged.length ? u.meleeTarget : null, shot = !foe && out ? u.rangedTarget : null;
+  if (foe && foe.state !== 'gone') { const m = S.meleeOdds(u, foe); h += `<div class="tip-sec">${T("Melawan {0}", foe.name)}</div>` + row(T("Peluang kena"), Math.round(m.hit * 100) + '%') + row(T("Serang lawan tahan"), `${Math.round(m.atk)} : ${Math.round(m.def)}`) + row(T("Kerusakan per pukulan"), Math.round(m.dmg)) + (m.charge >= 1 ? row(T("Bonus terjangan"), sign(m.charge), 'good') : '') + (m.plus ? row(T("Bonus jenis musuh"), sign(m.plus), 'good') : ''); }
+  if (shot) { const o = S.shotOdds(u, shot); h += `<div class="tip-sec">${T("Menembak {0}", shot.name)}</div>` + row(T("Peluang kena per tembakan"), Math.round(o.p * 100) + '%') + (o.block ? row(T("Ditangkis perisai"), Math.round(o.block * 100) + '%', 'bad') : ''); }
+  const atk = docBonus(S, u, 'atk'), def = docBonus(S, u, 'def'); if (Math.abs(atk) + Math.abs(def) >= 1) h += row(L(DOCTRINES[S.sides[u.side].doctrine].name), [atk >= 1 ? `${GAINS().atk} ${sign(atk)}` : '', def >= 1 ? `${GAINS().def} ${sign(def)}` : ''].filter(Boolean).join(', '), 'good');
+  if (u.state !== 'gone') {
+    const why = u.why || moraleReasons(S, u, S.units.find(g => g.side === u.side && g.isGen && g.state === 'ready'));
+    h += `<div class="tip-sec">${T("Moral")}: ${MORALE_STATE(u)} (${Math.round(u.morale)})</div>` + bar(out ? clamp(u.morale / 60, 0, 1) * 100 : 0) + '<div class="tip-why">' + Object.keys(MORALE_WHY).filter(k => Math.abs(why[k] || 0) >= 0.5).map(k => `<span>${L(MORALE_WHY[k])}</span><b class="${k === 'base' ? '' : why[k] > 0 ? 'good' : 'bad'}">${k === 'base' ? Math.round(why[k]) : sign(why[k])}</b>`).join('') + '</div>';
+  }
+  return h + (u.isGen ? genTraitHtml(u) : '');
+}
 
 // The commander's traits, for the bodyguard unit's tooltip and card.
 function genTraitLines(u) { return (u.src.genTraits || []).filter(id => GEN_TRAITS[id]).map(id => `${L(GEN_TRAITS[id].name)}: ${fxLines(GEN_TRAITS[id].fx).join(', ')}`); }

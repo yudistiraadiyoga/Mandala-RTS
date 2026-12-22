@@ -6,6 +6,27 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Pertempuran taktis (Tahap 3)
+
+- Setiap pukulan dan proyektil dihitung sendiri: peluang kena, zirah yang menahan 50–100% nilainya, kerusakan tembus zirah, dan peluang membunuh seketika. Tiap prajurit punya kesehatan, dan zirah unit aus selama bertempur.
+- Diserang dari samping atau belakang kini mengurangi pertahanan (40% dan 75%), bukan menambah kerusakan.
+- Terjangan meluruh selama 13 detik dan bisa menjatuhkan barisan depan. Tombak yang siap menghapus bonus penunggang dari depan dan memantulkan sebagian.
+- Senapan dan meriam butuh garis tembak bersih; panah melengkung melewati kawan. Perisai menahan 35% atau 55% proyektil, hanya dari depan.
+- Enam tingkat kelelahan. Moral bergerak perlahan menurut daftar alasan yang terlihat di tooltip, dan pasukan yang kabur dua kali bubar.
+- Formasi: dinding perisai/tombak (T), longgar (L), baji (B), kotak berongga (K), ditambah mode jaga jarak (J) dan jaga posisi (G).
+- Lima taktik pasukan: Supit Urang, Garuda Nglayang, Tulughma, Tembok Perisai & Busur Silang, Serbuan Samurai & Yari.
+- AI memakai formasi dan taktik yang sama, dan membentuk lingkaran saat melawan pasukan berkuda.
+- Panah yang meleset ke tengah pertarungan bisa mengenai kawan. Pasukan yang kabur mencari jalan memutari tembok dan sungai, tidak lagi tersangkut.
+- Serangan yang diperintahkan selalu diakhiri lari dan terjangan. Perintah pemain mengalahkan mode jaga jarak.
+- Jika 45 detik tidak ada korban, AI berhenti mengitari lawan dan menyerbu.
+- Hasil otomatis memperhitungkan kecocokan senjata, dan bobot tiap jenis pasukan diambil dari pertempuran simulasi.
+
+| Keseimbangan (AI lawan AI) | Sebelum Tahap 3 | Sesudah |
+| --- | --- | --- |
+| Mongol menyerang Ming di stepa | 1 dari 12 | 8 dari 12 |
+| Majapahit menyerang Ayutthaya di sawah | 0 dari 8 | 6 dari 8 |
+| Hasil otomatis menebak pemenang simulasi, 130 pertempuran acak | tidak diukur | 82% |
+
 ### Tampilan 2.5D dan gerak pasukan (Tahap 2)
 
 - Medan pertempuran dan peta kampanye kini miring: bukit punya tinggi, prajurit bisa berdiri di belakang tembok dan pohon, dan semua bayangan jatuh searah matahari.

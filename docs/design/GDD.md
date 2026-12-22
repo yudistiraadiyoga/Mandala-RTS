@@ -76,7 +76,7 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | --- | --- | --- |
 | 1 | Migrasi repo, trait berbasis data, konsistensi bahasa, kas AI | Selesai dikerjakan, menunggu konfirmasi |
 | 2 | Visual 2.5D, detail prajurit, gerak organik, kiting pemanah berkuda | Selesai dikerjakan, lolos gerbang uji |
-| 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Belum mulai |
+| 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Selesai dikerjakan, lolos gerbang uji |
 | 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Belum mulai |
 | 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Belum mulai |
 
@@ -330,7 +330,14 @@ Rumus tempur, kelelahan, dan moral mengikuti [Keputusan desain inti](#2-kesehata
 
 ### Statistik unit
 
-Setiap unit punya: serangan jarak dekat, pertahanan, daya hantam, zirah, kerusakan senjata (biasa dan tembus zirah), jangkauan dan amunisi, kecepatan, stamina, dan moral.
+Setiap unit punya: serangan jarak dekat, pertahanan, daya hantam, zirah, kerusakan senjata (biasa dan tembus zirah), jangkauan dan amunisi, kecepatan, stamina, dan moral. Tiap prajurit punya kesehatan sendiri, dan tiap senjata punya peluang membunuh seketika serta jeda antarpukulan. Tombak mendapat +20 serangan dan kerusakan lawan kavaleri dan gajah.
+
+### Proyektil
+
+- Sebaran tembakan membesar menurut jarak dan mengecil menurut akurasi, dihitung dari luas dan jarak kalibrasi tiap senjata.
+- Perisai ringan menahan 35% proyektil, perisai berat 55%. Hanya dari depan, dan tidak berlaku untuk meriam dan roket.
+- Panah, busur silang, dan roket melengkung melewati kawan. Senapan dan meriam menembak datar: bukit, tembok, atau kawan di garis tembak menahannya. Proyektil yang meleset ke tengah pertarungan jarak dekat kadang mengenai kawan.
+- Penunggang yang bergerak, hutan, dan barisan longgar mengurangi peluang kena.
 
 ### Hubungan antarunit
 
@@ -351,11 +358,30 @@ Moral punya empat tahap: **Siap**, **Goyah**, **Kabur**, dan **Bubar**. Unit yan
 | Unit elite atau berpengalaman | Unit kawan di dekatnya kabur |
 | Lawan mulai kabur | Kelelahan dan korban besar |
 
+Unit goyah saat moral di bawah 12, lalu kabur setelah 8 detik berturut-turut di bawah 0 atau seketika saat jatuh di bawah −22. Setiap kali dihimpun kembali, moral dasarnya turun 10; kabur kedua kalinya berarti bubar.
+
 ### Formasi & taktik jenderal
 
-- Formasi dasar: barisan, barisan longgar, baji untuk kavaleri, lingkaran tombak, dan kotak bertahan.
-- Mode formasi per unit: *shieldwall*, longgar, baji, dan kotak, masing-masing dengan untung dan ruginya.
-- Taktik budaya bisa dipilih saat penempatan dan memberi bonus jika pasukan ditata sesuai bentuknya. Contoh: **Supit Urang** (Jawa, menjepit dari dua sayap), **Garuda Nglayang** (Jawa, inti kuat di tengah dengan sayap lebar), dan **tulughma** (Mongol dan Timuriyah, kavaleri memutar ke belakang lawan).
+| Formasi | Untuk | Untung | Rugi |
+| --- | --- | --- | --- |
+| Dinding perisai/tombak | Tombak dan infanteri berperisai | Bertahan +15, tangkis +20%, siap tombak ×2 | Sangat lambat, tidak bisa lari |
+| Barisan longgar | Semua kecuali gajah dan meriam | Korban proyektil turun 30–60% | Bertahan −8, serang −6, terjangan yang diterima +30% |
+| Baji | Kavaleri | Terjangan +25% | Bertahan −6 |
+| Kotak berongga | Infanteri jarak dekat | Tidak punya samping atau belakang | Tidak bergerak (perintah jalan atau serang membukanya menjadi barisan), lebih mudah kena proyektil |
+
+Dua saklar bisa dipakai bersama formasi: **Jaga jarak** (penembak mundur sendiri lalu menembak lagi) dan **Jaga posisi** (tidak mengejar yang kabur).
+
+Taktik budaya dipilih saat penempatan. Pasukan langsung ditata menurut bentuknya, dan bonusnya tumbuh selama posisi unit yang sebenarnya memenuhi semua syarat.
+
+| Taktik | Budaya | Syarat | Bonus penuh |
+| --- | --- | --- | --- |
+| Supit Urang | Nusantara | Dua sayap lebih maju dari inti yang berisi dua infanteri | Sayap: serang +7, terjangan +8, moral +4. Inti: bertahan +7, moral +5 |
+| Garuda Nglayang | Nusantara | Sayap lebar, sepertiga kekuatan di inti, panglima di inti | Inti: serang +5, bertahan +5, moral +6. Sayap: bertahan +5, moral +4 |
+| Tulughma | Stepa, Persia | Tiga unit berkuda, sayap lebar, dua unit melewati garis lawan | Berkuda: serang +6, terjangan +8, moral +5. Isi ulang −12% |
+| Tembok Perisai & Busur Silang | Tiongkok, Korea | Dua penembak di belakang barisan infanteri yang rapat | Infanteri: bertahan +5, moral +4. Penembak: isi ulang −14%, moral +4 |
+| Serbuan Samurai & Yari | Jepang | Ada yari, infanteri rapat, separuhnya menyerang serentak | Infanteri: serang +6, terjangan +12, moral +6 |
+
+Asia Tenggara daratan dan India belum punya taktik.
 
 ### Cuaca & waktu
 
@@ -378,7 +404,7 @@ Moral punya empat tahap: **Siap**, **Goyah**, **Kabur**, dan **Bubar**. Unit yan
 
 ### Penyelesaian otomatis
 
-Pertempuran bisa diselesaikan otomatis. Hasil dihitung dari kekuatan unit, kemampuan jenderal, medan, dan sedikit unsur acak. Hasil otomatis sedikit lebih buruk daripada bermain bagus secara manual, agar memimpin langsung tetap bernilai.
+Pertempuran bisa diselesaikan otomatis. Hasil dihitung dari kekuatan unit (biaya kali bobot kelas `worth`, disetel dari 260 pertempuran simulasi), kecocokan senjata kedua pihak (memakai rata-rata rumus tempur yang sama, dibatasi ×0,75–1,33), kemampuan jenderal, medan, dan sedikit unsur acak. Hasil otomatis sedikit lebih buruk daripada bermain bagus secara manual, agar memimpin langsung tetap bernilai.
 
 ## Roster unit
 
@@ -493,7 +519,9 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - **Lapis komandan** memilih rencana sesuai komposisi pasukan dan medan: menahan garis, menjepit dari sayap, menunggu pemanah melemahkan lawan, atau mundur.
 - **Lapis unit** memakai behavior tree: mempertahankan formasi, menghindari tombak jika kavaleri, melindungi jenderal.
 - AI mengenali bahaya khusus, misalnya menjauhkan gajah dari meriam.
-- **Pasukan berkuda** (Mongol, Timuriyah): pemanah berkuda mengitari lawan di luar jangkauan tombak, kavaleri berat menunggu di belakang mereka sampai ada sasaran yang lepas dari barisan, dan semuanya menyerbu sekitar 75 detik setelah panah habis.
+- AI memilih taktik budaya menurut komposisinya, memasang dinding tombak saat kavaleri mendekat, melonggarkan barisan saat dihujani panah, dan mencari celah tembak untuk senapan dan meriam.
+- **Melawan pasukan berkuda,** infanteri tidak mengejar. Pasukan membentuk lingkaran: tombak, perisai, dan senapan di luar, pemanah di dalam pada sisi yang terancam, kavaleri sendiri sebagai cadangan.
+- **Pasukan berkuda** (Mongol, Timuriyah): pemanah berkuda mengitari lawan di luar jangkauan tombak, kavaleri berat menunggu di belakang mereka sampai ada sasaran yang lepas dari barisan, dan semuanya menyerbu sekitar 30 detik setelah panah habis, atau lebih awal bila tiga dari sepuluh pemanahnya sudah gugur.
 
 ### Tingkat kesulitan
 

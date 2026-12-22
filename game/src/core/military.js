@@ -6,6 +6,7 @@ import { FIG } from '../data/figures.js';
 import * as R from './rules.js';
 import { createArmy, generalName, maxMoves, addMem } from './state.js';
 import { makeRng, clamp } from './util.js';
+import { matchup } from '../battle/combat-math.js';
 import { figureFalls, realmCount } from './figures.js';
 import { newGeneral, generalFx, generalTraits, battleFx, recordBattle } from './generals.js';
 import { GEN_TRAITS } from '../data/traits.js';
@@ -167,6 +168,9 @@ export function autoResolve(s, b, rngSeed) {
   const sides = battleSides(s, b);
   const pw = list => list.reduce((t, u) => t + R.unitPower(u), 0);
   let pa = pw(sides.att), pd = pw(sides.def);
+  // which weapons meet which bodies: the averages of the battle formulas, within limits so that numbers still count most
+  const types = list => list.filter(u => UNITS[u.t]).map(u => ({ d: UNITS[u.t], men: u.men }));
+  if (sides.att.length && sides.def.length) pa *= clamp(Math.sqrt(matchup(types(sides.att), types(sides.def))), 0.75, 1.33);
   // modifiers
   const TX = b.terrain;
   const defGen = sides.def.find(u => u.general)?.genFx || {};

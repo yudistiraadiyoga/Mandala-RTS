@@ -3,6 +3,8 @@
 // Pure simulation code: no DOM, no randomness.
 import * as TR from './terrain.js';
 import { clamp } from '../core/util.js';
+import { fatigueOf } from './combat-math.js';
+import { FORMATIONS } from '../data/combat.js';
 
 const TAU = Math.PI * 2;
 export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -59,7 +61,8 @@ export function advance(sim, u, dt) {
   const T = sim.T, def = u.def;
   if (u.aboutT > 0) { u.aboutT -= dt; u.speedNow = 0; return; }
   const [wx, wy] = u.path[0], last = u.path.length === 1, dx = wx - u.x, dy = wy - u.y, dist = Math.hypot(dx, dy);
-  if (dist < (last ? 5 : 16)) { u.path.shift(); if (!u.path.length && u.order?.type === 'move') u.order = null; return; }
+  // a corner is cut only when the next leg is open from here; otherwise it is walked to the end
+  if (dist < (last ? 5 : 3) || (!last && dist < 16 && TR.lineFree(T, u.x, u.y, u.path[1][0], u.path[1][1]))) { u.path.shift(); if (!u.path.length && u.order?.type === 'move') u.order = null; return; }
   const want = Math.atan2(dy, dx), da = angDiff(u.a, want), ux = dx / dist, uy = dy / dist;
   const fin = u.path[u.path.length - 1], left = last ? dist : dist + Math.hypot(fin[0] - wx, fin[1] - wy);
   // short moves are made in step without turning the front: to the side, or backwards
@@ -72,7 +75,7 @@ export function advance(sim, u, dt) {
     const e = angDiff(u.a, want); dir = u.a + clamp(e, -0.7, 0.7); // the block may drift obliquely while it wheels
     slow = Math.abs(e) > 1.1 ? 0.22 : 1 - Math.abs(e) * 0.55;
   }
-  let spd = (u.run ? def.spd : def.spd * 0.55) * (1 - 0.35 * u.fatigue) * TR.speedMul(T, u.x, u.y, u.mount) * slow; const acc = ACCEL[u.mount];
+  let spd = (u.run ? def.spd : def.spd * 0.55) * fatigueOf(u.fatigue).spd * (FORMATIONS[u.form]?.spd || 1) * TR.speedMul(T, u.x, u.y, u.mount) * slow; const acc = ACCEL[u.mount];
   if (u.order?.type !== 'attack') spd = Math.min(spd, Math.max(10, Math.sqrt(3 * acc * left))); // ease in to the final position
   u.speedNow += clamp(spd - u.speedNow, -acc * 2.5 * dt, acc * dt);
   const step = Math.min(dist, Math.max(4, u.speedNow) * dt), cx = Math.cos(dir), cy = Math.sin(dir);
@@ -81,7 +84,8 @@ export function advance(sim, u, dt) {
   if (dist > 30 && u.order?.type !== 'attack' && u.files === (u.wantFiles || u.files)) { const s = sidestep(sim, u, cx, cy) * Math.min(step, 14 * dt); nx -= cy * s; ny += cx * s; }
   if (sim.blocked(u.x, u.y, nx, ny)) { // drifting into a wall: go straight for the waypoint, then slide along
     nx = u.x + ux * step; ny = u.y + uy * step;
-    if (sim.blocked(u.x, u.y, nx, ny)) { if (!sim.blocked(u.x, u.y, nx, u.y)) ny = u.y; else if (!sim.blocked(u.x, u.y, u.x, ny)) nx = u.x; }
+    if (sim.blocked(u.x, u.y, nx, ny)) { if ((u.slide = (u.slide || 0) + 1) % 12 === 0) { u.path = TR.planPath(T, u.x, u.y, fin[0], fin[1]); return; } // rubbing along an obstacle: the way was cut too short
+      if (!sim.blocked(u.x, u.y, nx, u.y)) ny = u.y; else if (!sim.blocked(u.x, u.y, u.x, ny)) nx = u.x; }
   }
   if (sim.blocked(u.x, u.y, nx, ny)) {
     u.stuck = (u.stuck || 0) + 1; u.path = TR.planPath(T, u.x, u.y, fin[0], fin[1]);

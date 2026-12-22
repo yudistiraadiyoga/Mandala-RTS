@@ -72,12 +72,41 @@ Hasil akhir untuk `nus_tombak`:
 ```js
 { id: 'nus_tombak', culture: 'nusantara', cls: 'spear', tier: 2, mount: 'foot', men: 120,
   atk: 24, def: 40, chg: 8, arm: 25, ap: 0.1, mor: 45, spd: 26, cost: 450, upk: 90,
-  antiCav: 18, files: 30, shield: 0.3, shieldType: 'tameng', req: ['barak', 2], res: [] }
+  files: 30, shield: 0.35, shieldType: 'tameng', req: ['barak', 2], res: [],
+  hp: 100, dmg: 27, every: 4.8, leth: 0.05, mass: 1.1, vsLarge: 20 }
 ```
+
+| Kunci tempur | Arti |
+| --- | --- |
+| `hp`, `dmg`, `every` | Kesehatan satu prajurit, kerusakan per pukulan, detik antarpukulan |
+| `ap`, `rap` | Bagian kerusakan yang menembus zirah: jarak dekat, proyektil |
+| `leth`, `mleth` | Peluang pukulan atau proyektil yang kena membunuh seketika, sebelum zirah |
+| `mass` | Berat saat menerjang dan diterjang |
+| `vsLarge`, `vsInf` | Tambahan serangan dan kerusakan lawan kavaleri/gajah, atau lawan infanteri |
+| `sweep` | Berapa orang disapu sekali ayun (gajah) |
+| `mdmg` × `rdmg` | Kerusakan proyektil: nilai kelas dikali pengali unit |
+| `calA`, `calD` | Jari-jari sebaran pada jarak kalibrasi |
+| `worth` | Hasil nyata tiap keping emas menurut simulasi; hanya dipakai `unitPower()` (hasil otomatis dan taksiran AI), bukan pertempuran |
+| `arc` | `'high'` melengkung melewati kawan, `'flat'` butuh garis tembak |
+| `bodies` | Berapa orang ditembus satu peluru meriam |
+
+Nilai per kelas ada di `COMBAT`, di berkas yang sama.
 
 `cls` menentukan nilai dasar di `BASE`, `tier()` menaikkannya, dan baris unit menulis selisihnya saja. `ap` = bagian kerusakan yang menembus zirah, `files` = lebar barisan, `req` = bangunan dan tingkatnya, `res` = sumber daya yang dibutuhkan.
 
-`shield` = bagian proyektil dari depan yang ditahan. `shieldType` = bentuknya di gambar, diisi otomatis menurut budaya atau wilayah: `tameng` (Nusantara), `salawaku` (Maluku), `talawang` (Kalimantan), `dang` (Asia Tenggara daratan, Stepa), `rotan` (Tiongkok, Korea), `dhal` (India, Persia). Unit yang disebut berperisai wajib punya `shield`; `tests/sim/test_movement.mjs` memeriksanya.
+`shield` = bagian proyektil dari depan yang ditahan: `LIGHT` 0,35 atau `HEAVY` 0,55. `shieldType` = bentuknya di gambar, diisi otomatis menurut budaya atau wilayah: `tameng` (Nusantara), `salawaku` (Maluku), `talawang` (Kalimantan), `dang` (Asia Tenggara daratan, Stepa), `rotan` (Tiongkok, Korea), `dhal` (India, Persia). Unit yang disebut berperisai wajib punya `shield`; `tests/sim/test_movement.mjs` memeriksanya.
+
+## Aturan tempur: `game/src/data/combat.js`
+
+| Isi | Arti |
+| --- | --- |
+| `FATIGUE` | Enam tingkat: `from` (0–1), nama, pengali `spd atk def arm chg rel`, dan `mor` yang ditambahkan |
+| `TIRE` | Lelah yang bertambah atau hilang per detik menurut kegiatan dan medan |
+| `FORMATIONS`, `MODES` | Tombol (`key`), ikon, nama, `for(def)` = unit yang boleh, dan efeknya |
+| `DOCTRINES` | `cultures`, `needs` (kunci `DOCTRINE_NEEDS`, dinilai di `battle/formations.js`), `bonus` per kelompok unit |
+| `MORALE`, `MORALE_WHY` | Ambang moral, dan nama setiap alasan yang tampil di tooltip |
+
+Doktrin baru cukup satu baris di `DOCTRINES` selama syaratnya sudah ada di `NEEDS`.
 
 ## Unit khas wilayah: `ru()` di `game/src/data/units.js`
 
@@ -138,6 +167,7 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | `node tests/sim/test_traits.mjs` | Semua faksi punya trait, semua efek dipakai kode |
 | `node tests/sim/test_i18n.mjs` dan `node scripts/check-i18n.mjs` | Kedua bahasa terisi, tidak ada id mati di tabel terjemahan |
 | `node tests/sim/test_movement.mjs` | Wheeling, balik kanan, lewat gerbang, kiting, dan data perisai |
+| `node tests/sim/test_combat.mjs` | Rumus tempur lawan hitungan tangan, angka tempur semua unit, dan adegan uji (bracing, longgar, perisai, garis tembak, amuk, moral, doktrin) |
 | `npm run check:headless` | State bolak-balik lewat JSON tanpa berubah |
 
 ## Rencana yang belum ada

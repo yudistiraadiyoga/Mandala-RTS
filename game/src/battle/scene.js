@@ -1,7 +1,8 @@
 // Draws the battlefield in 2.5D: ground, soldiers and buildings sorted from back to front, missiles, smoke,
 // weather and banners. battle/view.js owns the camera and the controls; this file only reads the simulation.
 import { FACTIONS } from '../data/factions.js';
-import { drawIcon } from '../ui/icons.js';
+import { drawIcon, UI_ICONS } from '../ui/icons.js';
+import { FORMATIONS } from '../data/combat.js';
 import { drawStandard, drawEmblem, emblemOf, inkOn } from '../ui/heraldry.js';
 import { clamp, rgba, shade } from '../core/util.js';
 import * as TR from './terrain.js';
@@ -17,6 +18,7 @@ const MAXN = 16384;
 export const FLAG = { w: 26, h: 58 };
 // Sprites are drawn at a few fixed scales, so the cache stays small.
 export const quant = s => clamp(s < 1.5 ? Math.round(s * 8) / 8 : s < 2 ? Math.round(s * 4) / 4 : Math.round(s * 2) / 2, 0.25, 4);
+const MARKS = {};
 const PUFF = { dust: '#c2a773', smoke: '#e6e4dc', soot: '#4c443a', fire: '#ffb24a', flash: '#ffe9a8', mud: '#6d5a3c' };
 
 export class Scene {
@@ -301,7 +303,12 @@ export class Scene {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (st !== 'ready') { ctx.fillStyle = '#ff5a3c'; ctx.font = '700 15px "Alegreya Sans", sans-serif'; ctx.fillText('!', sx - 13, sy - 28); }
     else if (u.engaged.length) { ctx.strokeStyle = '#ffb45a'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(sx - 17, sy - 23); ctx.lineTo(sx - 11, sy - 29); ctx.moveTo(sx - 17, sy - 29); ctx.lineTo(sx - 11, sy - 23); ctx.stroke(); }
-    else if (u.run && mine) { ctx.fillStyle = '#ffe9a0'; ctx.font = '700 13px sans-serif'; ctx.fillText('»', sx + 14, sy - 18); }
+    if (st === 'ready' && u.form !== 'line') { // the formation, next to the flag
+      const ic = FORMATIONS[u.form].icon, p = MARKS[ic] ??= new Path2D(UI_ICONS[ic].d); ctx.save(); ctx.translate(sx + 11, sy - 34); ctx.scale(0.5, 0.5); ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(10,12,20,0.85)'; ctx.lineWidth = 6; ctx.stroke(p); ctx.strokeStyle = u.formT > 0 ? '#9aa0ae' : '#ffe9a0'; ctx.lineWidth = 2.6; ctx.stroke(p); ctx.restore();
+    }
+    if (st === 'ready' && u.fatigue > 0.72) { ctx.fillStyle = '#8fc7ff'; ctx.beginPath(); ctx.moveTo(sx + 17, sy - 13); ctx.quadraticCurveTo(sx + 22, sy - 6, sx + 17, sy - 5); ctx.quadraticCurveTo(sx + 12, sy - 6, sx + 17, sy - 13); ctx.fill(); }
+    if (st === 'ready' && !u.engaged.length && u.run && mine) { ctx.fillStyle = '#ffe9a0'; ctx.font = '700 13px sans-serif'; ctx.fillText('»', sx + 14, sy - 18); }
   }
 }
 export function angd(a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }

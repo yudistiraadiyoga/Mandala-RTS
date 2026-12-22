@@ -246,7 +246,11 @@ export function helpContent() {
     <li><b>Right-click</b> the ground to move, an enemy to attack. Double right-click to run.</li>
     <li><b>Drag with the right button</b> to form a line; units face forward from the line.</li>
     <li><b>Space</b> pause, <b>1–3</b> speed, <b>R</b> run/walk, <b>H</b> halt, <b>F</b> fire at will. Camera: WASD, screen edge, middle button, or click the minimap.</li>
-    <li>Spears stop cavalry from the front. Cavalry excel at hitting flanks and rear. Elephants smash lines but can panic at gunfire.</li>
+    <li>Spears that stand still for a moment take the whole charge bonus from riders in front and turn part of it against them. Hit them in the flank or rear, where a unit keeps only 60% or 25% of its defence. A charge bonus fades over 13 seconds, so pull riders back and charge again.</li>
+    <li>Shields stop missiles from the front only. Bows shoot over your own men; handguns and cannon need a clear line. Fire and explosions can drive elephants amok.</li>
+    <li><b>Formations:</b> <b>T</b> shield or spear wall, <b>L</b> loose order against missiles, <b>B</b> wedge for riders, <b>K</b> hollow square without flanks. <b>J</b> skirmish mode falls back on its own, <b>G</b> guard mode does not pursue.</li>
+    <li><b>Army doctrines</b> are chosen before the battle. The bonus grows while your units stand in the shape listed on the left of the screen.</li>
+    <li>Hover over a unit to see its fatigue, remaining armour, chance to hit, and everything that raises or lowers its morale.</li>
     <li>Morale decides everything: attacks on the flank or rear, the death of the general and fleeing comrades all lower it. A general nearby raises it.</li>
   </ul>
   </div>`;
@@ -283,7 +287,11 @@ const HELP_ID = `
     <li><b>Klik kanan</b> tanah: bergerak. Klik kanan musuh: menyerang. Klik kanan dua kali: berlari.</li>
     <li><b>Tarik klik kanan</b>: bentuk barisan sepanjang garis; unit menghadap ke depan garis.</li>
     <li><b>Spasi</b> jeda, <b>1–3</b> kecepatan, <b>R</b> lari/jalan, <b>H</b> berhenti, <b>F</b> tembak bebas. Kamera: WASD, tepi layar, tombol tengah, atau klik peta kecil.</li>
-    <li>Tombak menahan kavaleri dari depan. Kavaleri unggul menyerang sayap dan belakang. Gajah menghancurkan barisan tetapi bisa panik oleh mesiu.</li>
+    <li>Tombak yang sudah diam sejenak menghapus seluruh bonus terjangan penunggang dari depan dan memantulkan sebagian ke mereka. Serang dari samping atau belakang: di sana pertahanan unit tinggal 60% atau 25%. Bonus terjangan habis dalam 13 detik, jadi tarik kavaleri mundur lalu terjang lagi.</li>
+    <li>Perisai hanya menahan proyektil dari depan. Panah melengkung melewati kawan; senapan dan meriam butuh garis tembak yang bersih. Api dan ledakan bisa membuat gajah mengamuk.</li>
+    <li><b>Formasi:</b> <b>T</b> dinding perisai atau tombak, <b>L</b> barisan longgar menghadapi panah, <b>B</b> baji untuk kavaleri, <b>K</b> kotak berongga tanpa sisi lemah. <b>J</b> jaga jarak mundur sendiri, <b>G</b> jaga posisi tidak mengejar.</li>
+    <li><b>Taktik pasukan</b> dipilih sebelum pertempuran. Bonusnya tumbuh selama unit berdiri dalam bentuk yang tertulis di kiri layar.</li>
+    <li>Arahkan kursor ke unit untuk melihat kelelahan, sisa zirah, peluang kena, dan semua yang menaikkan atau menurunkan moralnya.</li>
     <li>Moral menentukan segalanya: serangan dari samping/belakang, gugurnya panglima, dan kawan yang kabur menurunkan moral. Panglima di dekat pasukan menaikkan moral.</li>
   </ul>
   </div>`;

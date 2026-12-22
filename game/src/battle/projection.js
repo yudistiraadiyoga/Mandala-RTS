@@ -14,7 +14,7 @@ export class Ground {
   constructor(T) {
     const cw = this.cw = Math.ceil(BW / STEP) + 2, ch = this.ch = Math.ceil(BH / STEP) + 2;
     const h = this.grid = new Float32Array(cw * ch);
-    this.flat = !T.hills.length;
+    this.flat = !T.hills.length && !T.terraces?.length;
     if (!this.flat) for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) h[j * cw + i] = elevation(T, i * STEP, j * STEP) * LIFT;
   }
   // Height of the ground in world units (bilinear on a 10-unit grid: cheap enough for every soldier).

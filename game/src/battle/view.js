@@ -14,13 +14,15 @@ import { moraleReasons } from './morale.js';
 import { fatigueOf, chargeLeft, CHARGE_SECS } from './combat-math.js';
 import { Scene, quant } from './scene.js';
 import { resetSprites } from './sprite-cache.js';
+import { partName, siegeTask } from './siege.js';
+import { GEAR, STAGES } from '../data/siege.js';
 
 const MORALE_STATE = u => u.state === 'routing' ? T("Kabur") : u.state === 'shattered' ? T("Bubar") : u.state === 'gone' ? (u.escaped ? T("Lolos") : T("Hancur")) : u.panicT > 0 ? T("Mengamuk") : u.morale < MORALE.waver ? T("Goyah") : u.engaged.length ? T("Bertempur") : T("Siap");
 export class BattleView {
   constructor(root, setup, opts) {
     this.root = root; this.opts = opts;
     this.T = TR.generateTerrain(setup.terrainOpts);
-    this.sim = new BattleSim({ T: this.T, seed: setup.seed, sides: setup.sides, timeLimit: setup.timeLimit });
+    this.sim = new BattleSim({ T: this.T, seed: setup.seed, sides: setup.sides, siege: setup.siege, timeLimit: setup.timeLimit });
     this.player = setup.sides.findIndex(s => s.isPlayer);
     this.colors = setup.sides.map(s => s.color);
     this.speed = 1; this.paused = false;
@@ -102,6 +104,7 @@ export class BattleView {
     this.mini.addEventListener('mousedown', e => { miniGo(e); this.miniDrag = true; });
     this.mini.addEventListener('mousemove', e => { if (this.miniDrag && e.buttons & 1) miniGo(e); });
     this.mini.addEventListener('mouseup', () => { this.miniDrag = false; });
+    if (this.sim.siege) this.wrap.append(this.siegeEl = el('div', { class: 'bhud-siege' }));
     this.buildCards(); this.buildDoctrines();
     this.setSpeed(1);
   }
@@ -135,6 +138,7 @@ export class BattleView {
     for (const u of mine.sort((a, b) => order(a) - order(b))) {
       const card = el('div', { class: 'ucard' + (u.isGen ? ' gen' : ''), title: u.name },
         el('div', { class: 'ic', html: iconSVG(u.isGen ? 'gen' : u.cls, 'currentColor', 24) }),
+        u.gear ? el('span', { class: 'gear', title: `${L(GEAR[u.gear].name)}: ${L(GEAR[u.gear].desc)}`, html: uiIcon(GEAR[u.gear].icon, 15) }) : null,
         el('div', { class: 'nm' }, u.name.replace(/ \(.*\)/, '')),
         el('div', { class: 'men' }), el('div', { class: 'mor' }, el('i')));
       card.addEventListener('click', e => {
@@ -216,6 +220,15 @@ export class BattleView {
     }
     return best;
   }
+  // The stretch of wall, gate or tower under the pointer; the picture rises above its foot, so a click on it counts too.
+  partAt(wx, wy) {
+    if (!this.sim.siege) return null; let best = null, bd = 17;
+    for (const p of this.T.parts) {
+      if (p.down) continue; const dx = p.x1 - p.x0, dy = p.y1 - p.y0, L2 = dx * dx + dy * dy;
+      for (const up of [0, 14, 28]) { const y = wy + up, k = L2 ? clamp(((wx - p.x0) * dx + (y - p.y0) * dy) / L2, 0, 1) : 0, d = Math.hypot(wx - p.x0 - k * dx, y - p.y0 - k * dy) - (p.kind === 'tower' ? 8 : p.kind === 'gate' ? 4 : 0); if (d < bd) { bd = d; best = p; } }
+    }
+    return best;
+  }
   onDown(e) {
     const [wx, wy] = this.toWorld(e.offsetX, e.offsetY);
     this.mouse.down = { b: e.button, sx: e.offsetX, sy: e.offsetY, wx, wy, shift: e.shiftKey || e.ctrlKey, cx: this.cam.x, cy: this.cam.y };
@@ -230,7 +243,9 @@ export class BattleView {
     if (d && d.b === 0 && Math.hypot(this.mouse.x - d.sx, this.mouse.y - d.sy) > 6) d.box = true;
     if (d && d.b === 2 && Math.hypot(this.mouse.x - d.sx, this.mouse.y - d.sy) > 12) d.line = true;
     const u = !d ? this.unitAt(this.mouse.wx, this.mouse.wy) : null;
-    if (u && e.target === this.canvas) {
+    const part = !u && !d && e.target === this.canvas ? this.partAt(this.mouse.wx, this.mouse.wy) : null, sel = part && this.player === 0 ? this.selected() : []; this.hoverPart = sel.some(x => siegeTask(this.sim, x, part)) ? part : null;
+    if (part) { this.tip.classList.remove('hidden'); this.tip.style.left = (this.mouse.x + 16) + 'px'; this.tip.style.top = (this.mouse.y + 12) + 'px'; this.tip.innerHTML = partTip(this, part, sel); }
+    else if (u && e.target === this.canvas) {
       this.tip.classList.remove('hidden');
       this.tip.style.left = (this.mouse.x + 16) + 'px'; this.tip.style.top = (this.mouse.y + 12) + 'px';
       this.tip.innerHTML = unitTip(this, u);
@@ -263,6 +278,8 @@ export class BattleView {
     if (d.line) { this.formLine(sel, d.wx, d.wy, this.mouse.wx, this.mouse.wy, dbl); audio.ack('move'); return; }
     const enemy = this.unitAt(this.mouse.wx, this.mouse.wy, 1 - this.player);
     if (enemy && S.phase === 'battle') { for (const u of sel) S.orderAttack(u, enemy, dbl ? true : undefined); this.flash(enemy.x, enemy.y, '#e04030'); audio.ack(dbl ? 'run' : 'attack'); return; }
+    const part = this.player === 0 && S.phase === 'battle' ? this.partAt(this.mouse.wx, this.mouse.wy) : null, crew = part ? sel.filter(u => S.orderPart(u, part, dbl ? true : undefined)) : [];
+    if (crew.length) { this.flash(part.x, part.y, '#e07030'); audio.ack(dbl ? 'run' : 'attack'); return; }
     this.groupMove(sel, this.mouse.wx, this.mouse.wy, dbl);
     if (S.phase === 'battle') audio.ack(dbl ? 'run' : 'move'); else audio.play('march', { vol: 0.6 });
   }
@@ -397,6 +414,15 @@ export class BattleView {
           break;
         case 'rout': this.sfxAt('rout', e.x, e.y, 0.8); break;
         case 'elephant': this.sfxAt('elephant', e.x, e.y, 1); break;
+        case 'climb': this.sfxAt('warcry', e.x, e.y, 0.9); break;
+        case 'ram': { const p = this.sfxAt(audio.pick('hit', 3), e.x, e.y, e.heavy ? 0.9 : 0.4); if (p.near && e.heavy) this.jolt(1.5); break; }
+        case 'breach': { const p = this.sfxAt('cannon', e.x, e.y, 0.7); if (p.near) this.jolt(5); this.scene.debris(e.x, e.y); this.scene.debris(e.x, e.y); this.paintMini(); break; }
+        case 'oil': this.sfxAt('arrows', e.x, e.y, 0.7); this.sfxAt('rout', e.x, e.y, 0.5); break;
+        case 'fire': this.sfxAt('rocket', e.x, e.y, 0.5); break;
+        case 'point':
+          if (e.kind === 'tower') break; audio.play(e.own === this.player ? 'horn_signal' : 'war_horn', { vol: 0.6 }); this.paintMini();
+          if (e.kind === 'centre') audio.say(e.own === this.player ? T("Pusat kota di tangan kita!") : T("Musuh merebut pusat kota!"), { interrupt: true });
+          break;
         case 'gendead':
           audio.play('war_horn', { vol: 0.8 });
           audio.say(e.side === this.player ? T("Panglima kita gugur!") : T("Panglima musuh gugur!"), { interrupt: true });
@@ -449,8 +475,19 @@ export class BattleView {
     }
     const recent = S.messages.slice(-5);
     this.msgs.innerHTML = recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(1 - (S.time - m.t) / 30, 0.2, 1), m.text)).join('');
-    this.updateForms(); this.updateDoctrine();
+    this.updateForms(); this.updateDoctrine(); this.updateSiegeBox();
     this.drawMinimap();
+  }
+  // The points of the city: who holds the gates and the centre, the countdown, the fires.
+  updateSiegeBox() {
+    const S = this.sim, Q = S.siege; if (!Q) return; const c = Q.centre, own = q => q.own === this.player, dot = q => `<i class="${own(q) ? 'ours' : 'theirs'}${q.fight ? ' fight' : ''}"></i>`;
+    const gates = Q.points.filter(q => q.kind === 'gate'), towers = Q.points.filter(q => q.kind === 'tower' && !q.part.down);
+    let h = `<div class="doc-h">${T("Titik rebut")}</div>` + row(T("Gerbang"), gates.map(dot).join('')) + (towers.length ? row(T("Menara"), towers.map(dot).join('')) : '') + row(T("Pusat kota"), c.fight ? T("Diperebutkan") : own(c) ? T("Milik kita") : T("Milik musuh"), own(c) ? 'good' : 'bad');
+    const p = c.own === 0 ? Q.hold / Q.limit : c.prog / c.need; if (p > 0) h += `<div class="tip-bar hold"><i style="width:${Math.min(100, p * 100)}%"></i></div>`;
+    if (c.own === 0) h += `<div class="${this.player === 0 ? 'good' : 'bad'}">${T("Kota jatuh dalam {0} detik", Math.ceil(Q.limit - Q.hold))}</div>`;
+    if (Q.burning) h += `<div class="bad">${T("Kebakaran: {0}% rumah hangus", Math.round(Q.burnt / Math.max(1, Q.houses) * 100))}</div>`;
+    if (S.phase === 'deploy') h += `<div class="dim">${T("Eskalasi: {0}", L(STAGES[Q.stage].name))}</div>`;
+    if (this.siegeHtml !== h) this.siegeEl.innerHTML = this.siegeHtml = h;
   }
   updateDoctrine() {
     const sd = this.sim.sides[this.player], D = DOCTRINES[sd.doctrine]; if (!this.docEl) this.wrap.append(this.docEl = el('div', { class: 'bhud-doc hidden' }));
@@ -472,6 +509,7 @@ export class BattleView {
     g.strokeStyle = 'rgba(255,240,200,0.9)'; g.lineWidth = 1.2;
     g.strokeRect((this.cam.x - hw) * sx, (this.cam.y - hh) * sy, hw * 2 * sx, hh * 2 * sy);
   }
+  paintMini() { this.miniBase.getContext('2d').drawImage(this.scene.mini, 0, 0, 220, 154); this.paintMiniTown(); }
   paintMiniTown() {
     const g = this.miniBase.getContext('2d'), sx = 220 / TR.BW, sy = 154 / TR.BH;
     g.fillStyle = 'rgba(46,72,34,0.85)'; for (const s of this.scene.statics) if (s.key.startsWith('tree')) g.fillRect(s.x * sx - 1, s.y * sy - 1.5, 2, 2);
@@ -523,6 +561,11 @@ function unitTip(v, u) {
   return h + (u.isGen ? genTraitHtml(u) : '');
 }
 
+// A wall, gate or tower: its strength, and what the selected units would do to it.
+function partTip(v, p, sel) {
+  const k = p.hp / p.max, tasks = [...new Set(sel.map(u => siegeTask(v.sim, u, p)).filter(Boolean))], what = { breach: T("Klik kanan: dobrak"), climb: T("Klik kanan: panjat"), bombard: T("Klik kanan: bombardir") };
+  return `<b>${partName(p)}</b>` + (p.open ? `<div class="bad">${T("Terbuka")}</div>` : row(T("Ketahanan"), `${Math.ceil(p.hp)} / ${Math.round(p.max)}`, k < 0.35 ? 'bad' : '') + `<div class="tip-bar"><i style="width:${Math.round(k * 100)}%;background:${k < 0.35 ? '#e0702a' : k < 0.7 ? '#e8c04a' : '#79c86a'}"></i></div>`) + tasks.map(t => `<div class="good">${what[t]}</div>`).join('') + (sel.length && !tasks.length && p.kind !== 'tower' && !p.open ? `<div class="dim">${T("Unit terpilih tidak bisa menyerang bagian ini.")}</div>` : '');
+}
 // The commander's traits, for the bodyguard unit's tooltip and card.
 function genTraitLines(u) { return (u.src.genTraits || []).filter(id => GEN_TRAITS[id]).map(id => `${L(GEN_TRAITS[id].name)}: ${fxLines(GEN_TRAITS[id].fx).join(', ')}`); }
 function genTraitHtml(u) {

@@ -1,6 +1,7 @@
 // How blocks of men move: wheeling at the speed of the outer file, about-face, side steps on short moves,
 // keeping clear of friends, and narrowing the front at gates, fords and between rocks.
 // Pure simulation code: no DOM, no randomness.
+import { gearSpeed } from './siege.js';
 import * as TR from './terrain.js';
 import { clamp } from '../core/util.js';
 import { fatigueOf } from './combat-math.js';
@@ -27,18 +28,18 @@ export function aboutFace(sim, u) {
 }
 
 // Free width across the direction of travel at a point, up to max.
-export function clearWidth(T, x, y, dx, dy, max) {
-  if (TR.isBlocked(T, x, y)) return max; // the path itself keeps clear of obstacles; a grazed corner is no corridor
+export function clearWidth(T, x, y, dx, dy, max, own) {
+  if (TR.isBlocked(T, x, y, own)) return max; // the path itself keeps clear of obstacles; a grazed corner is no corridor
   let l = 0, r = 0; const h = max / 2 + 10;
-  while (l < h && !TR.isBlocked(T, x - dy * (l + 6), y + dx * (l + 6))) l += 6;
-  while (r < h && !TR.isBlocked(T, x + dy * (r + 6), y - dx * (r + 6))) r += 6;
+  while (l < h && !TR.isBlocked(T, x - dy * (l + 6), y + dx * (l + 6), own)) l += 6;
+  while (r < h && !TR.isBlocked(T, x + dy * (r + 6), y - dx * (r + 6), own)) r += 6;
   return Math.min(max, l + r);
 }
 function corridor(sim, u, dirx, diry, dt) {
   if (u.mount === 'gun' || (u.lookT = (u.lookT || 0) - dt) > 0) return; u.lookT = 0.35;
   const T = sim.T; if (!T.river && !T.wallSegs.length && !T.rocks.length) return;
   const full = (u.wantFiles || u.files) * u.sx; let min = full;
-  for (const k of [-u.d * 0.6, 0, 26, 56, 90]) { const w = clearWidth(T, u.x + dirx * k, u.y + diry * k, dirx, diry, full); if (w < min) min = w; }
+  for (const k of [-u.d * 0.6, 0, 26, 56, 90]) { const w = clearWidth(T, u.x + dirx * k, u.y + diry * k, dirx, diry, full, u.side === 1); if (w < min) min = w; }
   if (min < full - u.sx) { const f = Math.max(u.mount === 'ele' ? 1 : 3, Math.floor((min - 4) / u.sx)); if (Math.abs(f - u.files) > 1 || f < u.files) sim.refile(u, f); u.openT = 0; }
   else if (u.files < (u.wantFiles || u.files) && (u.openT = (u.openT || 0) + 0.35) > 0.7) sim.refile(u, u.wantFiles);
 }
@@ -62,7 +63,7 @@ export function advance(sim, u, dt) {
   if (u.aboutT > 0) { u.aboutT -= dt; u.speedNow = 0; return; }
   const [wx, wy] = u.path[0], last = u.path.length === 1, dx = wx - u.x, dy = wy - u.y, dist = Math.hypot(dx, dy);
   // a corner is cut only when the next leg is open from here; otherwise it is walked to the end
-  if (dist < (last ? 5 : 3) || (!last && dist < 16 && TR.lineFree(T, u.x, u.y, u.path[1][0], u.path[1][1]))) { u.path.shift(); if (!u.path.length && u.order?.type === 'move') u.order = null; return; }
+  if (dist < (last ? 5 : 3) || (!last && dist < 16 && TR.lineFree(T, u.x, u.y, u.path[1][0], u.path[1][1], u.side === 1))) { u.path.shift(); if (!u.path.length && u.order?.type === 'move') u.order = null; return; }
   const want = Math.atan2(dy, dx), da = angDiff(u.a, want), ux = dx / dist, uy = dy / dist;
   const fin = u.path[u.path.length - 1], left = last ? dist : dist + Math.hypot(fin[0] - wx, fin[1] - wy);
   // short moves are made in step without turning the front: to the side, or backwards
@@ -75,20 +76,20 @@ export function advance(sim, u, dt) {
     const e = angDiff(u.a, want); dir = u.a + clamp(e, -0.7, 0.7); // the block may drift obliquely while it wheels
     slow = Math.abs(e) > 1.1 ? 0.22 : 1 - Math.abs(e) * 0.55;
   }
-  let spd = (u.run ? def.spd : def.spd * 0.55) * fatigueOf(u.fatigue).spd * (FORMATIONS[u.form]?.spd || 1) * TR.speedMul(T, u.x, u.y, u.mount) * slow; const acc = ACCEL[u.mount];
+  let spd = (u.run ? def.spd : def.spd * 0.55) * fatigueOf(u.fatigue).spd * (FORMATIONS[u.form]?.spd || 1) * gearSpeed(u) * TR.speedMul(T, u.x, u.y, u.mount) * slow; const acc = ACCEL[u.mount];
   if (u.order?.type !== 'attack') spd = Math.min(spd, Math.max(10, Math.sqrt(3 * acc * left))); // ease in to the final position
   u.speedNow += clamp(spd - u.speedNow, -acc * 2.5 * dt, acc * dt);
   const step = Math.min(dist, Math.max(4, u.speedNow) * dt), cx = Math.cos(dir), cy = Math.sin(dir);
   corridor(sim, u, ux, uy, dt);
   let nx = u.x + cx * step, ny = u.y + cy * step;
   if (dist > 30 && u.order?.type !== 'attack' && u.files === (u.wantFiles || u.files)) { const s = sidestep(sim, u, cx, cy) * Math.min(step, 14 * dt); nx -= cy * s; ny += cx * s; }
-  if (sim.blocked(u.x, u.y, nx, ny)) { // drifting into a wall: go straight for the waypoint, then slide along
+  if (sim.blocked(u.x, u.y, nx, ny, u)) { // drifting into a wall: go straight for the waypoint, then slide along
     nx = u.x + ux * step; ny = u.y + uy * step;
-    if (sim.blocked(u.x, u.y, nx, ny)) { if ((u.slide = (u.slide || 0) + 1) % 12 === 0) { u.path = TR.planPath(T, u.x, u.y, fin[0], fin[1]); return; } // rubbing along an obstacle: the way was cut too short
-      if (!sim.blocked(u.x, u.y, nx, u.y)) ny = u.y; else if (!sim.blocked(u.x, u.y, u.x, ny)) nx = u.x; }
+    if (sim.blocked(u.x, u.y, nx, ny, u)) { if ((u.slide = (u.slide || 0) + 1) % 12 === 0) { u.path = TR.planPath(T, u.x, u.y, fin[0], fin[1], u.side === 1); return; } // rubbing along an obstacle: the way was cut too short
+      if (!sim.blocked(u.x, u.y, nx, u.y, u)) ny = u.y; else if (!sim.blocked(u.x, u.y, u.x, ny, u)) nx = u.x; }
   }
-  if (sim.blocked(u.x, u.y, nx, ny)) {
-    u.stuck = (u.stuck || 0) + 1; u.path = TR.planPath(T, u.x, u.y, fin[0], fin[1]);
+  if (sim.blocked(u.x, u.y, nx, ny, u)) {
+    u.stuck = (u.stuck || 0) + 1; u.path = TR.planPath(T, u.x, u.y, fin[0], fin[1], u.side === 1);
     if (u.stuck > 40) { u.path = []; u.stuck = 0; } u.speedNow = 0; return;
   }
   u.stuck = 0; u.x = nx; u.y = ny;

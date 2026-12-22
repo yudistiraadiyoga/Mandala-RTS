@@ -1,13 +1,13 @@
 // Movement of formations: wheeling, about-face, narrowing at a gate, horse-archer kiting, and shield data.
 import assert from 'node:assert/strict';
 import { BattleSim } from '../../game/src/battle/sim.js';
-import { generateTerrain, isBlocked } from '../../game/src/battle/terrain.js';
+import { generateTerrain, isBlocked, refreshWalls } from '../../game/src/battle/terrain.js';
 import { angDiff, turnRate } from '../../game/src/battle/steering.js';
 import { gapTo } from '../../game/src/battle/ai.js';
 import { UNITS, GENERAL_UNIT, RANGED } from '../../game/src/data/units.js';
 
 const side = (faction, culture, ids, isPlayer = true) => ({ name: faction, faction, color: '#f00', techs: [], isPlayer, units: [{ t: GENERAL_UNIT[culture].id, men: GENERAL_UNIT[culture].men, general: true, army: 'x', idx: -1 }, ...ids.map((t, i) => ({ t, men: UNITS[t].men, army: 'x', idx: i }))] });
-const field = (a, b, o = {}) => { const T = generateTerrain({ terrain: 'dataran', walls: 0, seed: 1, ...o }); if (!o.walls) { T.river = null; T.rocks = []; T.forests = []; } const s = new BattleSim({ T, seed: 1, sides: [a, b] }); s.begin(); return s; };
+const field = (a, b, o = {}) => { const T = generateTerrain({ terrain: 'dataran', walls: 0, seed: 1, ...o }); if (!o.walls) { T.river = null; T.rocks = []; T.forests = []; T.landGrid = T.grid = null; } const s = new BattleSim({ T, seed: 1, sides: [a, b] }); s.begin(); return s; };
 // Puts a unit somewhere with its men in place and no orders.
 const put = (s, u, x, y, a) => { Object.assign(u, { x, y, a, path: [], order: null, speedNow: 0 }); s.snapSoldiers(u); };
 const steps = (s, sec, each) => { for (let i = 0; i < sec * 20; i++) { s.step(); each?.(); } };
@@ -27,7 +27,7 @@ const steps = (s, sec, each) => { for (let i = 0; i < sec * 20; i++) { s.step();
 }
 { // a wide line passes the gate on a narrow front and opens again behind it
   const s = field(side('ming', 'tiongkok', ['chn_tombak']), side('daiviet', 'tenggara', ['ten_tombak']), { walls: 2 }), u = s.units[1], g = s.T.gates?.[0] || s.T.gate;
-  assert(g, 'a walled town has a gate'); const gx = g.x, gy = g.y, wide = u.files;
+  assert(g, 'a walled town has a gate'); for (const p of s.T.parts) if (p.kind === 'gate') p.open = true; refreshWalls(s.T); const gx = g.x, gy = g.y, wide = u.files;
   for (const o of s.units) if (o !== u) { put(s, o, o.side ? 120 : 200, 120, 0); o.state = 'gone'; }
   const dir = gy > 700 ? 1 : -1; put(s, u, gx, gy + dir * 190, -dir * Math.PI / 2); s.orderMove(u, gx, gy - dir * 170, null, false);
   let min = 99, inside = 0; for (let i = 0; i < 60 * 20 && u.path.length; i++) { s.moveUnit(u); s.updateSoldiers(u); min = Math.min(min, u.files); if (isBlocked(s.T, u.x, u.y)) inside++; }

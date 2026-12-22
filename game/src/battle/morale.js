@@ -5,6 +5,7 @@ import { MORALE } from '../data/combat.js';
 import { fatigueOf } from './combat-math.js';
 import { docBonus } from './formations.js';
 import * as TR from './terrain.js';
+import { siegeMorale } from './siege.js';
 import { clamp } from '../core/util.js';
 
 const DT = 0.05, EVERY = 5; // the reasons are weighed four times a second, in turn
@@ -37,6 +38,7 @@ export function moraleReasons(S, u, gen) {
   const tired = fatigueOf(u.fatigue).mor; if (tired) w.tired = tired;
   if (u.engaged.length && u.state === 'ready') { const k = u.dealt - u.taken, m = (u.dealt + u.taken) || 1; if (m > 3) { if (k > m * 0.2) w.winning = Math.min(8, 4 + k * 0.4); else if (k < -m * 0.2) w.losing = -Math.min(8, 4 - k * 0.4); } }
   if (u.rearT > 0) w.rear = -20; else if (u.flankedT > 0) w.flank = -12;
+  if (S.siege) siegeMorale(S, u, w);
   const army = sd.lossShare || 0; if (army > 0.45) w.army = -Math.min(40, (army - 0.45) * 80);
   return w;
 }

@@ -16,7 +16,7 @@ export function newGame(playerId, opts = {}) {
   const s = {
     version: SAVE_VERSION, seed, rng: 0, turn: 0, player: playerId, difficulty: opts.difficulty || 'normal',
     factions: {}, provinces: {}, armies: {}, nextArmyId: 1,
-    wars: {}, alliances: {}, trade: {}, vassals: {}, truces: {}, tributeMing: {},
+    wars: {}, alliances: {}, trade: {}, vassals: {}, truces: {}, tributeMing: {}, sieges: {}, // sieges: see core/siege.js
     log: [], popups: [], offers: [], fired: {}, victory: null, defeated: false, rev: 0,
     stats: { battlesWon: 0, battlesLost: 0, captured: 0 },
   };
@@ -144,6 +144,7 @@ export function serialize(s) { return JSON.stringify(s); }
 export function deserialize(str) {
   const s = JSON.parse(str);
   if (!s || !s.factions || !s.provinces) throw new Error(T("File simpanan tidak valid"));
+  s.sieges ||= {}; // since sieges span turns
   // saves up to v0.4 stored these texts already translated: turn them back into source strings
   for (const f of Object.values(s.factions)) for (const b in f.mem || {}) for (const m of Object.values(f.mem[b])) m.text = toSource(m.text);
   for (const P of Object.values(s.provinces)) for (const m of P.orderMods || []) m.text = toSource(m.text);

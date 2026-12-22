@@ -9,6 +9,8 @@ import * as TR from './terrain.js';
 import { Ground, K, PAD } from './projection.js';
 import { paintGround, buildStatics, GS } from './terrainart.js';
 import { lookOf, lookSheet, lookCell, frameOf, dirOf, DIRS } from './sprites.js';
+import { ENGINES, FLAME_BOX, flame } from './townart.js';
+import { Arch } from '../ui/arch25d.js';
 import { sprite, peekCell, peekSprite, cacheGen } from './sprite-cache.js';
 
 const TAU = Math.PI * 2;
@@ -31,6 +33,7 @@ export class Scene {
     const hc = this.half = document.createElement('canvas'); hc.width = p.canvas.width / 2; hc.height = p.canvas.height / 2; this.hctx = hc.getContext('2d'); this.hctx.imageSmoothingQuality = 'high'; this.hctx.drawImage(p.canvas, 0, 0, hc.width, hc.height);
     this.statics = buildStatics(this.T);
     for (const s of this.statics) { s.a = 1; s.gz = this.ground.h(s.x, s.y); }
+    for (const s of this.statics) if (s.pic) s.first = { key: s.key, box: s.box, draw: s.draw };
     this.art = this.old = 0;
     this.X = new Float32Array(MAXN); this.Y = new Float32Array(MAXN); this.A = new Float32Array(MAXN); this.B = new Uint16Array(MAXN);
     this.C = new Array(MAXN); this.order = new Uint16Array(MAXN); this.count = new Uint16Array(TR.BH + 130);
@@ -73,15 +76,22 @@ export class Scene {
       if (p.k !== 'puff') { p.vz -= 160 * sdt; if (p.z < 0) { p.z = 0; p.vx = p.vy = p.vz = 0; } }
     }
     this.parts.length = n;
-    if ((this.fadeT -= dt) < 0) { this.fadeT = 0.2; this.fade(); }
+    if ((this.fadeT -= dt) < 0) { this.fadeT = 0.2; this.fade(); if (S.siege) this.syncTown(); }
+    if (S.siege?.on && sdt > 0) for (const c of S.siege.on) if (c.heat > 0 && Math.random() < sdt * 0.5) this.puff(Math.random() < 0.6 ? 'soot' : 'smoke', c.x, c.y, 22, 9, 2.6, this.wind);
     for (const s of this.statics) if (s.to !== undefined && s.a !== s.to) s.a = Math.abs(s.a - s.to) < 0.04 ? s.to : s.a + (s.to - s.a) * Math.min(1, dt * 7);
+  }
+  // Walls crack, gates splinter, houses burn down; ladders and siege towers stay where they were raised.
+  syncTown() {
+    for (const s of this.statics) { if (!s.pic) continue; const p = s.pic() || s.first; if (p.key !== s.key) { s.key = p.key; s.box = p.box; s.draw = p.draw; s.c = null; } }
+    for (const p of this.T.parts) if (p.stair && !p.drawn) { p.drawn = true; const e = ENGINES[p.stair], x = p.x + p.nx * 16, y = p.y + p.ny * 18 + 3; this.statics.push({ x, y, key: 'eng|' + p.stair, box: e.box, draw: g => e.draw(new Arch(g, K)), r: 0, a: 1, gz: this.ground.h(x, y), part: p, stair: true }); }
+    for (const s of this.statics) if (s.stair) s.hide = s.part.down;
   }
   // Trees and houses turn see-through while men stand among or behind them.
   fade() {
     for (const s of this.statics) {
       if (s.cover) { // walls and gatehouses: only for men right behind them (north), as deep as the picture reaches
         const [w, deep] = s.cover; s.to = 1;
-        for (const u of this.sim.units) { if (u.state === 'gone') continue; const c = Math.abs(Math.cos(u.a)), n = Math.abs(Math.sin(u.a)), hx = (u.d * c + u.w * n) / 2, hy = (u.d * n + u.w * c) / 2; if (Math.abs(u.x - s.x) < hx + w && u.y - hy < s.y - 4 && u.y + hy > s.y - deep) { s.to = 0.5; break; } }
+        for (const u of this.sim.units) { if (u.state === 'gone') continue; const c = Math.abs(Math.cos(u.a)), n = Math.abs(Math.sin(u.a)), hx = (u.d * c + u.w * n) / 2, hy = (u.d * n + u.w * c) / 2; if (Math.abs(u.x - s.x) < hx + w && u.y - hy < s.y - 4 && u.y + hy > s.y - deep) { s.to = 0.62; break; } }
         continue;
       }
       if (!s.r) continue; s.to = 1;
@@ -139,14 +149,20 @@ export class Scene {
     for (const c of this.dying) { const e = 1 - (1 - clamp((v.rt - c.born) / FALL, 0, 1)) ** 2, x = c.x + (c.vx || 0) * 0.08 * e, y = c.y + (c.vy || 0) * 0.08 * e; this.put(this.man(c.L, (e < 0.6 ? 8 : 9) * DIRS + c.dir), x * sc + ox, G.sy(x, y) * sc + oy, y, 1); }
     const list = this.list = S.units.filter(u => u.state !== 'gone').sort((a, b) => a.ry - b.ry);
     for (const u of list) { const r = Math.max(u.w, u.d) / 2 + 60, X = u.rx * sc + ox, Y = G.sy(u.rx, u.ry) * sc + oy, m = r * sc; if (X > -m && X < WD + m && Y > -m && Y < HD + m) this.collect(u, sc, ox, oy, WD, HD, al); }
+    if (S.siege?.on) { // flames, eight pictures each, among the houses they consume
+      const fr = this.calm ? 0 : Math.floor(performance.now() / 90);
+      for (const c of S.siege.on) { if (c.heat <= 0) continue; const X = c.x * sc + ox, Y = G.sy(c.x, c.y) * sc + oy; if (X < -M || X > WD + M || Y < -M || Y > HD + M) continue; const v = c.k % 4, f = (fr + c.k) % 8; this.put(sprite(`flame|${v}|${f}`, this.art, FLAME_BOX, g => flame(g, v, f, 8)), X, Y, c.y + 9, 0.92); }
+    }
     this.flush(ctx, sc);
     this.missiles(ctx); this.effects(ctx); this.weather(ctx);
+    if (S.siege) this.points(ctx);
     for (const u of list) this.banner(ctx, u);
   }
   collect(u, sc, ox, oy, WD, HD, al) {
     const G = this.ground, col = this.v.colors[u.side], looks = u._looks || (u._looks = this.looks(u, col)), M = 40 * sc, a = u.state === 'ready' ? 1 : 0.82;
     const guard = u.state === 'ready' && (u.engaged.length > 0 || (u.def.range && u.reload < 1.2 && u.speedNow < 4 && u.rangedTarget));
     if (u.mount === 'gun') { const dir = dirOf(u.ra), n = u.guns || 1, dx = u.rx - u.x, dy = u.ry - u.y; for (let g = 0; g < n; g++) { let [x, y] = this.sim.slot(u, g); x += dx; y += dy; this.put(this.man(looks[3], dir), x * sc + ox, G.sy(x, y) * sc + oy, y, a); } }
+    if (u.gear && u.state === 'ready') { const e = ENGINES[u.gear], c = Math.cos(u.ra), s = Math.sin(u.ra), side = Math.abs(c) > 0.7, x = u.rx + c * (u.d / 2 + 8), y = u.ry + s * (u.d / 2 + 8) + 8; this.put(sprite(`eng|${u.gear}|${side ? 1 : 0}`, this.art, e.box, g => e.draw(new Arch(g, K), side)), x * sc + ox, G.sy(x, y) * sc + oy, y, 1); }
     if (u.isGen && !(u._cmd && u._cmd.alive)) u._cmd = u.soldiers.find(s => s.alive);
     const list = u.soldiers;
     for (let i = 0; i < list.length; i++) {
@@ -219,6 +235,13 @@ export class Scene {
       ctx.strokeStyle = 'rgba(232,80,56,0.8)'; ctx.lineWidth = 2 * px; ctx.beginPath(); for (const u of sel) if (u.order?.type === 'attack' && S.alive(u.order.target)) { const t = u.order.target; this.way(ctx, u.rx, u.ry, t.rx ?? t.x, t.ry ?? t.y); } ctx.stroke();
     }
     if (v.marks) { const tn = performance.now(); v.marks = v.marks.filter(m => tn - m.t < 650); for (const m of v.marks) { const k = (tn - m.t) / 650, [X, Y] = this.at(m.x, m.y); ctx.strokeStyle = m.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2 * px; for (const r of [0, 0.35]) { const e = (8 + clamp(k - r, 0, 1) * 26) * px; ctx.beginPath(); ctx.ellipse(X, Y, e, e * K, 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1; } }
+    const Q = S.siege;
+    if (Q) { // the ring around the city centre fills while it is being taken, then while it is held
+      const q = Q.centre, p = Q.hold > 0 && q.own === 0 ? Q.hold / Q.limit : q.prog / q.need, [X, Y] = this.at(q.x, q.y), R = q.r * this.sc, ring = (a, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.beginPath(); ctx.ellipse(X, Y, R, R * K, 0, -Math.PI / 2, -Math.PI / 2 + TAU * a); ctx.stroke(); };
+      ring(1, 3, 'rgba(20,16,10,0.4)'); ring(1, 1.4, rgba(shade(v.colors[q.own], 0.3), 0.8)); if (p > 0) ring(clamp(p, 0, 1), 4, rgba(v.colors[q.own === 0 && Q.hold > 0 && !q.prog ? 0 : 1 - q.own], 0.95));
+      const aim = v.hoverPart; if (aim && !aim.down) { ctx.strokeStyle = 'rgba(255,110,70,0.9)'; ctx.lineWidth = 3.4 * px; ctx.beginPath(); if (aim.kind === 'tower') { const [x, y] = this.at(aim.x, aim.y); ctx.ellipse(x, y, 24 * this.sc, 24 * K * this.sc, 0, 0, TAU); } else this.way(ctx, aim.x0 + aim.nx * 14, aim.y0 + aim.ny * 16, aim.x1 + aim.nx * 14, aim.y1 + aim.ny * 16); ctx.stroke(); }
+      ctx.strokeStyle = 'rgba(232,80,56,0.8)'; ctx.lineWidth = 2 * px; ctx.beginPath(); for (const u of sel) if (u.order?.part) this.way(ctx, u.rx, u.ry, u.order.part.x, u.order.part.y); ctx.stroke();
+    }
     const d = v.mouse.down;
     if (d && d.line) {
       const mx = v.mouse.wx, my = v.mouse.wy, L = Math.hypot(mx - d.wx, my - d.wy) || 1, fx = (my - d.wy) / L, fy = -(mx - d.wx) / L, cx = (d.wx + mx) / 2, cy = (d.wy + my) / 2;
@@ -245,6 +268,18 @@ export class Scene {
     const lines = (q, col, w) => { if (!q.length) return; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i < q.length; i += 4) { ctx.moveTo(q[i], q[i + 1]); ctx.lineTo(q[i + 2], q[i + 3]); } ctx.stroke(); };
     lines(P[0], 'rgba(38,28,18,0.92)', Math.max(1, 0.8 * sc)); lines(P[1], 'rgba(255,238,176,0.9)', Math.max(1, sc)); lines(P[2], 'rgba(255,150,40,0.95)', 1.8 * sc);
   }
+  // Who holds the gates, the towers and the centre: a pennant over each, with a ring while it changes hands.
+  points(ctx) {
+    const v = this.v, Q = this.sim.siege, d = v.dpr;
+    for (const q of Q.points) {
+      if (q.kind === 'tower' && ((q.own === 1 && !q.prog) || q.part.down)) continue;
+      const lift = q.kind === 'centre' ? 0 : q.kind === 'gate' && q.part && !q.part.down ? 52 : 34, [X, Y] = this.at(q.x, q.y), x = Math.round(X / d), y = Math.round(Y / d - lift * v.cam.z); if (x < -30 || y < -30 || x > v.W + 30 || y > v.H + 40) continue;
+      const big = q.kind === 'centre' ? 1.5 : q.kind === 'gate' ? 1.1 : 0.8, c = v.colors[q.own];
+      ctx.strokeStyle = 'rgba(16,14,10,0.9)'; ctx.lineWidth = 3 * big; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - 26 * big); ctx.stroke(); ctx.strokeStyle = '#d8b04a'; ctx.lineWidth = 1.4 * big; ctx.stroke();
+      ctx.fillStyle = c; ctx.strokeStyle = 'rgba(16,14,10,0.9)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x + 1, y - 26 * big); ctx.lineTo(x + 17 * big, y - 21 * big); ctx.lineTo(x + 1, y - 15 * big); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (q.prog > 0) { ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(12,12,18,0.75)'; ctx.beginPath(); ctx.arc(x, y - 34 * big, 7, 0, TAU); ctx.stroke(); ctx.lineWidth = 2.6; ctx.strokeStyle = v.colors[1 - q.own]; ctx.beginPath(); ctx.arc(x, y - 34 * big, 7, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(q.prog / q.need, 0, 1)); ctx.stroke(); }
+    }
+  }
   smokeAt(ctx, col, x, y, z, r, a) {
     if (a <= 0.01) return; const X = x * this.sc + this.ox, Y = (this.ground.sy(x, y) - z) * this.sc + this.oy, R = r * this.sc; if (X < -R || Y < -R || X > this.v.W * this.v.dpr + R || Y > this.v.H * this.v.dpr + R) return;
     const c = sprite('puff|' + col, 1, [64, 64, 32, 32], g => {
@@ -258,6 +293,7 @@ export class Scene {
       const t = now - e.t; if (t < 0) continue; const w = this.wind * t * 0.9;
       if (e.kind === 'smoke') { const n = 5; for (let i = 0; i < n; i++) this.smokeAt(ctx, 'smoke', e.x + w + (i - n / 2 + 0.5) * (e.w || 30) / n, e.y + Math.sin(i * 2.4) * 5, 6 + t * 5, e.r * (0.7 + t * 0.35), 0.95 - t * 0.19); }
       else if (e.kind === 'dust') this.smokeAt(ctx, 'dust', e.x + w, e.y, 4 + t * 4, e.r * (1 + t), 0.75 - t * 0.55);
+      else if (e.kind === 'oil') { this.smokeAt(ctx, 'soot', e.x, e.y, 4 + t * 10, e.r * (0.8 + t * 0.6), 0.9 - t * 0.4); this.smokeAt(ctx, 'fire', e.x, e.y, 2, e.r * 0.8, 1.1 - t * 1.4); this.smokeAt(ctx, 'smoke', e.x + w, e.y, 12 + t * 16, e.r * (0.7 + t), 0.7 - t * 0.35); }
       else if (e.kind === 'blast') { this.smokeAt(ctx, 'soot', e.x + w, e.y, 8 + t * 14, e.r * (0.9 + t * 1.6), 0.95 - t * 0.7); this.smokeAt(ctx, 'fire', e.x, e.y, 6, e.r * (0.7 + t * 1.6), 1.5 - t * 4); }
     }
     for (const p of this.parts) {

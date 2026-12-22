@@ -4,6 +4,7 @@ import { FACTIONS, CULTURES, RELIGIONS, fmod, factionMods } from '../data/factio
 import { generalFx, commandFx } from './generals.js';
 import { UNITS, UNITS_BY_CULTURE, GENERAL_UNIT } from '../data/units.js';
 import { BUILDINGS, TECHS, RESOURCES, TERRAIN } from '../data/buildings.js';
+import { SIEGE, WALL_GAIN, fortOf } from '../data/siege.js';
 import { clamp } from './util.js';
 import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
@@ -143,7 +144,8 @@ export function provinceIncome(s, pid) {
   const b = P.buildings;
   if (b.pasar) parts.push([T("Pasar"), BUILDINGS.pasar.income[b.pasar - 1]]);
   if (b.pertanian) parts.push([T("Sawah & Ladang"), BUILDINGS.pertanian.income[b.pertanian - 1] * (hasTech(s, f, 'irigasi') ? 1.25 : 1)]);
-  if (b.pelabuhan) {
+  const sg = siegeOf(s, pid);
+  if (b.pelabuhan && !blockaded(s, pid)) {
     let v = BUILDINGS.pelabuhan.income[b.pelabuhan - 1];
     if (hasTech(s, f, 'galangan')) v *= 1.25;
     v *= 1 + fmod(f, 'portIncome');
@@ -158,6 +160,7 @@ export function provinceIncome(s, pid) {
   mods.push([T({ rendah: 'Pajak rendah', tinggi: 'Pajak tinggi' }[tax] || 'Pajak normal'), tax === 'rendah' ? -0.25 : tax === 'tinggi' ? 0.3 : 0]);
   const ord = provinceOrder(s, pid).total;
   if (ord < 0) mods.push([T("Ketertiban rendah"), Math.max(-0.5, ord * 0.06)]);
+  if (sg) mods.push([T("Kota dikepung"), SIEGE.income]);
   if (f !== 'rebels') mods.push([T("Korupsi"), -corruption(s, f, pid)]);
   const mult = Math.max(0.2, 1 + mods.reduce((t, m) => t + m[1], 0));
   return { total: gross * mult, gross, parts, mods, mult };
@@ -238,6 +241,7 @@ export function buildOptions(s, pid) {
     let ok = true, reason = '';
     if (B.coastal && !PROV[pid].coastal) continue;
     if (P.build) { ok = false; reason = T("Sedang membangun"); }
+    else if (siegeOf(s, pid)) { ok = false; reason = T("Kota sedang dikepung"); }
     else if (type === 'pemerintahan' && next > Math.min(3, P.level)) { ok = false; reason = T("Butuh penduduk tingkat {0}", next); }
     else if (type !== 'pemerintahan' && next > (P.buildings.pemerintahan || 1)) { ok = false; reason = T("Butuh {0} tingkat {1}", buildingName('pemerintahan', pid, s), next); }
     else if (type !== 'pemerintahan' && type !== 'tembok' && cur === 0 && used >= buildSlots(s, pid)) { ok = false; reason = T("Slot bangunan penuh"); }
@@ -287,6 +291,7 @@ export function recruitOptions(s, pid) {
       if (miss.length) { ok = false; reason = T('Butuh sumber daya {0}', miss.map(r => RESOURCES[r].name).join(', ')); }
     }
     if (ok && isReg && !loyal) { ok = false; reason = T('Penduduk belum mau mengabdi: ketertiban harus 0 atau lebih'); }
+    if (ok && siegeOf(s, pid)) { ok = false; reason = T('Kota sedang dikepung'); }
     const cost = unitCost(s, f, d);
     if (ok && s.factions[f].gold < cost) { ok = false; reason = T('Emas tidak cukup'); }
     return { d, ok, reason, cost, regional: isReg };
@@ -300,6 +305,20 @@ export const MAX_UNITS = 20;
 export function maxArmies(s, f) {
   const inc = factionIncome(s, f);
   return 2 + Math.floor(ownedProvinces(s, f).length / 4) + Math.min(4, Math.floor(Math.max(0, inc.prov + inc.trade + inc.tribute) / 3500));
+}
+
+// ---------- sieges ----------
+// The siege of a province while it still stands: the besieger has an army there and is at war with the owner.
+export function siegeOf(s, pid) {
+  const sg = s.sieges?.[pid]; if (!sg) return null;
+  const o = s.provinces[pid].owner; if (o === sg.by || !atWar(s, o, sg.by)) return null;
+  for (const id in s.armies) if (s.armies[id].prov === pid && s.armies[id].faction === sg.by) return sg;
+  return null;
+}
+// A harbour is closed when the besieger has an equal one within a sea lane, or a great fleet.
+export function blockaded(s, pid) {
+  const sg = siegeOf(s, pid), port = s.provinces[pid].buildings.pelabuhan || 0; if (!sg || !port) return false;
+  return hasTech(s, sg.by, 'armada') || SEA[pid].some(n => (s.provinces[n].owner === sg.by || friendly(s, sg.by, s.provinces[n].owner)) && (s.provinces[n].buildings.pelabuhan || 0) >= port);
 }
 
 // ---------- garrison ----------
@@ -327,7 +346,9 @@ export function unitPower(u) {
   return rating * (u.men / d.men) * (1 + 0.1 * (u.xp || 0));
 }
 export function armyPower(a) { return a.units.reduce((t, u) => t + unitPower(u), 0) * (1 + 0.06 * (a.general?.stars || 0)) + 300; }
-export function garrisonPower(s, pid) { const P = s.provinces[pid]; return garrisonUnits(s, pid).reduce((t, u) => t + unitPower(u), 0) * (1 + 0.15 * (P.buildings.tembok || 0) * (1 + fmod(P.owner, 'wallHp'))) * (1 + 0.01 * fmod(P.owner, 'defendMor')); }
+// What walls multiply the defenders' power by. sound: how much of them still counts (core/siege.js wallWorth); hp: bonus to wall strength.
+export const wallPower = (level, culture, sound = 1, hp = 0) => 1 + WALL_GAIN[Math.min(3, level)] * fortOf(culture).worth * sound * (1 + hp);
+export function garrisonPower(s, pid, sound = 1) { const P = s.provinces[pid]; return garrisonUnits(s, pid).reduce((t, u) => t + unitPower(u), 0) * wallPower(P.buildings.tembok || 0, FACTIONS[P.owner]?.culture, sound, fmod(P.owner, 'wallHp')) * (1 + 0.01 * fmod(P.owner, 'defendMor')); }
 export function factionPower(s, f) {
   const c = C(s); const k = 'pow:' + f;
   if (c[k] !== undefined) return c[k];

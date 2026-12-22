@@ -6,6 +6,7 @@ import * as CM from './combat-math.js';
 import { setForm, formOf, shapeUnit, canMode, updateDoctrine, deployDoctrine, docBonus, docReload } from './formations.js';
 import { updateMorale, amokStart } from './morale.js';
 import * as TR from './terrain.js';
+import { initSiege, updateSiege, resolveShots, siegeMove, orderPart, wayIn, spark, burntShare, gearCover } from './siege.js';
 import { makeRng, clamp } from '../core/util.js';
 import { advance, aboutFace, angDiff, turnTo } from './steering.js';
 import { BattleAI, pickDoctrine, autoModes } from './ai.js';
@@ -37,6 +38,7 @@ export class BattleSim {
     for (const sd of this.sides) for (const u of sd.units) this.addUnit(sd.index, u);
     for (const sd of this.sides) { sd.culture = this.units.find(u => u.side === sd.index && u.isGen)?.def.culture || this.units.find(u => u.side === sd.index)?.def.culture; if (!sd.isPlayer) sd.doctrine = pickDoctrine(this, sd.index); }
     for (const sd of this.sides) this.autoDeploy(sd.index);
+    this.siege = null; if (this.T.town) initSiege(this, setup.siege);
     for (const sd of this.sides) if (!sd.isPlayer) sd.aiCtl = new BattleAI(this, sd.index);
   }
 
@@ -152,7 +154,7 @@ export class BattleSim {
     return side === 0 ? { x0: 120, y0: TR.BH - 430, x1: TR.BW - 120, y1: TR.BH - 70 } : { x0: 120, y0: 70, x1: TR.BW - 120, y1: 430 };
   }
   autoDeploy(side) {
-    const us = this.units.filter(u => u.side === side);
+    const us = this.units.filter(u => u.side === side && !u.src.rear);
     const z = this.deployZone(side);
     const facing = side === 0 ? -Math.PI / 2 : Math.PI / 2;
     const fwd = side === 0 ? -1 : 1; // world y direction toward enemy
@@ -186,7 +188,16 @@ export class BattleSim {
       u.inTown = TR.insideTown(this.T, u.x, u.y);
       this.snapSoldiers(u);
     }
-    deployDoctrine(this, side);
+    deployDoctrine(this, side); this.deployRear();
+  }
+  // A garrison that joins the battle comes from behind the besiegers, from both corners, wherever there is room.
+  deployRear() {
+    const done = this.units.filter(u => !u.src.rear), rear = this.units.filter(u => u.src.rear); let n = 0;
+    for (const u of rear) {
+      const r = Math.max(u.w, u.d) / 2 + 8;
+      for (let k = 0; k < 160; k++) { const l = (n + k) % 2 ? 1 : -1, i = k >> 1, x = TR.BW / 2 + l * (TR.BW / 2 - r - 20 - Math.floor(i / 10) * 100), y = r + 10 + (i % 10) * 62; if (k < 159 && done.some(o => Math.abs(o.x - x) < r + (o.src.rear ? Math.max(o.w, o.d) : o.w) / 2 && Math.abs(o.y - y) < r + (o.src.rear ? Math.max(o.w, o.d) : o.d) / 2)) continue; u.x = x; u.y = y; u.a = l > 0 ? Math.PI * 0.75 : Math.PI * 0.25; break; }
+      n++; done.push(u); u.inTown = false; this.snapSoldiers(u);
+    }
   }
   // The doctrine is chosen before the battle; the army lines up in its shape at once.
   setDoctrine(side, key) { if (this.phase !== 'deploy' || (key && !DOCTRINES[key]?.cultures.includes(this.sides[side].culture))) return false; this.sides[side].doctrine = key || null; this.autoDeploy(side); return true; }
@@ -201,6 +212,7 @@ export class BattleSim {
     if (!this.alive(u) || u.state !== 'ready') return;
     x = clamp(x, 20, TR.BW - 20); y = clamp(y, 20, TR.BH - 20);
     if (this.phase === 'deploy') {
+      if (u.src.rear) return; // they are on the far side of the enemy
       const z = this.deployZone(u.side);
       u.x = clamp(x, z.x0 + u.w / 2, z.x1 - u.w / 2); u.y = clamp(y, z.y0 + u.d / 2, z.y1 - u.d / 2);
       if (a !== null) u.a = a; this.snapSoldiers(u); return;
@@ -209,7 +221,7 @@ export class BattleSim {
     u.kite = 0; u.back = null;
     // riders may break off a melee to reposition (the infantry cannot)
     u.order = { type: 'move', disengage: u.engaged.length > 0 && u.mount === 'horse' };
-    u.path = TR.planPath(this.T, u.x, u.y, x, y);
+    u.path = TR.planPath(this.T, u.x, u.y, x, y, u.side === 1);
     u.destA = a;
     if (run !== undefined) u.run = run;
   }
@@ -222,6 +234,8 @@ export class BattleSim {
     u.path = []; u.repathT = 0; u.destA = null;
     if (run !== undefined) u.run = run;
   }
+  // Attack a wall, gate or tower: storming, breaking or bombarding, whatever the unit is able to do.
+  orderPart(u, part, run) { return orderPart(this, u, part, run); }
   orderForm(u, f) { return this.alive(u) && setForm(this, u, f); }
   orderMode(u, m, on) { if (!canMode(u, m)) return false; u[m] = !!on; return true; }
   orderHalt(u) { u.order = null; u.path = []; u.destA = null; u.kite = 0; u.back = null; }
@@ -244,6 +258,7 @@ export class BattleSim {
     this.melee();
     this.ranged();
     this.resolvePending();
+    if (this.siege) { resolveShots(this); updateSiege(this); }
     updateMorale(this);
     for (const u of this.units) this.updateSoldiers(u);
     this.checkEnd();
@@ -272,6 +287,7 @@ export class BattleSim {
         const b = us[j]; if (b.side === a.side || b.state === 'gone') continue;
         const r = (Math.max(a.w, a.d) + Math.max(b.w, b.d)) / 2 + 8;
         if (Math.abs(a.x - b.x) > r || Math.abs(a.y - b.y) > r) continue;
+        if (this.siege && !a.climb && !b.climb && this.T.wallSegs.some(w => cross(a.x, a.y, b.x, b.y, w))) continue; // a wall between them
         if (this.overlap(a, b, a.lastFoes.includes(b) && !(a.path.length && a.order?.type === 'move') && !(b.path.length && b.order?.type === 'move') ? 9 : 3)) { // a fight that has begun does not flicker while the blocks turn
           a.engaged.push(b); b.engaged.push(a); }
       }
@@ -285,8 +301,8 @@ export class BattleSim {
     }
   }
   d2(a, b) { return (a.x - b.x) ** 2 + (a.y - b.y) ** 2; }
-  blocked(x0, y0, x1, y1) {
-    return TR.isBlocked(this.T, x1, y1) && !TR.isBlocked(this.T, x0, y0);
+  blocked(x0, y0, x1, y1, u) {
+    const own = u?.side === 1; return TR.isBlocked(this.T, x1, y1, own) && !TR.isBlocked(this.T, x0, y0, own);
   }
   facingSide(target, attacker) {
     // measured between the outlines of both blocks: a wide line that is struck near its end is still struck in front
@@ -328,16 +344,20 @@ export class BattleSim {
     u.stillT = u.path.length || u.speedNow > 4 ? 0 : u.stillT + DT;
     const load = 0.8 + u.arm / 125, form = FORMATIONS[u.form], hot = this.T.type === 'gurun' ? TIRE.desert : 1, tire = v => { u.fatigue = clamp(u.fatigue + v * DT, 0, 1); }; if (form.run === false) u.run = false;
     if (form.still) u.path = [];
+    if (u.climb || u.order?.part) { if (siegeMove(this, u)) return; }
     // attack order: chase target
     if (u.order?.type === 'attack') {
       const t = u.order.target;
       if (!this.alive(t) || t.state === 'gone' || (t.state !== 'ready' && t.state !== 'routing')) { u.order = null; u.path = []; }
       else {
         const dist = Math.sqrt(this.d2(u, t));
+        if (this.siege && u.side === 0 && u.mount !== 'gun' && !(RANGED.has(u.cls) && u.ammo > 0) && !u.engaged.length && (u.wayT = (u.wayT || 0) - DT) <= 0) { // the target stands behind walls: open a way first
+          u.wayT = 0.7; if (!TR.connected(this.T, u.x, u.y, t.x, t.y)) { const p = wayIn(this, u, t.x, t.y); if (p && orderPart(this, u, p)) { u.order.then = t; return; } }
+        }
         if (RANGED.has(u.cls) && def.range && u.ammo > 0) {
           if (dist < this.rangeOf(u) * 0.95 && this.clearShot(u, t)) u.path = [];
           else if (u.mount === 'gun' && dist < this.rangeOf(u) * 0.95) u.path = []; // cannon wait for a clear line instead of rolling into the melee
-          else if ((u.repathT -= DT) <= 0) { u.repathT = 0.6; u.path = TR.planPath(this.T, u.x, u.y, t.x, t.y); }
+          else if ((u.repathT -= DT) <= 0) { u.repathT = 0.6; u.path = TR.planPath(this.T, u.x, u.y, t.x, t.y, u.side === 1); }
         } else if (!u.engaged.includes(t) && dist < 170 && u.fatigue < 0.9 && !u.engaged.length && form.run !== false && !this.sides[u.side].aiCtl) u.run = true; // the last stretch of an attack is always a charge
         if (!(RANGED.has(u.cls) && def.range && u.ammo > 0) && !u.engaged.includes(t) && (u.repathT -= DT) <= 0) {
           u.repathT = 0.4;
@@ -346,7 +366,7 @@ export class BattleSim {
             const side = this.facingSide(t, u);
             if (side === 'front' && t.engaged.length) { tx = t.x - Math.cos(t.a) * (t.d / 2 + 50); ty = t.y - Math.sin(t.a) * (t.d / 2 + 50); }
           }
-          u.path = TR.planPath(this.T, u.x, u.y, tx, ty);
+          u.path = TR.planPath(this.T, u.x, u.y, tx, ty, u.side === 1);
         }
       }
     }
@@ -378,7 +398,7 @@ export class BattleSim {
       if (o === u || o.side !== u.side || o.state !== 'ready' || o.path.length) continue;
       const r = Math.min(u.w, u.d, o.w, o.d) * 0.5 + 6;
       const ddx = u.x - o.x, ddy = u.y - o.y, dd = Math.hypot(ddx, ddy);
-      if (dd < r && dd > 0.1) { const px = u.x + ddx / dd * 0.6, py = u.y + ddy / dd * 0.6; if (!this.blocked(u.x, u.y, px, py)) { u.x = px; u.y = py; } }
+      if (dd < r && dd > 0.1) { const px = u.x + ddx / dd * 0.6, py = u.y + ddy / dd * 0.6; if (!this.blocked(u.x, u.y, px, py, u)) { u.x = px; u.y = py; } }
     }
   }
   flee(u) {
@@ -395,8 +415,8 @@ export class BattleSim {
     const want = Math.atan2(dy, dx); if (Math.abs(angDiff(u.a, want)) > 2.15) aboutFace(this, u); u.a += clamp(angDiff(u.a, want), -3 * DT, 3 * DT);
     const spd = u.def.spd * 1.05 * TR.speedMul(this.T, u.x, u.y, u.mount) * (u.engaged.length ? 0.5 : 1);
     let nx = u.x + Math.cos(u.a) * spd * DT, ny = u.y + Math.sin(u.a) * spd * DT;
-    if (this.blocked(u.x, u.y, nx, ny)) {
-      u.escape = TR.planPath(this.T, u.x, u.y, u.x, u.side === 0 ? TR.BH - 8 : 8); nx = u.x; ny = u.y;
+    if (this.blocked(u.x, u.y, nx, ny, u)) {
+      u.escape = TR.planPath(this.T, u.x, u.y, u.x, u.side === 0 ? TR.BH - 8 : 8, u.side === 1); nx = u.x; ny = u.y;
     }
     u.x = nx; u.y = ny; u.speedNow = spd;
     if (u.x < 5 || u.x > TR.BW - 5 || u.y < 5 || u.y > TR.BH - 5) this.leave(u);
@@ -408,7 +428,7 @@ export class BattleSim {
     u.a += clamp(angDiff(u.a, u.amokA), -2 * DT, 2 * DT);
     const spd = u.def.spd;
     const nx = u.x + Math.cos(u.a) * spd * DT, ny = u.y + Math.sin(u.a) * spd * DT;
-    if (nx < 30 || nx > TR.BW - 30 || ny < 30 || ny > TR.BH - 30 || this.blocked(u.x, u.y, nx, ny)) u.amokA += Math.PI;
+    if (nx < 30 || nx > TR.BW - 30 || ny < 30 || ny > TR.BH - 30 || this.blocked(u.x, u.y, nx, ny, u)) u.amokA += Math.PI;
     else { u.x = nx; u.y = ny; }
     // trample anyone nearby, friend or foe
     for (const o of this.units) {
@@ -448,9 +468,10 @@ export class BattleSim {
     const side = this.sideOf(t, u), Fu = CM.fatigueOf(u.fatigue), Ft = CM.fatigueOf(t.fatigue), fu = formOf(u), ft = formOf(t), fxu = this.sides[u.side].fx, run = t.state !== 'ready';
     const charge = (u.chg + docBonus(this, u, 'chg')) * u.chargePow * CM.chargeLeft(u.chargeT), plus = LARGE.has(t.mount) ? u.def.vsLarge || 0 : u.def.vsInf || 0;
     let atk = (u.atk + u.stars * 2) * Fu.atk + (fu.atk || 0) + docBonus(this, u, 'atk') + charge + plus;
-    if (TR.inForest(this.T, u.x, u.y)) atk += fxu.forestAtk || 0;
+    if (TR.inForest(this.T, u.x, u.y)) atk += fxu.forestAtk || 0; if (u.climb) atk -= 8;
     atk += clamp((TR.elevation(this.T, u.x, u.y) - TR.elevation(this.T, t.x, t.y)) * 14, -8, 8);
-    let def = run ? 0 : (t.defn * Ft.def + (side === 'front' ? ft.def || 0 : Math.min(0, ft.def || 0)) + docBonus(this, t, 'def')) * (1 - t.down * 0.5);
+    let def = run ? 0 : (t.climb ? 0.7 : 1) * (t.defn * Ft.def + (side === 'front' ? ft.def || 0 : Math.min(0, ft.def || 0)) + docBonus(this, t, 'def')) * (1 - t.down * 0.5);
+    const Q = this.siege; if (Q && t.side === 1 && t.inTown && u.inTown && !run && Q.centre.own === 1) def += Q.streets; // the defenders know every street and yard
     if (t.inTown && !u.inTown) def += (8 + 4 * (this.T.town?.level || 0)) * (1 + (this.sides[t.side].fx.wallHp || 0)) * (1 - 0.5 * (fxu.siegeDmg || 0));
     return { side, charge, plus, atk, def, hit: CM.hitChance(atk, def, run ? 'rear' : side), dmg: u.def.dmg + plus + charge, arm: this.armorOf(t) };
   }
@@ -507,7 +528,7 @@ export class BattleSim {
     if (TR.inForest(this.T, t.x, t.y)) p *= 0.7;
     if (t.mount === 'horse' && t.speedNow > 15) p *= 1 - 0.4 * Math.min(1, t.speedNow / 55); // riders on the move are hard to hit
     else if (t.path.length) p *= 0.88;
-    if (t.inTown && !u.inTown) p *= 0.72;
+    if (t.inTown && !u.inTown) p *= 0.72; if (t.gear) p *= gearCover(t);
     p *= 1 + clamp(rise * 0.3, -0.2, 0.25);
     const block = def.cls !== 'art' && def.cls !== 'rocket' && t.def.shield && !(t.state !== 'ready') && this.sideOf(t, u) === 'front' ? Math.min(0.85, t.def.shield + (formOf(t).block || 0)) : 0;
     return { p: Math.min(0.95, p), r, block, dist, shots: def.cls === 'art' ? Math.ceil(u.men / (def.crewPer || 8)) : def.cls === 'rocket' ? Math.round(def.shots * u.men / Math.max(1, u.maxMen)) : u.men };
@@ -543,7 +564,7 @@ export class BattleSim {
       const t = p.target; if (!t || t.state === 'gone') continue;
       const d = p.src.def, arm = this.armorOf(t), dmg = d.mdmg * (d.rdmg || 1) * p.src.dmgMul; let hits = 0; const mate = p.mate && p.mate.state !== 'gone' ? p.mate : null;
       for (let i = 0; i < p.shots; i++) if (this.rng() < p.p && !(p.block && this.rng() < p.block)) { hits++; for (let k = 0; k < (d.bodies || 1); k++) this.strike(t, dmg, d.rap || 0, d.mleth, arm, p.src, false); } else if (mate && this.rng() < p.p * 0.35) this.strike(mate, dmg, d.rap || 0, d.mleth, this.armorOf(mate), null, false);
-      t.shock += p.shock * Math.min(1, 0.3 + hits / 12);
+      t.shock += p.shock * Math.min(1, 0.3 + hits / 12); if (p.fire && t.inTown && p.kind !== 'gun') spark(this, t.x, t.y, 0.3);
       this.ev({ t: 'impact', cls: p.kind, x: t.x, y: t.y, side: t.side });
       // elephants fear fire and explosions, also beside them
       if (p.fire) for (const e of this.units) if (e.mount === 'ele' && e.state === 'ready' && e.panicT <= 0 && (e === t || (p.splash && this.d2(e, t) < 70 * 70)) && this.rng() < (e === t ? 0.12 + p.shock * 0.02 : 0.06) + e.shock * 0.004) amokStart(this, e);
@@ -580,6 +601,7 @@ export class BattleSim {
     this.ev({ t: 'rout', x: u.x, y: u.y, side: u.side });
     if (u.routCount >= MORALE.maxRouts || u.men < u.startMen * 0.2) { u.state = 'shattered'; this.say(T("{0} bubar!", u.name), u.side); }
     else { u.state = 'routing'; this.say(T("{0} kabur!", u.name), u.side); }
+    if (u.climb) { if (u.climb.t > u.climb.secs / 2) { u.x = u.climb.x1; u.y = u.climb.y1; } else { u.x = u.climb.x0; u.y = u.climb.y0; } u.climb = null; } u.gear = null;
     u.order = null; u.path = []; u.panicT = 0; u.breakT = 0; u.escape = null; if (u.form !== 'line') { u.form = 'line'; u.formT = 0; [u.sx, u.sy] = u.base; this.setFiles(u, u.def.files || 20); } u.selected = u.selected && false; u.rallyTimer = 0;
   }
 
@@ -593,7 +615,7 @@ export class BattleSim {
       else if (u.men < u.files) this.refile(u, u.men);
       else this.compactSlots(u);
     }
-    const routing = u.state !== 'ready';
+    const routing = u.state !== 'ready', own = u.side === 1;
     const fighting = u.engaged.length > 0 && !routing;
     const uvx = (u.x - u.px) / DT, uvy = (u.y - u.py) / DT;
     const fx = Math.cos(u.a), fy = Math.sin(u.a);
@@ -627,8 +649,8 @@ export class BattleSim {
       const dl = Math.sqrt(dvx * dvx + dvy * dvy); if (dl > maxV) { dvx *= maxV / dl; dvy *= maxV / dl; }
       s.vx += (dvx - s.vx) * resp; s.vy += (dvy - s.vy) * resp;
       let nx = s.x + s.vx * DT, ny = s.y + s.vy * DT;
-      if (TR.isBlocked(this.T, nx, ny) && !TR.isBlocked(this.T, s.x, s.y) && Math.abs(tx - s.x) + Math.abs(ty - s.y) < 150) { // slide along walls and water; a man left far behind catches up
-        if (!TR.isBlocked(this.T, nx, s.y)) { ny = s.y; s.vx += Math.sign(s.vx) * 6; } else if (!TR.isBlocked(this.T, s.x, ny)) { nx = s.x; s.vy += Math.sign(s.vy) * 6; } else { nx = s.x; ny = s.y; }
+      if (!u.climb && TR.isBlocked(this.T, nx, ny, own) && !TR.isBlocked(this.T, s.x, s.y, own) && Math.abs(tx - s.x) + Math.abs(ty - s.y) < 150) { // slide along walls and water; a man left far behind catches up
+        if (!TR.isBlocked(this.T, nx, s.y, own)) { ny = s.y; s.vx += Math.sign(s.vx) * 6; } else if (!TR.isBlocked(this.T, s.x, ny, own)) { nx = s.x; s.vy += Math.sign(s.vy) * 6; } else { nx = s.x; ny = s.y; }
       }
       s.x = nx; s.y = ny;
       const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
@@ -659,7 +681,7 @@ export class BattleSim {
 
   result() {
     // map back to campaign: per side list of { army, idx, general, menLeft }
-    const out = { winner: this.winner === 0 ? 'att' : 'def', att: [], def: [], genDead: { att: this.sides[0].genDead, def: this.sides[1].genDead } };
+    const out = { winner: this.winner === 0 ? 'att' : 'def', att: [], def: [], genDead: { att: this.sides[0].genDead, def: this.sides[1].genDead }, burnt: burntShare(this) };
     for (const u of this.units) {
       const key = u.side === 0 ? 'att' : 'def';
       let men = u.men;

@@ -6,6 +6,25 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Pengepungan (Tahap 4)
+
+- Kota bertembok bisa dikepung selama beberapa giliran: lumbung menipis, garnisun menyusut, tembok retak, lalu kota terbakar. Kota yang kelaparan menyerah.
+- Pelabuhan terbuka memasok kota; blokade memutusnya.
+- Empat alat kepung: tangga, pendobrak, menara kepung, dan terowongan.
+- Garnisun bisa keluar menyerang, dan pasukan bantuan bisa mematahkan kepungan bersama garnisun.
+- Empat bentuk benteng: tembok batu, kastel berteras Jepang, kota kayu berparit, dan lingkar gerobak ordu.
+- Tembok, gerbang, dan menara punya HP. Menara menembak dan gerbang menuang minyak panas.
+- Titik rebut di gerbang, menara, dan pusat kota. Menguasai pusat selama 120 detik memenangkan penyerbuan.
+- Api menjalar menurut angin musim dan diredam hujan.
+- AI kampanye mengepung kota yang terlalu kuat untuk diserbu dan mengirim pasukan bantuan. AI penyerbuan selalu menyelesaikan pertempuran.
+- Diperbaiki: unit garnisun yang tidak muat di medan tidak lagi dihitung gugur.
+
+| Keseimbangan | Sebelum Tahap 4 | Sesudah |
+| --- | --- | --- |
+| Serangan ke kota bertembok yang menang, 6 kampanye AI 300 giliran | 85–96% | 84–88% |
+| Penyerbuan acak yang berhenti tanpa hasil, 240 pertempuran | tidak diukur | 0 |
+| Hasil otomatis menebak pemenang penyerbuan simulasi, 240 pertempuran | tidak diukur | 83% |
+
 ### Pertempuran taktis (Tahap 3)
 
 - Setiap pukulan dan proyektil dihitung sendiri: peluang kena, zirah yang menahan 50–100% nilainya, kerusakan tembus zirah, dan peluang membunuh seketika. Tiap prajurit punya kesehatan, dan zirah unit aus selama bertempur.

@@ -156,9 +156,32 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | `factions[f]` | `alive`, `gold`, `wibawa`, `capital`, `tax`, `techs`, `research`, `mem` (ingatan diplomasi), `personality` |
 | `provinces[p]` | `owner`, `level`, `growth`, `buildings` (id ke tingkat), `build`, `orderMods`, `unrest`, `culture`, `religion`, `assim`, `garrisonDmg` |
 | `armies[a]` | `faction`, `prov`, `general` (`name`, `stars`, `traits`, `rec`), `units` (`t`, `men`, `xp`), `moves`, `from` |
+| `sieges[p]` | Kota yang sedang dikepung, lihat "Pengepungan" |
 | `wars`, `alliances`, `trade`, `vassals`, `truces`, `tributeMing` | Hubungan. Pasangan memakai kunci `a\|b` dari `pairKey()`; `vassals` berisi vassal ke tuannya |
 | `log`, `popups`, `offers`, `fired` | Catatan, dialog menunggu, tawaran, dan peristiwa yang sudah terjadi |
 | `victory`, `defeated`, `stats`, `rev` | Akhir permainan, statistik, dan nomor revisi untuk cache aturan |
+
+## Pengepungan: `game/src/data/siege.js` dan `core/siege.js`
+
+| Data | Isi |
+| --- | --- |
+| `SIEGE` | Pangan, laju eskalasi, atrisi, poin kerja per giliran |
+| `STAGES`, `GEAR` | Empat tahap dan empat alat kepung: harga, batas, nama, keterangan |
+| `FORTS`, `FORT_OF`, `LEVEL_HP` | Sifat tiap benteng, benteng tiap budaya, HP per tingkat tembok |
+| `WALL_GAIN`, `WALL_LOSS`, `AUTO` | Nilai tembok untuk hasil otomatis dan perkiraan AI |
+| `AI_SIEGE` | Ambang kekuatan AI untuk menyerbu, mengepung, dan pergi |
+| `ASSAULT`, `BURNT_LOSS` | Angka penyerbuan: pendobrak, panjat, menara, minyak, api, titik rebut |
+
+State kampanye menyimpan satu entri per kota terkepung. Simpanan lama tanpa `sieges` diisi `{}`.
+
+```js
+s.sieges[pid] = { by: 'ming', since: 4, meter: 1.3, food: 2.5, maxFood: 5,
+  gear: { ladder: 1, ram: 0, tower: 0, sap: 0 }, build: 'ram', work: 3, sallied: 6 }
+```
+
+Pertempuran dari `battleAt()` membawa `siege: { stage, gear, hungry }`. Pertempuran terbuka di sekitar kota terkepung (`fieldAtSiege()`) membawa `sally` atau `relief`, dan `rear` untuk pasukan yang datang dari belakang pengepung.
+
+Di medan, `T.parts` berisi ruas tembok, gerbang, dan menara: `{ kind, x0, y0, x1, y1, nx, ny, tier, hp, max, down, open, stair }`. `T.wallSegs` diturunkan dari situ oleh `refreshWalls()` dan tidak diubah langsung. `S.siege` berisi titik rebut, hitungan pusat, dan sel api.
 
 ## Validasi
 
@@ -168,6 +191,7 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | `node tests/sim/test_i18n.mjs` dan `node scripts/check-i18n.mjs` | Kedua bahasa terisi, tidak ada id mati di tabel terjemahan |
 | `node tests/sim/test_movement.mjs` | Wheeling, balik kanan, lewat gerbang, kiting, dan data perisai |
 | `node tests/sim/test_combat.mjs` | Rumus tempur lawan hitungan tangan, angka tempur semua unit, dan adegan uji (bracing, longgar, perisai, garis tembak, amuk, moral, doktrin) |
+| `node tests/sim/test_siege.mjs` | Pangan, eskalasi, alat, menyerah, bantuan, simpanan; benteng, panjat, minyak, titik rebut, api, penyerbuan AI |
 | `npm run check:headless` | State bolak-balik lewat JSON tanpa berubah |
 
 ## Rencana yang belum ada

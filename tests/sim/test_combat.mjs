@@ -43,7 +43,7 @@ ok(doctrinesOf('nusantara').length === 2 && doctrinesOf('stepa')[0] === 'tulughm
 // ---------- staged fights ----------
 // list: [unit type, x, y, facing, side]; nobody commands, so only the rules act.
 function stage(list, seed = 1, general = false) {
-  const T = generateTerrain({ terrain: 'dataran', seed }); T.rain = false; T.river = null; T.rocks = []; T.forests = []; T.grid = null;
+  const T = generateTerrain({ terrain: 'dataran', seed }); T.rain = false; T.river = null; T.rocks = []; T.forests = []; T.landGrid = T.grid = null;
   const mk = s => ({ name: 'S' + s, faction: 'rebels', color: '#fff', techs: [], isPlayer: true, units: [...(general ? [{ t: GENERAL_UNIT.tiongkok.id, men: 20, general: true, army: 'x', idx: -1 }] : []), ...list.filter(l => l[4] === s).map((l, i) => ({ t: l[0], men: UNITS[l[0]].men, army: 'x', idx: i }))] });
   const S = new BattleSim({ T, seed, sides: [mk(0), mk(1)] }); S.begin(); S.rain = false; const us = S.units.filter(u => !u.isGen); let n = [0, 0];
   for (const l of [...list.filter(l => l[4] === 0), ...list.filter(l => l[4] === 1)]) { const u = us.filter(u => u.side === l[4])[n[l[4]]++]; u.x = l[1]; u.y = l[2]; u.a = l[3]; u.skirmish = false; u.fireAtWill = true; S.snapSoldiers(u); }

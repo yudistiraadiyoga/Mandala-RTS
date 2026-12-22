@@ -41,7 +41,7 @@ Setelah mengubah state yang memengaruhi `core/rules.js`, panggil `touch(s)` supa
 ## Pertempuran
 
 ```js
-const sim = new BattleSim({ T: generateTerrain({ terrain, walls, seed, season, culture }), seed, sides });
+const sim = new BattleSim({ T: generateTerrain({ terrain, walls, seed, season, culture }), seed, sides, siege });
 sim.begin();
 while (!sim.over) sim.step();   // satu langkah = DT = 0,05 detik permainan
 ```
@@ -53,6 +53,7 @@ while (!sim.over) sim.step();   // satu langkah = DT = 0,05 detik permainan
 - **Rumus** ada di `combat-math.js` sebagai fungsi angka murni. `sim.js` melempar dadunya per pukulan dan per proyektil lewat `strike()`; `meleeOdds()` dan `shotOdds()` mengumpulkan semua pengubah, dan tooltip membaca fungsi yang sama.
 - **Moral** dihitung di `morale.js` sebagai daftar alasan (`u.why`), lalu `u.morale` mendekatinya perlahan. Aturan baru = satu kunci di `MORALE_WHY`.
 - **Formasi dan taktik** ada di `formations.js`. `orderForm()`, `orderMode()`, dan `setDoctrine()` adalah pintu masuknya, untuk pemain dan AI.
+- **Pengepungan** ada di `battle/siege.js` (HP tembok, alat, panjat, menara, minyak, titik rebut, api) dan `battle/siege-ai.js`. `orderPart(u, ruas)` adalah perintah mendobrak, memanjat, atau membombardir. Grid jalur dibangun ulang hanya saat ruas runtuh atau gerbang terbuka, dari `T.landGrid` yang disimpan.
 - **Kejadian keluar** lewat `sim.events` (untuk suara dan efek), `sim.effects`, `sim.projectiles`, `sim.corpses`, dan `sim.messages`. Tampilan membacanya dan tidak mengubah nilai unit.
 - **Interpolasi** antara dua langkah hanya terjadi di `scene.js`.
 - **Koordinat** simulasi adalah bidang datar 2000×1400. Proyeksi 2.5D milik tampilan (`projection.js`: `sy = y·0,62 − tinggi`); `sim.js` tidak mengenal ketinggian layar.

@@ -7,6 +7,7 @@ import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
 import { aiTurn, fight } from './ai.js';
+import { siegeTurn } from './siege.js';
 import { runEvents, spawnRebels } from './events.js';
 import { yearOf } from './state.js';
 import { updateFigures, realmCount } from './figures.js';
@@ -86,7 +87,8 @@ export function worldUpdate(s) {
   // provinces
   for (const pid of PROV_IDS) {
     const P = s.provinces[pid]; const f = P.owner; const fs = s.factions[f];
-    if (P.build) {
+    const shut = R.siegeOf(s, pid);
+    if (P.build && !shut) {
       P.build.turns--;
       if (P.build.turns <= 0) {
         P.buildings[P.build.type] = P.build.level;
@@ -95,7 +97,7 @@ export function worldUpdate(s) {
       }
     }
     // growth
-    if (P.level < 5) {
+    if (P.level < 5 && !shut) {
       P.growth += R.provinceGrowth(s, pid);
       if (P.growth >= R.growthNeeded(P.level)) {
         P.growth = 0; P.level++;
@@ -129,6 +131,7 @@ export function worldUpdate(s) {
     if (!Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, f, a.faction))) P.garrisonDmg = Math.max(0, P.garrisonDmg - 0.25);
     void fs;
   }
+  siegeTurn(s);
   // rebel-held provinces slowly fall back to the nearest neighbour lord when rebels have no army
   for (const pid of PROV_IDS) {
     const P = s.provinces[pid];

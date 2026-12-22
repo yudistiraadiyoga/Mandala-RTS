@@ -43,6 +43,11 @@ const gear = (() => {
   return d + ' Z M15 12a3 3 0 1 1-6 0a3 3 0 1 1 6 0';
 })();
 export const UI_ICONS = {
+  g_ladder: { d: 'M8 21L10.5 3 M15 21L17.5 3 M8.6 17h7 M9.2 13h7 M9.8 9h7 M10.3 5h7' },
+  g_ram: { d: 'M3 9l9-5l9 5z M4 13h14 M4 13v2h14v-2 M18 12l3 2l-3 2z M8 19.5a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0 M18 19.5a1.8 1.8 0 1 1-3.6 0a1.8 1.8 0 1 1 3.6 0' },
+  g_tower: { d: 'M7 20L8 4h8l1 16 M8 4V2h2v2 M14 4V2h2v2 M7.8 8h8.4 M7.5 12h9 M7.2 16h9.6 M10.5 20v-3h3v3 M5 21.5h14' },
+  g_sap: { d: 'M3 8h18 M5 8v3 M19 8v3 M4 21c0-6 3-8 8-8s8 2 8 8 M9 21c0-3 1-4.5 3-4.5s3 1.5 3 4.5' },
+  siege: { d: 'M5 20V9h2.5V7h2v2h5V7h2v2H19v11z M10 20v-4a2 2 0 0 1 4 0v4 M2 4l4 3 M22 4l-4 3' },
   pause: { d: 'M8.5 5v14 M15.5 5v14', w: 2.8 },
   play: { d: 'M7 4.5 L19 12 L7 19.5 Z', fill: true },
   ff: { d: 'M3 5.5 L11.5 12 L3 18.5 Z M12 5.5 L20.5 12 L12 18.5 Z', fill: true },

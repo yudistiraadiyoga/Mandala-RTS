@@ -77,7 +77,7 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | 1 | Migrasi repo, trait berbasis data, konsistensi bahasa, kas AI | Selesai dikerjakan, menunggu konfirmasi |
 | 2 | Visual 2.5D, detail prajurit, gerak organik, kiting pemanah berkuda | Selesai dikerjakan, lolos gerbang uji |
 | 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Selesai dikerjakan, lolos gerbang uji |
-| 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Belum mulai |
+| 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Selesai dikerjakan, lolos gerbang uji |
 | 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Belum mulai |
 
 ## Status prototipe (v0.4)
@@ -391,11 +391,39 @@ Asia Tenggara daratan dan India belum punya taktik.
 
 ### Pengepungan
 
-- Di peta kampanye, kota yang dikepung kehabisan pangan dalam beberapa giliran dan bisa menyerah tanpa bertempur.
-- Penyerang bisa membangun tangga, pendobrak, dan menara kepung. Di Era Mesiu, meriam bisa meruntuhkan tembok.
-- **Eskalasi (ala *Attila*):** setiap giliran pengepungan menambah kelaparan dan atrisi garnisun, lalu retakan tembok, lalu kerusakan menara dan kebakaran.
-- Bentuk benteng berbeda per budaya, dan api bisa menjalar searah angin.
-- Pertahanan kota: tembok, gerbang, menara pemanah, dan titik kendali di pusat kota. Penyerang menang jika menguasai titik pusat.
+Angka lengkap ada di `game/src/data/siege.js`.
+
+**Di peta kampanye**
+
+- Pasukan di depan kota musuh boleh langsung **menyerbu** atau **mengepung**. Mengepung menghabiskan sisa gerak, tetapi tidak merebut kota. Pengepungan berakhir jika semua pasukan pengepung pergi atau kalah.
+- **Pangan kota:** 3 giliran, ditambah 1 per tingkat pertanian dan 0,4 per tingkat kota. Pelabuhan yang tidak diblokade membuat pangan habis separuh lebih lambat. Lumbung kosong berarti garnisun menyusut 15% per giliran, dan kota menyerah tiga giliran kemudian.
+- **Meter eskalasi (ala *Attila*), 0 sampai 3,** naik sekitar 0,75 per giliran, lebih cepat dengan meriam dan lebih lambat melawan tembok tinggi:
+
+| Tahap | Akibat |
+| --- | --- |
+| 0 Baru dikepung | Kota masih utuh |
+| 1 Kelaparan | Garnisun menyusut 4% per giliran |
+| 2 Tembok retak | Sebagian tembok sudah runtuh saat penyerbuan dimulai |
+| 3 Kota terbakar | Menara rusak dan api sudah menyala saat penyerbuan dimulai |
+
+- **Alat kepung** dibuat satu per satu: tangga (4 poin, paling banyak 3), pendobrak (8, paling banyak 2), menara kepung (14, paling banyak 2), terowongan (18, paling banyak 2). Poin per giliran bergantung pada jumlah orang dan meriam. Alat hanya milik pihak yang mengepung.
+- Kota terkepung tidak bisa merekrut atau membangun, dan pendapatannya berkurang separuh.
+- **Keluar menyerang** (*sally out*) boleh sekali per giliran. **Pasukan bantuan** melawan pengepung di luar tembok, dan garnisun menyerang dari belakang garis pengepung.
+
+**Di medan pertempuran**
+
+| Benteng | Budaya | Sifat |
+| --- | --- | --- |
+| Tembok batu dan menara | Tiongkok, Korea, India, Persia | Paling tahan. Butuh meriam, pendobrak, tangga, atau terowongan |
+| Kastel berteras | Jepang | Mulai tingkat 2 ada dua lapis. Infanteri bisa memanjat tanpa tangga, tetapi lelah dan sebagian jatuh |
+| Kota bata dan kayu berparit | Nusantara, Asia Tenggara | Parit memaksa serangan lewat jembatan gerbang. Pagar dan rumah mudah terbakar |
+| Lingkar gerobak ordu | Stepa | Hampir tanpa tembok. Pembelanya bertempur di lapangan |
+
+- Setiap ruas tembok, gerbang, dan menara punya HP sendiri. Kota bisa direbut tanpa artileri: infanteri tetap bisa mendobrak gerbang, hanya lebih lama.
+- Menara menembak sendiri. Garnisun di atas gerbang menuang **minyak panas**.
+- **Titik rebut:** gerbang, menara, dan pusat kota. Menguasai pusat selama 120 detik memenangkan penyerbuan. Hitungan berhenti selama pusat diperebutkan.
+- **Api** menjalar menurut arah angin musim dan bahan bakar. Hujan monsun meredamnya. Jika lebih dari 35% rumah hangus, satu bangunan kota turun setingkat.
+- AI penyerang mencari celah atau gerbang terlemah, lalu menyerbu habis-habisan jika 35 detik tidak ada kemajuan. AI pembela menjaga titik yang terancam dan mundur ke pusat.
 
 ### Pertempuran laut
 

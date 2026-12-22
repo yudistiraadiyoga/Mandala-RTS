@@ -3,9 +3,11 @@ import { PROV, PROV_IDS, NB, SEA } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { UNITS, RANGED, MOUNTED } from '../data/units.js';
 import { BUILDINGS, TECHS } from '../data/buildings.js';
+import { AI_SIEGE } from '../data/siege.js';
 import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
+import * as S from './siege.js';
 import { makeRng } from './util.js';
 
 const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
@@ -243,7 +245,7 @@ function defenseAt(s, f, pid) {
   let d = 0;
   for (const a of Object.values(s.armies)) if (a.prov === pid && R.atWar(s, f, a.faction)) d += R.armyPower(a);
   const o = s.provinces[pid].owner;
-  if (o !== f && R.atWar(s, f, o) && o !== 'rebels') d += R.garrisonPower(s, pid);
+  if (o !== f && R.atWar(s, f, o) && o !== 'rebels') d += R.garrisonPower(s, pid, S.wallWorth(R.siegeOf(s, pid)));
   return d;
 }
 async function aiMilitary(s, f, rng, hooks) {
@@ -257,9 +259,11 @@ async function aiMilitary(s, f, rng, hooks) {
   }
   const boldness = { ekspansionis: 1.0, oportunis: 1.15, pedagang: 1.3, bertahan: 1.35 }[fs.personality] || 1.2;
   const armies = R.factionArmies(s, f).sort((a, b) => R.armyPower(b) - R.armyPower(a));
+  await aiSally(s, f, hooks);
   for (const army of armies) {
     if (!s.armies[army.id] || army.moves <= 0 || !army.units.length) continue;
     const power = R.armyPower(army);
+    if (R.siegeOf(s, army.prov)?.by === f && await aiSiege(s, f, army, boldness, hooks)) continue;
     const full = army.units.reduce((t, u) => t + UNITS[u.t].men, 0);
     const cur = army.units.reduce((t, u) => t + u.men, 0);
     const reach = M.reachable(s, army);
@@ -267,7 +271,7 @@ async function aiMilitary(s, f, rng, hooks) {
     // weak army: go home to replenish
     if (cur < full * 0.45 && wars.length) {
       if (P.owner !== f) {
-        const home = Object.keys(reach).filter(p => s.provinces[p].owner === f && !reach[p].hostile).sort((a, b) => reach[b].left - reach[a].left)[0];
+        const home = Object.keys(reach).filter(p => s.provinces[p].owner === f && !reach[p].hostile && !R.siegeOf(s, p)).sort((a, b) => reach[b].left - reach[a].left)[0];
         if (home) M.moveArmyTo(s, army, home);
       }
       continue;
@@ -286,37 +290,62 @@ async function aiMilitary(s, f, rng, hooks) {
       const threat = [...NB[pid]].reduce((t, n) => t + Object.values(s.armies).filter(a => a.prov === n && R.atWar(s, f, a.faction)).reduce((x, a) => x + R.armyPower(a), 0), 0);
       const hasDef = Object.values(s.armies).some(a => a.prov === pid && a.faction === f);
       if (threat > R.garrisonPower(s, pid) * 1.3 && !hasDef && power > threat * 0.6 && (pid === fs.capital || s.provinces[pid].level >= 3)) {
-        M.moveArmyTo(s, army, pid); defended = true; break;
+        const r = M.moveArmyTo(s, army, pid); if (r.battle) await fight(s, r.battle, hooks); defended = true; break;
       }
     }
     if (defended) continue;
     // 2) attack a reachable target
-    let best = null, bestScore = 0;
+    let best = null, bestScore = 0, invest = false;
     for (const pid in reach) {
       const r = reach[pid];
       const o = s.provinces[pid].owner;
       const enemyArmies = Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, f, a.faction));
       if (!r.hostile && !enemyArmies) continue;
-      const def = defenseAt(s, f, pid);
-      if (power < def * boldness) continue;
+      const def = defenseAt(s, f, pid), sg = R.siegeOf(s, pid), help = sg && sg.by !== f && R.friendly(s, f, o) ? insidePower(s, pid) : 0;
+      const storm = power + help >= def * boldness * (r.hostile && s.provinces[pid].buildings.tembok && !enemyArmies ? AI_SIEGE.storm : 1);
+      if (!storm && !(r.hostile && S.canBesiege(s, army, pid) && power >= def * boldness * AI_SIEGE.invest)) continue;
       let val = 10 + s.provinces[pid].level * 6 + (PROV[pid].capital ? 25 : 0) + (PROV[pid].res ? 6 : 0);
       if (enemyArmies) val += 12;
+      if (help) val += 25; else if (!storm) val *= 0.75;
       if (o === s.player) val += 4;
       const sc = val / (1 + r.path.length * 0.4) * (r.sea ? 0.8 : 1);
-      if (sc > bestScore) { bestScore = sc; best = pid; }
+      if (sc > bestScore) { bestScore = sc; best = pid; invest = !storm; }
     }
     if (best) {
       const res = M.moveArmyTo(s, army, best);
+      if (res.battle && invest && S.besiege(s, army, res.battle.pid)) continue;
       if (res.battle) await fight(s, res.battle, hooks);
       continue;
     }
     // 3) march toward the nearest weak enemy province
     const path = graphPath(s, f, army.prov, p => {
       const o = s.provinces[p].owner;
-      return o !== f && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness < power * 1.2;
+      return o !== f && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
     });
     if (path) await advanceAlong(s, army, path, hooks, power, boldness);
   }
+}
+
+// ---------- sieges ----------
+// storm: strength over the usual margin needed to rush a walled city at once; invest: strength that is enough to surround it
+const insidePower = (s, pid) => S.shutIn(s, pid).reduce((t, a) => t + R.armyPower(a), 0) + R.garrisonPower(s, pid, 0);
+// Our cities under siege: ride out when it can succeed, or while there is still bread.
+async function aiSally(s, f, hooks) {
+  for (const pid of Object.keys(s.sieges)) {
+    const sg = R.siegeOf(s, pid); if (!sg || s.provinces[pid].owner !== f) continue;
+    const mine = insidePower(s, pid), foe = S.besiegers(s, pid).reduce((t, a) => t + R.armyPower(a), 0);
+    if (mine > foe * 1.15 || (sg.food <= 1 && mine > foe * 0.75)) { const b = S.sallyBattle(s, pid, f); if (b) await fight(s, b, hooks); }
+  }
+}
+// An army before a city: storm it, keep starving it, or leave when a relief army is too strong. True when the turn of the army is over.
+async function aiSiege(s, f, army, boldness, hooks) {
+  const pid = army.prov, sg = R.siegeOf(s, pid), all = S.besiegers(s, pid).reduce((t, a) => t + R.armyPower(a), 0);
+  const relief = NB[pid].reduce((t, n) => t + Object.values(s.armies).filter(a => a.prov === n && a.faction !== 'rebels' && R.atWar(s, f, a.faction)).reduce((x, a) => x + R.armyPower(a), 0), 0);
+  if (relief + insidePower(s, pid) > all * AI_SIEGE.flee && relief > all * 0.6) return false; // look for something better, or go home
+  const ready = Object.values(sg.gear).some(n => n > 0) || sg.meter >= 2 || !s.provinces[pid].buildings.tembok;
+  if (ready && all >= defenseAt(s, f, pid) * boldness * (sg.food <= 1 ? AI_SIEGE.last : AI_SIEGE.press)) { const b = M.battleAt(s, army, pid); if (b) { await fight(s, b, hooks); return true; } }
+  S.setWork(s, pid, sg.gear.ladder < 1 ? 'ladder' : sg.gear.ram < 1 ? 'ram' : R.fmod(f, 'siegeDmg') > 0 && sg.gear.sap < 1 ? 'sap' : sg.build);
+  army.moves = 0; return true;
 }
 
 async function advanceAlong(s, army, path, hooks, power, boldness) {
@@ -325,7 +354,10 @@ async function advanceAlong(s, army, path, hooks, power, boldness) {
   for (let i = path.length - 1; i >= 1; i--) {
     const pid = path[i]; const r = reach[pid]; if (!r) continue;
     if (r.hostile || Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, army.faction, a.faction))) {
-      if (power < defenseAt(s, army.faction, pid) * boldness) continue;
+      if (power < defenseAt(s, army.faction, pid) * boldness) {
+        if (!S.canBesiege(s, army, pid) || power < defenseAt(s, army.faction, pid) * boldness * AI_SIEGE.invest) continue;
+        const res = M.moveArmyTo(s, army, pid); if (res.battle) S.besiege(s, army, res.battle.pid); return;
+      }
     }
     const res = M.moveArmyTo(s, army, pid);
     if (res.battle) await fight(s, res.battle, hooks);

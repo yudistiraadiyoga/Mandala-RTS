@@ -6,6 +6,8 @@ import { BUILDINGS, BUILDING_ORDER, TECHS, TECH_TREES, RESOURCES, TERRAIN, WALL_
 import * as R from '../core/rules.js';
 import * as M from '../core/military.js';
 import * as D from '../core/diplomacy.js';
+import * as SG from '../core/siege.js';
+import { STAGES, GEAR, GEAR_ORDER, FORT_OF, FORTS } from '../data/siege.js';
 import { endTurn, resolveOffer, offerText, victoryProgress, VICTORY } from '../core/turn.js';
 import { yearOf, seasonOf, SEASON_NAME, serialize } from '../core/state.js';
 import { MapView, RES_ICON } from './mapview.js';
@@ -178,8 +180,9 @@ export class CampaignUI {
     if (this.busy) return;
     const s = this.s; const a = s.armies[this.selArmy];
     if (!a || a.faction !== this.me) return;
-    if (pid === a.prov) return;
+    if (pid === a.prov && !this.canStorm(a)) return;
     if (a.moves <= 0) { toast(T("Pasukan ini sudah tidak punya langkah giliran ini.")); return; }
+    if (pid === a.prov) { await this.storm(a); return; }
     let reach = this.reach || M.reachable(s, a);
     if (!reach[pid]) {
       const w = M.needsWarToEnter(s, this.me, pid);
@@ -201,6 +204,41 @@ export class CampaignUI {
     this.checkDefeat();
   }
 
+  // ---------------- sieges ----------------
+  canStorm(a) { return a.faction === this.me && SG.canBesiege(this.s, a, a.prov); }
+  async storm(a) {
+    if (a.moves <= 0) { toast(T("Pasukan ini sudah tidak punya langkah giliran ini.")); return; }
+    const b = M.battleAt(this.s, a, a.prov); if (!b) return;
+    await this.afterBattle(a, await this.battleFlow(b, true));
+  }
+  async sally(pid) {
+    const b = SG.sallyBattle(this.s, pid, this.me); if (!b) return;
+    await this.afterBattle(this.s.armies[b.attacker.armies[0]], await this.battleFlow(b, true));
+  }
+  async afterBattle(a) { if (a && this.s.armies[a.id]) this.selectArmy(a.id); this.refresh(); this.checkDefeat(); }
+  // Everything about a siege in one box: supplies, escalation, blockade, siege works, and what either side can do now.
+  siegePanel(pid) {
+    const s = this.s, sg = R.siegeOf(s, pid); if (!sg) return null;
+    const P = s.provinces[pid], st = SG.stageOf(sg), ours = sg.by === this.me, mine = P.owner === this.me || SG.shutIn(s, pid).some(a => a.faction === this.me), left = Math.max(0, Math.ceil(sg.food / SG.eats(s, pid)));
+    const box = el('div', { class: 'siege-box' }, el('div', { class: 'siege-h' }, el('span', { html: uiIcon('siege', 20) }), el('b', {}, T("Dikepung {0}", FACTIONS[sg.by].name)), el('span', { class: 'dim' }, T("giliran ke-{0}", s.turn - sg.since + 1))));
+    const bar = (label, val, k, cls, tip) => el('div', { class: 'siege-bar', title: tip }, el('span', {}, label), el('b', { class: cls }, val), el('div', { class: 'meter' }, el('i', { style: { width: clamp(k * 100, 0, 100) + '%' } })));
+    box.append(
+      bar(T("Persediaan kota"), sg.food > 0 ? T("{0} giliran", left) : T("Habis"), sg.food / sg.maxFood, left <= 2 ? 'neg' : '', T("Lumbung dari pertanian dan tingkat kota. Pelabuhan yang tidak diblokade menambah persediaan. Setelah habis, garnisun kelaparan lalu menyerah.")),
+      bar(T("Eskalasi: {0}", L(STAGES[st].name)), `${sg.meter.toFixed(1)} / 3`, sg.meter / 3, '', STAGES.map((x, i) => `${i}. ${L(x.name)}: ${L(x.desc)}`).join('\n')));
+    if (PROV[pid].coastal && P.buildings.pelabuhan) box.append(el('div', { class: R.blockaded(s, pid) ? 'warn' : 'dim' }, R.blockaded(s, pid) ? T("Pelabuhan diblokade.") : T("Pelabuhan masih terbuka: pangan datang dari laut.")));
+    const have = GEAR_ORDER.filter(k => sg.gear[k]); 
+    if (ours) {
+      const rate = SG.workRate(s, pid), works = el('div', { class: 'siege-works' });
+      for (const k of GEAR_ORDER) { const G = GEAR[k], full = sg.gear[k] >= G.max, on = sg.build === k; works.append(el('button', { class: on ? 'on' : '', disabled: full ? '' : null, title: `${L(G.name)}: ${L(G.desc)}\n${T("Selesai dalam {0} giliran", Math.max(1, Math.ceil((G.cost - (on ? sg.work : Math.min(sg.work, G.cost))) / rate)))}`, onclick: () => { SG.setWork(s, pid, k); this.refresh(); } }, el('span', { html: uiIcon(G.icon, 22) }), el('span', {}, L(G.name)), el('b', { class: 'num' }, `${sg.gear[k]}/${G.max}`), on ? el('div', { class: 'meter' }, el('i', { style: { width: clamp(sg.work / G.cost * 100, 0, 100) + '%' } })) : null)); }
+      const a = s.armies[this.selArmy]?.prov === pid && this.canStorm(s.armies[this.selArmy]) ? s.armies[this.selArmy] : SG.besiegers(s, pid).sort((x, y) => y.moves - x.moves || R.armyPower(y) - R.armyPower(x))[0];
+      box.append(el('div', { class: 'sec' }, T("Alat kepung")), works, el('button', { class: 'btn-primary wide', disabled: a && a.moves > 0 ? null : '', onclick: () => this.storm(a) }, a && a.moves > 0 ? T("Serbu kota") : T("Serbu kota (giliran depan)")), el('div', { class: 'dim' }, T("Kepungan berakhir jika semua pasukan pengepung pergi.")));
+    } else {
+      if (have.length) box.append(el('div', { class: 'chips' }, ...have.map(k => el('span', { class: 'chip', title: L(GEAR[k].desc), html: uiIcon(GEAR[k].icon, 14) + `${L(GEAR[k].name)} ${sg.gear[k]}` }))));
+      if (mine) { const can = SG.sallyBattle(s, pid, this.me); box.append(el('button', { class: 'btn-primary wide', disabled: can ? null : '', onclick: () => this.sally(pid) }, T("Keluar menyerang")), el('div', { class: 'dim' }, T("Pasukan bantuan dari luar menyerang pengepung bersama garnisun."))); }
+    }
+    return box;
+  }
+
   // ---------------- battles ----------------
   playerSideOf(b) {
     const sides = M.battleSides(this.s, b);
@@ -213,7 +251,7 @@ export class CampaignUI {
     const sides = M.battleSides(s, b);
     const pSide = playerAttacking ? 0 : this.playerSideOf(b);
     const power = list => list.reduce((t, u) => t + R.unitPower(u), 0);
-    const pa = power(sides.att) * (1), pd = power(sides.def) * (1 + 0.25 * b.walls);
+    const pa = power(sides.att), pd = power(sides.def) * R.wallPower(b.walls, b.culture, SG.wallWorth(b.siege));
     const myP = pSide === 0 ? pa : pd, enP = pSide === 0 ? pd : pa;
     const ratio = myP / Math.max(1, myP + enP);
     const att = FACTIONS[b.attacker.faction], def = FACTIONS[b.defender.faction];
@@ -231,11 +269,15 @@ export class CampaignUI {
       el('div', { class: 'balance' }, el('span', {}, T("Perkiraan kekuatan kita")), el('div', { class: 'bar' }, el('i', { style: { width: (ratio * 100).toFixed(0) + '%' } })), el('b', {}, ratio > 0.62 ? T("Unggul jauh") : ratio > 0.52 ? T("Sedikit unggul") : ratio > 0.45 ? T("Seimbang") : ratio > 0.35 ? T("Kalah kuat") : T("Sangat berbahaya"))),
     );
     const buttons = [{ text: T("Hasil otomatis"), value: 'auto' }, { text: T("Pimpin langsung"), value: 'manual', primary: true }];
+    const lead = s.armies[b.attacker.armies[0]], fresh = playerAttacking && b.siege && b.walls && lead && (lead.prov !== b.pid || !R.siegeOf(s, b.pid)) && SG.canBesiege(s, lead, b.pid);
+    if (b.siege && b.walls) body.append(this.siegeBrief(b)); if (b.sally || b.relief) body.append(el('p', {}, b.sally ? T("Garnisun keluar menyerang pengepung.") : b.rear?.length ? T("Garnisun keluar dan menyerang pengepung dari belakang.") : T("Pasukan bantuan menyerang pengepung.")));
+    if (fresh) buttons.unshift({ text: T("Kepung kota"), value: 'siege' });
     if (playerAttacking) buttons.unshift({ text: T("Batal"), value: 'cancel' });
-    const title = playerAttacking ? T("Serbu!") : T("{0} menyerang!", att.name);
+    const title = b.sally || b.relief ? T("Patahkan kepungan!") : playerAttacking ? T("Serbu!") : T("{0} menyerang!", att.name);
     audio.play('horn_signal', { vol: 0.7 });
     const choice = await modal({ title, body, buttons, wide: true, dismiss: false, kind: 'war' });
     if (choice === 'cancel') { const a = s.armies[b.attacker.armies[0]]; if (a) a.pendingPath = null; return null; }
+    if (choice === 'siege') { SG.besiege(s, lead, b.pid); audio.play('march'); toast(T("Kepungan dimulai. Alat kepung dibuat tiap giliran.")); this.selectProvince?.(b.pid); this.refresh(); return null; }
     let res;
     if (choice === 'manual') { res = await this.app.runBattle(this.battleSetup(b, sides, pSide)); this.music(); }
     else res = M.autoResolve(s, b);
@@ -243,6 +285,12 @@ export class CampaignUI {
     await this.battleSummary(b, res, out, pSide, sides);
     this.refresh();
     return res;
+  }
+  // What the walls and the siege mean for this assault.
+  siegeBrief(b) {
+    const F = FORTS[FORT_OF[b.culture] || 'batu'], g = GEAR_ORDER.filter(k => b.siege.gear[k]);
+    return el('div', { class: 'siege-brief' }, el('b', {}, L(F.name)), el('p', {}, L(F.desc)),
+      el('div', { class: 'chips' }, R.siegeOf(this.s, b.pid) ? el('span', { class: 'chip', title: L(STAGES[b.siege.stage].desc) }, T("Eskalasi: {0}", L(STAGES[b.siege.stage].name))) : null, b.siege.hungry ? el('span', { class: 'chip' }, T("Garnisun kelaparan")) : null, ...(g.length ? g.map(k => el('span', { class: 'chip', title: L(GEAR[k].desc), html: uiIcon(GEAR[k].icon, 14) + `${L(GEAR[k].name)} ${b.siege.gear[k]}` })) : [el('span', { class: 'chip' }, T("Tanpa alat kepung"))])));
   }
   battleSetup(b, sides, pSide) {
     const s = this.s;
@@ -252,7 +300,7 @@ export class CampaignUI {
     const seed = (s.seed ^ (s.turn * 9973) ^ b.pid.length * 131) >>> 0;
     return {
       seed, title: T("Pertempuran di {0}", PROV[b.pid].name),
-      terrainOpts: { terrain: b.terrain, walls: b.walls, seed, season: b.season, culture: b.culture, religion: b.religion, coastal: b.coastal },
+      terrainOpts: { terrain: b.terrain, walls: b.walls, seed, season: b.season, culture: b.culture, religion: b.religion, coastal: b.coastal }, siege: b.siege,
       sides: [
         { name: FACTIONS[b.attacker.faction].name, faction: b.attacker.faction, color: colors[0], units: sides.att, isPlayer: pSide === 0, techs: s.factions[b.attacker.faction]?.techs || [], traits: realmCount(s, b.attacker.faction, 'army') ? ['army'] : [] },
         { name: FACTIONS[b.defender.faction].name, faction: b.defender.faction, color: colors[1], units: sides.def, isPlayer: pSide === 1, techs: s.factions[b.defender.faction]?.techs || [], traits: realmCount(s, b.defender.faction, 'army') ? ['army'] : [] },
@@ -331,7 +379,7 @@ export class CampaignUI {
     const myArmyIds = new Set((side === 0 ? b.attacker.armies : b.defender.armies).filter(id => s.armies[id]?.faction === this.me));
     void myArmyIds;
     const power = list => list.reduce((t, u) => t + R.unitPower(u), 0);
-    const pa = power(sides.att), pd = power(sides.def) * (1 + 0.25 * b.walls);
+    const pa = power(sides.att), pd = power(sides.def) * R.wallPower(b.walls, b.culture, SG.wallWorth(b.siege));
     const ratio = side === 0 ? pa / (pa + pd) : pd / (pa + pd);
     const body = el('div', { class: 'battle-pre' },
       el('p', {}, T("{0} menyerang {1} ({2}{3}).", b.rebelRising ? T("Pemberontak") : att.name, PROV[b.pid].name, TERRAIN[b.terrain].name, b.walls ? ', ' + WALL_NAMES[b.walls] : '')),
@@ -413,6 +461,7 @@ export class CampaignUI {
         el('span', { class: 'chip' }, T("Kota tingkat {0}", P.level)), S.coastal ? el('span', { class: 'chip', html: uiIcon('sea', 14) + T("Pesisir") }) : null,
         P.buildings.tembok ? el('span', { class: 'chip', html: uiIcon('tembok', 14) + WALL_NAMES[P.buildings.tembok] }) : null,
         PROV_REGION[pid] ? el('span', { class: 'chip', title: T('Wilayah rekrutmen'), html: uiIcon('army', 14) + regionName(PROV_REGION[pid]) }) : null)));
+    const sbox = this.siegePanel(pid); if (sbox) p.append(sbox);
     if (mine) {
       const tabs = el('div', { class: 'tabs' }, ...[['ringkasan', T("Ringkasan")], ['bangun', T("Bangun")], ['rekrut', T("Rekrut")]].map(([k, t]) => el('button', { class: this.provTab === k ? 'on' : '', onclick: () => { this.provTab = k; this.renderSide(); } }, t)));
       p.append(tabs);
@@ -546,6 +595,8 @@ export class CampaignUI {
     if (mine) {
       const others = Object.values(s.armies).filter(o => o.prov === a.prov && o.faction === this.me && o.id !== a.id);
       const acts = el('div', { class: 'ap-actions' });
+      if (this.canStorm(a) && a.moves > 0) acts.append(el('button', { class: 'btn-primary', onclick: () => this.storm(a) }, T("Serbu kota")));
+      else if (SG.shutIn(s, a.prov).includes(a)) acts.append(el('button', { class: 'btn-primary', onclick: () => this.sally(a.prov) }, T("Keluar menyerang")));
       if (this.armySel.size) {
         acts.append(el('button', { onclick: () => { const nb = M.splitArmy(s, a.id, [...this.armySel]); if (!nb) toast(T("Tidak bisa memisah: batas jumlah pasukan tercapai."), 'bad'); else { this.selectArmy(nb.id); toast(T("Pasukan dipisah.")); } this.refresh(); } }, T("Pisahkan {0} unit", this.armySel.size)));
         acts.append(el('button', { class: 'btn-danger', onclick: async () => { if (await confirmBox(T("Bubarkan unit?"), T("Bubarkan {0} unit terpilih? Tindakan ini tidak bisa dibatalkan.", this.armySel.size), T("Bubarkan"))) { [...this.armySel].sort((x, y) => y - x).forEach(i => M.disband(s, a.id, i)); this.armySel.clear(); if (s.armies[a.id]) this.selectArmy(a.id); else this.clearSelection(); this.refresh(); } } }, T("Bubarkan")));

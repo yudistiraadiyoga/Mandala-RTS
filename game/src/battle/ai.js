@@ -7,6 +7,7 @@ import { clamp } from '../core/util.js';
 import { angDiff } from './steering.js';
 import { doctrinesOf } from '../data/combat.js';
 import { setForm, canMode } from './formations.js';
+import { stormAI, guardAI } from './siege-ai.js';
 
 // Distance between the edges of two blocks (0 when they touch), good enough for decisions.
 export function gapTo(u, e, x = u.x, y = u.y) {
@@ -50,6 +51,10 @@ export class BattleAI {
     const my = S.units.filter(u => u.side === this.side && S.active(u));
     const en = S.units.filter(u => u.side !== this.side && S.active(u));
     if (!my.length || !en.length) return;
+    if (S.siege) { // walls: another way of fighting, until the defenders are strong enough to ride out
+      this.sortie ||= !S.siege.F.gates || this.side === 1 && S.time - this.started > 150 && !S.units.some(u => u.side === 0 && (u.inTown || u.order?.part)) && my.reduce((t, u) => t + u.men, 0) > en.reduce((t, u) => t + u.men, 0) * 1.5;
+      if (!this.sortie) { if (this.side === 0) stormAI(this, my, en); else guardAI(this, my, en); return; }
+    }
     const centroid = list => { let x = 0, y = 0; for (const u of list) { x += u.x; y += u.y; } return [x / list.length, y / list.length]; };
     const [ecx, ecy] = centroid(en), [mcx, mcy] = centroid(my);
     const power = list => list.reduce((t, u) => t + u.men * (u.def.cost / u.maxMen), 0);

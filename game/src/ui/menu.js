@@ -238,6 +238,9 @@ export function helpContent() {
   <p>Low order for 3 turns sparks rebellion. Raise it with places of worship, garrisons, low taxes and the Law Code technology. Over time the people's culture and faith blend with their ruler's.</p>
   <h3>Monsoons</h3>
   <p>The west monsoon carries ships east, the east monsoon carries them west: sailing with the wind reaches further. The west monsoon also brings rain, soaking gunpowder and spreading disease in the forests among foreign troops.</p>
+  <h3>Sieges</h3>
+  <p>Attack a walled city and choose <b>Besiege the city</b> to surround it over several turns. Its granaries run down, siege works (ladders, a ram, a siege tower, sapping) are built outside, and the escalation meter climbs from hunger to cracked walls to a burning city. A harbour that is not blockaded keeps feeding it. The besieged can sally out, and a relief army fights the besiegers together with the garrison.</p>
+  <p>In the assault, <b>right-click</b> a gate or a stretch of wall to break, climb or bombard it. Taking a gate opens it for your riders and stops the hot oil. Hold the <b>city centre</b> for two minutes and the city falls. Fire spreads from house to house with the wind; rain holds it back. Stone cities need engines, terraced castles can be climbed without ladders, moated towns can only be reached over their gate bridges until a wall comes down, and an ordu defends itself in the open field.</p>
   <h3>Sound and narrator</h3>
   <p>Set music, effects and narrator volume in <b>Settings</b>, where you can also switch the language. The narrator uses the voices of Windows/Edge; online Edge voices need an internet connection.</p>
   <h3>Real-time battles</h3>
@@ -279,6 +282,9 @@ const HELP_ID = `
   <p>Ketertiban rendah selama 3 giliran memicu pemberontakan. Naikkan dengan tempat ibadah, pasukan yang berjaga, pajak rendah, dan teknologi Kitab Hukum. Budaya dan kepercayaan penduduk perlahan membaur dengan penguasa.</p>
   <h3>Musim monsun</h3>
   <p>Musim Barat mendorong kapal ke timur, Musim Timur ke barat: berlayar searah angin menjangkau lebih jauh. Musim Barat juga membawa hujan yang membuat mesiu basah dan penyakit di hutan bagi pasukan asing.</p>
+  <h3>Pengepungan</h3>
+  <p>Serang kota bertembok lalu pilih <b>Kepung kota</b> untuk mengurungnya selama beberapa giliran. Lumbungnya menipis, alat kepung (tangga, pendobrak, menara kepung, terowongan) dibuat di luar, dan meter eskalasi naik dari kelaparan, tembok retak, sampai kota terbakar. Pelabuhan yang tidak diblokade terus mengirim pangan. Pihak yang dikepung bisa keluar menyerang, dan pasukan bantuan melawan pengepung bersama garnisun.</p>
+  <p>Saat menyerbu, <b>klik kanan</b> gerbang atau ruas tembok untuk mendobrak, memanjat, atau membombardirnya. Gerbang yang direbut terbuka bagi kavaleri dan menghentikan minyak panas. Pertahankan <b>pusat kota</b> selama dua menit maka kota jatuh. Api menjalar dari rumah ke rumah mengikuti angin; hujan menahannya. Kota batu butuh alat kepung, kastel berteras bisa dipanjat tanpa tangga, kota berparit hanya bisa dicapai lewat jembatan gerbang sampai temboknya runtuh, dan ordu bertahan di lapangan terbuka.</p>
   <h3>Suara dan narator</h3>
   <p>Atur volume musik, efek, dan narator di <b>Pengaturan</b>, tempat kamu juga bisa mengganti bahasa. Narator memakai suara bahasa Indonesia milik Windows/Edge: sambungkan internet untuk suara daring Microsoft Edge, atau pasang paket ucapan bahasa Indonesia di Windows.</p>
   <h3>Pertempuran real-time</h3>

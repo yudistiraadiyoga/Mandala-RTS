@@ -306,6 +306,7 @@ export class MapView {
       const f = 0.3 * k * (isCap ? 1.12 : 1);
       if (isCap) { ctx.fillStyle = 'rgba(241,213,149,0.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, spr.w * f * 0.44, spr.w * f * 0.27, 0, 0, 7); ctx.fill(); }
       ctx.drawImage(spr.c, sx - spr.gx * f, sy - spr.gy * f, spr.w * f, spr.h * f);
+      const sg = R.siegeOf(s, q.pid); if (sg) this.siegeMark(ctx, sx, sy, spr.w * f * 0.5, sg);
     }
     // ---- screen space overlays ----
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -338,6 +339,15 @@ export class MapView {
     }
     // armies
     for (const t of this.armyTokens()) this.drawToken(ctx, t.a, t.x, t.y, sel && sel.id === t.a.id, this.hoverArmy && this.hoverArmy.id === t.a.id, t.moving);
+  }
+  // A ring of stakes in the besieger's colour, food left as an arc, smoke once the city burns, and pips for the stage.
+  siegeMark(ctx, x, y, r, sg) {
+    const bx = -r * 0.95, by = -r * 0.5, col = FACTIONS[sg.by]?.color || '#888', st = Math.min(3, Math.floor(sg.meter + 1e-6)), k = clamp(sg.food / sg.maxFood, 0, 1);
+    ctx.save(); ctx.translate(x, y + r * 0.12); ctx.strokeStyle = 'rgba(20,14,8,0.85)'; ctx.lineWidth = 4; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.ellipse(0, 0, r + 5, (r + 5) * 0.6, 0, 0, 7); ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(14,18,32,0.9)'; ctx.strokeStyle = st >= 2 ? '#ff8a4a' : '#ecd9a0'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx, by, 9, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = k > 0.34 ? '#9fd88c' : '#ff6a4a'; ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(bx, by, 6.4, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * k); ctx.stroke();
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = i < st ? '#ff8a4a' : 'rgba(236,217,160,0.35)'; ctx.beginPath(); ctx.arc(bx + (i - 1) * 6, by + 13, 2, 0, 7); ctx.fill(); }
+    ctx.restore();
   }
   drawToken(ctx, a, x, y, selected, hover, moving) {
     const s = this.game.state; const F = FACTIONS[a.faction];

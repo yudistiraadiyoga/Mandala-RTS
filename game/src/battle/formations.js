@@ -86,7 +86,7 @@ export function docReload(sim, u) { return u.doc ? 1 + (u.doc.reload - 1) * (sim
 // Deployment that already has the shape of the doctrine: pushes the units placed by autoDeploy() forward, back and apart.
 export function deployDoctrine(sim, side) {
   const key = sim.sides[side].doctrine; if (!DOCTRINES[key] || (side === 1 && sim.T.town)) return;
-  const us = sim.units.filter(u => u.side === side), z = sim.deployZone(side), fwd = side === 0 ? -1 : 1, foot = us.filter(isFoot).sort((a, b) => a.x - b.x), shot = us.filter(u => isShot(u) && u.mount === 'foot').sort((a, b) => a.x - b.x), cav = us.filter(u => u.mount === 'horse' && !u.isGen).sort((a, b) => a.x - b.x), cx = (z.x0 + z.x1) / 2;
+  const us = sim.units.filter(u => u.side === side && !u.src.rear), z = sim.deployZone(side), fwd = side === 0 ? -1 : 1, foot = us.filter(isFoot).sort((a, b) => a.x - b.x), shot = us.filter(u => isShot(u) && u.mount === 'foot').sort((a, b) => a.x - b.x), cav = us.filter(u => u.mount === 'horse' && !u.isGen).sort((a, b) => a.x - b.x), cx = (z.x0 + z.x1) / 2;
   const move = (u, dx, dy) => { u.x = clamp(u.x + dx, z.x0 + u.w / 2, z.x1 - u.w / 2); u.y = clamp(u.y + dy * fwd, z.y0 + u.d / 2, z.y1 - u.d / 2); };
   const wing = (list, out, ahead) => { const n = Math.max(1, Math.round(list.length * 0.25)); if (list.length < 4) return; for (const u of list.slice(0, n)) move(u, -out, ahead); for (const u of list.slice(-n)) move(u, out, ahead); };
   if (key === 'supit') { wing(foot, 50, 60); for (const u of cav) move(u, Math.sign(u.x - cx) * 60, 75); }

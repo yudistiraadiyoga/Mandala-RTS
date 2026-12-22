@@ -76,5 +76,6 @@ export const MORALE_WHY = {
   height: { id: 'Posisi lebih tinggi', en: 'Higher ground' }, town: { id: 'Membela kota', en: 'Defending the city' }, coast: { id: 'Bertempur di pesisir', en: 'Fighting on the coast' }, wild: { id: 'Mengenal hutan & bukit', en: 'At home in forest & hills' },
   secure: { id: 'Sayap dijaga kawan', en: 'Flanks covered by friends' }, winning: { id: 'Memenangkan pertarungan', en: 'Winning the melee' }, losing: { id: 'Kalah dalam pertarungan', en: 'Losing the melee' }, chase: { id: 'Musuh di dekatnya kabur', en: 'Enemies nearby are routing' },
   losses: { id: 'Korban', en: 'Losses' }, recent: { id: 'Korban mendadak', en: 'Sudden losses' }, shock: { id: 'Guncangan', en: 'Shock' }, tired: { id: 'Kelelahan', en: 'Fatigue' }, flank: { id: 'Diserang dari samping', en: 'Attacked in the flank' }, rear: { id: 'Diserang dari belakang', en: 'Attacked in the rear' },
+  gateLost: { id: 'Gerbang jatuh', en: 'Gate lost' }, centreLost: { id: 'Pusat kota jatuh', en: 'City centre lost' }, fire: { id: 'Terbakar atau dikepung api', en: 'Burning or ringed by fire' },
   rout: { id: 'Kawan di dekatnya kabur', en: 'Friends nearby are routing' }, army: { id: 'Pasukan besar hancur', en: 'The army is falling apart' }, doctrine: { id: 'Taktik pasukan', en: 'Army doctrine' },
 };

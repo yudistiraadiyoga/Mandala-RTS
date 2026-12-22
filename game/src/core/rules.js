@@ -10,6 +10,9 @@ import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
 import { PROV_REGION, PORT_BONUS, REGIONS, regionName } from '../data/regions.js';
 import { UNITS_BY_REGION } from '../data/units.js';
+import { popFor, heads, taxLoss, classOf } from './population.js';
+import { POP } from '../data/population.js';
+import { agentMoney } from './agents.js';
 import { T, L, REFS } from '../i18n/index.js';
 
 // ---------- caches (invalidated when s.rev or s.turn changes) ----------
@@ -20,6 +23,8 @@ function C(s) {
   return cache;
 }
 export function touch(s) { s.rev++; }
+// Any value worked out from the state, kept until the state changes.
+export function cached(s, k, make) { const c = C(s); return (c[k] ??= make()); }
 
 export function ownedProvinces(s, f) {
   const c = C(s); const k = 'own:' + f;
@@ -39,6 +44,8 @@ export const vassalsOf = (s, f) => Object.keys(s.vassals).filter(v => s.vassals[
 export function friendly(s, a, b) { // may enter each other's land
   return a === b || allied(s, a, b) || s.vassals[a] === b || s.vassals[b] === a;
 }
+// Armies may cross this land in peace: allies, vassals, overlords, and whoever was granted military access.
+export const canPass = (s, a, b) => friendly(s, a, b) || !!s.access?.[b + '>' + a];
 export function warsOf(s, f) {
   const out = [];
   for (const k in s.wars) { const [a, b] = k.split('|'); if (a === f) out.push(b); else if (b === f) out.push(a); }
@@ -65,8 +72,11 @@ export function factionResources(s, f) {
   const set = new Set();
   const add = fid => { for (const p of ownedProvinces(s, fid)) if (PROV[p].res) set.add(PROV[p].res); };
   add(f); for (const t of tradePartners(s, f)) add(t);
+  for (const d of s.resDeals || []) if (d.to === f) set.add(d.res);
   return (c[k] = set);
 }
+
+export function ownRes(s, f) { const out = new Set(); for (const p of ownedProvinces(s, f)) if (PROV[p].res) out.add(PROV[p].res); return out; }
 
 // ---------- Mandala ----------
 export function mandalaDistances(s, f) {
@@ -128,10 +138,14 @@ export function provinceOrder(s, pid) {
   for (const m of P.orderMods) add(m.text, m.v);
   if (P.level >= 4) add('Kota besar', -1);
   if (f !== 'rebels') add(FACTIONS[f]?.traits ? L(FACTIONS[f].traits.name) : 'Ciri kerajaan', realmMod(s, f, 'order'));
+  const gv = f !== 'rebels' && governorFx(s, pid); if (gv) add(T('Gubernur {0}', gv.who.name), gv.fx.govOrder || 0);
   for (const x of [rulerOf(s, f), ...courtOf(s, f)]) if (x && (x.rt === 'order' || x.rt === 'tyrant')) add(x.name, x.rt === 'order' ? 1 : -1);
   const total = clamp(parts.reduce((t, p) => t + p[1], 0), -10, 10);
   return { total, parts };
 }
+
+// The governor of a province's region, with the effects of his traits (core/politics.js).
+export function governorFx(s, pid) { const who = s.factions[s.provinces[pid].owner]?.governors?.[PROV_REGION[pid]]; return who ? { who, fx: generalFx(who) } : null; }
 
 // ---------- income ----------
 export function provinceIncome(s, pid) {
@@ -160,6 +174,8 @@ export function provinceIncome(s, pid) {
   mods.push([T({ rendah: 'Pajak rendah', tinggi: 'Pajak tinggi' }[tax] || 'Pajak normal'), tax === 'rendah' ? -0.25 : tax === 'tinggi' ? 0.3 : 0]);
   const ord = provinceOrder(s, pid).total;
   if (ord < 0) mods.push([T("Ketertiban rendah"), Math.max(-0.5, ord * 0.06)]);
+  const gv = governorFx(s, pid); if (gv?.fx.govIncome) mods.push([T('Gubernur {0}', gv.who.name), gv.fx.govIncome]);
+  const empty = taxLoss(s, pid); if (empty > 0.005) mods.push([T("Rakyat berkurang"), -empty]);
   if (sg) mods.push([T("Kota dikepung"), SIEGE.income]);
   if (f !== 'rebels') mods.push([T("Korupsi"), -corruption(s, f, pid)]);
   const mult = Math.max(0.2, 1 + mods.reduce((t, m) => t + m[1], 0));
@@ -195,8 +211,10 @@ export function factionIncome(s, f) {
   const paid = ov ? 0.25 * Math.max(0, prov) : 0;
   const diffMult = s.factions[f].isPlayer ? 1 : ({ mudah: 0.9, normal: 1, sulit: 1.2, maharaja: 1.4 }[s.difficulty] || 1);
   prov *= 1 + 0.1 * realmCount(s, f, 'income');
-  const net = (prov + trade + tribute) * diffMult - upkeep - paid;
-  return (c[k] = { prov, trade, tribute, upkeep, paid, net, diffMult });
+  let deals = 0; for (const p of s.payments || []) deals += p.to === f ? p.n : p.from === f ? -p.n : 0; // gold per turn agreed in deals
+  const ag = agentMoney(s, f);
+  const net = (prov + trade + tribute + ag.earn) * diffMult - upkeep - paid + deals - ag.pay;
+  return (c[k] = { prov, trade, tribute, upkeep, paid, deals, merchants: ag.earn, agents: ag.pay, net, diffMult });
 }
 function grossOf(s, f) { let v = 0; for (const p of ownedProvinces(s, f)) v += provinceIncome(s, p).total; return v; }
 export function tradeValue(s, f) {
@@ -211,7 +229,7 @@ export function provinceGrowth(s, pid) {
   if (P.buildings.pertanian) g += BUILDINGS.pertanian.growth[P.buildings.pertanian - 1];
   if (hasTech(s, P.owner, 'irigasi')) g += 1;
   if (provinceOrder(s, pid).total < 0) g -= 1;
-  g += fmod(P.owner, 'growth');
+  g += fmod(P.owner, 'growth') + (governorFx(s, pid)?.fx.govGrowth || 0);
   return Math.max(0, g);
 }
 export const growthNeeded = lvl => 10 * lvl * (lvl + 1);
@@ -292,9 +310,10 @@ export function recruitOptions(s, pid) {
     }
     if (ok && isReg && !loyal) { ok = false; reason = T('Penduduk belum mau mengabdi: ketertiban harus 0 atau lebih'); }
     if (ok && siegeOf(s, pid)) { ok = false; reason = T('Kota sedang dikepung'); }
-    const cost = unitCost(s, f, d);
+    const cost = unitCost(s, f, d), need = heads(d, d.men);
+    if (ok && popFor(s, pid, d) < need) { ok = false; reason = T('{0} tidak cukup: butuh {1}, ada {2}', L(POP[classOf(d)].name), need, popFor(s, pid, d)); }
     if (ok && s.factions[f].gold < cost) { ok = false; reason = T('Emas tidak cukup'); }
-    return { d, ok, reason, cost, regional: isReg };
+    return { d, ok, reason, cost, heads: need, regional: isReg };
   };
   return [...core.map(d => opt(d, false)), ...regional.map(d => opt(d, true))];
 }

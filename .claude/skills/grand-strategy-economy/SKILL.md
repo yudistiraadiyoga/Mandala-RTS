@@ -22,12 +22,12 @@ Membuat luas wilayah punya harga: makin jauh dari ibu kota makin mahal, dan praj
 - `tests/sim/test_economy.mjs`: penjaga kas AI.
 - GDD "3. Populasi berkelas", "Sistem Mandala", "Ekonomi"; riset §6.
 
-## Keadaan sekarang (v0.4)
+## Keadaan sekarang (sejak Tahap 5)
 
 | Sistem | Ada | Belum ada |
 | --- | --- | --- |
 | Mandala | Jarak Dijkstra (darat 1, laut 2); lingkar ≤2, ≤5, >5; korupsi 0 / 12% / 32% | Jalan yang memperpendek jarak |
-| Prajurit | Emas, bangunan, teknologi, sumber daya; AOR butuh ketertiban ≥ 0 bila beda budaya | Populasi per kelas |
+| Prajurit | Emas, bangunan, teknologi, sumber daya; populasi tiga kelas (`core/population.js`); AOR butuh ketertiban ≥ 0 bila beda budaya | Perpindahan penduduk |
 | Sumber daya | 13 jenis sebagai syarat dan nilai dagang | Pangan sebagai stok |
 | Monsun | Jarak layar searah angin | Badai, atrisi musim |
 | Pasukan | Biaya rawat | Suplai, sikap pasukan, horde |
@@ -48,10 +48,10 @@ Membuat luas wilayah punya harga: makin jauh dari ibu kota makin mahal, dan praj
 
 ### Populasi berkelas
 
-- State per provinsi: `P.pop = { elite, rakyat, lokal }`, dengan migrasi dari `P.level` untuk simpanan lama.
-- `recruit()` dan pemulihan di `upkeepArmies()` mengurangi kelas yang sesuai: tier 3 dari `elite`, tier 1–2 dari `rakyat`, unit dengan `region` dari `lokal`.
-- `lokal` terikat pada provinsinya dan tidak pindah. `elite` tumbuh lambat. Pajak dihitung dari `rakyat`, jadi perang panjang terasa di kas.
-- Tampilkan alasan di `recruitOptions()` lewat `reason`, seperti syarat lain.
+- State per provinsi: `P.pop = { elite, rakyat, lokal }`. Angkanya di `game/src/data/population.js`, aturannya di `core/population.js`.
+- `classOf(def)` menentukan kelas unit: `region` ke `lokal`, tier 3 ke `elite`, selain itu `rakyat`. `levy()` mengambil, `refill()` mengisi ulang pasukan, `sendHome()` memulangkan.
+- Setiap jalan baru yang membuat prajurit harus memanggil `levy()`, supaya orang tidak muncul dari ketiadaan.
+- Alasan kurang orang tampil di `recruitOptions()` lewat `reason`, seperti syarat lain.
 
 ### Pangan, suplai, horde
 

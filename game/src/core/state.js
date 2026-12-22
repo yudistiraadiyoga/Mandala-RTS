@@ -2,10 +2,13 @@
 import { T, toSource } from '../i18n/index.js';
 import { PROV, PROV_IDS, pairKey } from './world.js';
 import { FACTIONS, CULTURES, START_RELATIONS, START_WARS, START_VASSALS, START_TRADE, GENERAL_NAMES, fmod } from '../data/factions.js';
-import { newGeneral, generalFx } from './generals.js';
+import { newGeneral, generalFx, upgradeGenerals } from './generals.js';
 import { FIGURE_NAMES } from '../data/figures.js';
 import { UNITS, UNITS_BY_CULTURE } from '../data/units.js';
 import { makeRng } from './util.js';
+import { TRUST } from '../data/diplomacy.js';
+import { initPop } from './population.js';
+import { initPolitics } from './politics.js';
 
 export const START_YEAR = 1405;
 export const SAVE_VERSION = 1;
@@ -17,6 +20,8 @@ export function newGame(playerId, opts = {}) {
     version: SAVE_VERSION, seed, rng: 0, turn: 0, player: playerId, difficulty: opts.difficulty || 'normal',
     factions: {}, provinces: {}, armies: {}, nextArmyId: 1,
     wars: {}, alliances: {}, trade: {}, vassals: {}, truces: {}, tributeMing: {}, sieges: {}, // sieges: see core/siege.js
+    naps: {}, access: {}, payments: [], resDeals: [], // see core/diplomacy.js
+    agents: {}, nextAgentId: 1, cool: {}, // see core/agents.js
     log: [], popups: [], offers: [], fired: {}, victory: null, defeated: false, rev: 0,
     stats: { battlesWon: 0, battlesLost: 0, captured: 0 },
   };
@@ -24,7 +29,7 @@ export function newGame(playerId, opts = {}) {
     const F = FACTIONS[id];
     s.factions[id] = {
       id, alive: false, gold: F.gold ?? (F.minor ? 700 : 1500), wibawa: F.wibawa ?? (F.minor ? 25 : 45),
-      capital: null, tax: 'normal', techs: [...(F.techs || [])], research: null, mem: {}, lastWarTurn: -99,
+      trust: TRUST.start, capital: null, tax: 'normal', techs: [...(F.techs || [])], research: null, mem: {}, lastWarTurn: -99,
       major: !!F.playable, personality: F.personality || (F.minor ? 'bertahan' : 'oportunis'), usedNames: [],
     };
   }
@@ -58,6 +63,7 @@ export function newGame(playerId, opts = {}) {
     const f = s.factions[id];
     if (f.alive && !f.capital) f.capital = PROV_IDS.find(p => s.provinces[p].owner === id);
   }
+  initPop(s);
   // armies
   for (const id in FACTIONS) {
     const F = FACTIONS[id];
@@ -86,6 +92,7 @@ export function newGame(playerId, opts = {}) {
   for (const [a, b] of START_WARS) setWar(s, a, b);
   Object.assign(s.vassals, START_VASSALS);
   for (const [a, b] of START_TRADE) s.trade[pairKey(a, b)] = true;
+  initPolitics(s);
   s.rng = rng.state();
   s.factions[playerId].isPlayer = true;
   return s;
@@ -145,6 +152,9 @@ export function deserialize(str) {
   const s = JSON.parse(str);
   if (!s || !s.factions || !s.provinces) throw new Error(T("File simpanan tidak valid"));
   s.sieges ||= {}; // since sieges span turns
+  initPop(s); // since provinces have population classes
+  s.naps ||= {}; s.access ||= {}; s.payments ||= []; s.resDeals ||= []; s.agents ||= {}; s.nextAgentId ||= 1; s.cool ||= {}; for (const f of Object.values(s.factions)) f.trust ??= TRUST.start; // since deals have many items
+  upgradeGenerals(s); if (!Object.values(s.factions).some(f => f.governors)) initPolitics(s); // only once: later regions get theirs at the end of a turn; since commanders have loyalty and regions have governors
   // saves up to v0.4 stored these texts already translated: turn them back into source strings
   for (const f of Object.values(s.factions)) for (const b in f.mem || {}) for (const m of Object.values(f.mem[b])) m.text = toSource(m.text);
   for (const P of Object.values(s.provinces)) for (const m of P.orderMods || []) m.text = toSource(m.text);

@@ -25,7 +25,7 @@ export function factionTraitBlock(f, flavour = true) {
     fxList({ ...tr.bonuses, ...tr.malus }));
 }
 
-const KIND_LABEL = { basic: ['Bakat', 'Talent'], sig: ['Ciri khas', 'Signature'], born: ['Bawaan', 'Born'], earned: ['Diperoleh', 'Earned'] };
+const KIND_LABEL = { basic: ['Bakat', 'Talent'], sig: ['Ciri khas', 'Signature'], born: ['Bawaan', 'Born'], earned: ['Diperoleh', 'Earned'], gov: ['Gubernur', 'Governor'], govEarned: ['Diperoleh', 'Earned'] };
 // A commander's traits as chips; the tooltip lists the effects.
 export function traitTip(id) {
   const t = GEN_TRAITS[id]; if (!t) return '';

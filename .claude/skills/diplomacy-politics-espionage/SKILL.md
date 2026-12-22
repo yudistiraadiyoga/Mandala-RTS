@@ -15,30 +15,32 @@ Setiap jawaban ya atau tidak harus bisa dijelaskan dengan angka yang sama untuk 
 
 ## File Kunci Proyek
 
-- `game/src/core/diplomacy.js`: `relationParts()`, `evaluate()`, `proposeTo()`, `declareWar()`, `makePeace()`, `makeVassal()`, `vassalLoyalty()`, `tributeMission()`, `sendGift()`.
+- `game/src/core/diplomacy.js`: `relationParts()`, `dealValue()`, `blocked()`, `signDeal()`, `quickDeals()`, `goldToBalance()`, `addTrust()`, `evaluate()`, `proposeTo()`, `declareWar()`, `makePeace()`, `makeVassal()`, `vassalLoyalty()`, `tributeMission()`, `sendGift()`.
 - `game/src/core/state.js`: `addMem()`, ingatan antarfaksi yang memudar (`decayMemories()`).
 - `game/src/core/turn.js`: `worldUpdate()` (vassal lepas), `resolveOffer()`, `offerText()`.
+- `game/src/core/politics.js`: `loyaltyParts()`, `act()`, `politicsTurn()`, `rise()`, `secede()`. `game/src/core/agents.js`: `quota()`, `chance()`, `perform()`, `visible()`.
+- `game/src/data/diplomacy.js`, `politics.js`, `agents.js`: semua angkanya.
 - `game/src/core/generals.js`, `game/src/core/figures.js`: panglima, penguasa, istana.
-- `game/src/ui/campaign.js`: `openDiplomacy()`, `openKingdom()`.
+- `game/src/ui/diplomacy-ui.js`, `court-ui.js`, `agents-ui.js`; dibuka lewat `openDiplomacy()` dan `openKingdom()` di `campaign.js`.
 - `game/src/data/factions.js`: `START_RELATIONS`, `START_WARS`, `START_VASSALS`, `START_TRADE`.
 - GDD "4. Spionase: agen di peta", "Diplomasi", "Jenderal", "Agen"; riset §7–8.
 
-## Keadaan sekarang (v0.4)
+## Keadaan sekarang (sejak Tahap 5)
 
-- `evaluate()` mendukung `peace`, `alliance`, `trade`, `vassal`; mengembalikan `{ ok, score, reasons }` dan menerima bila `score > 0`. GDD menulis "0 atau lebih"; selisih ini belum diputuskan.
-- Mengingkari gencatan senjata: ingatan `ingkar` −15 pada semua faksi dan Wibawa −10. Belum ada nilai Reliability tersendiri.
-- Panglima belum punya kesetiaan atau ambisi. Belum ada agen.
+- Kesepakatan `{ from, to, items: [{ k, by, n | prov | res }] }` dinilai `dealValue()` dan diterima bila `score >= 0`. `evaluate()` adalah bentuk satu butirnya.
+- Keandalan ada di `factions[f].trust`. Loyalitas dan ambisi ada di panglima dan `factions[f].governors`. Agen ada di `s.agents`.
+- Tes: `tests/sim/test_statecraft.mjs`, termasuk uji eksploitasi emas dan simpan-muat tiap giliran.
 
 ## Langkah Kerja Wajib
 
 ### Deal Value dan Quick Deal
 
-1. Ubah kesepakatan menjadi daftar butir dua arah: `{ from, to, give: [...], take: [...] }`. Jenis yang ada sekarang menjadi butir, supaya aturan lama tetap satu tempat.
-2. Beri `evaluate()` nilai per butir (emas, emas per giliran, provinsi, sumber daya, damai, dagang, sekutu, vassal) dan tetap kembalikan `reasons`.
+1. Butir baru didaftarkan di `ITEMS`, lalu diberi aturan di `blocked()`, nilai di `dealValue()`, dan akibat di `signDeal()`.
+2. Setiap nilai masuk ke `reasons`, termasuk pengurangan karena Keandalan.
 3. Nilai provinsi dilihat dari sisi **penerima**: pendapatan bersih setelah korupsi lingkar Mandala-nya, ditambah ikatan budaya. Kota jauh memang murah bagi kerajaan besar.
-4. Quick Deal hanya memanggil `evaluate()` untuk semua faksi hidup. Tidak ada rumus kedua di `ui/`.
-5. Reliability per faksi (0–100) di state: turun saat mengingkari, pulih pelan, muncul sebagai satu baris di `relationParts()`.
-6. Uji eksploitasi: jual-beli bolak-balik provinsi yang sama tidak boleh menghasilkan untung.
+4. Quick Deal hanya memanggil `quickDeals()` untuk semua faksi hidup. Tidak ada rumus kedua di `ui/`.
+5. Janji baru yang bisa diingkari mendapat hukuman di `TRUST.war` atau `TRUST.default`.
+6. Uji eksploitasi: jual-beli bolak-balik, janji emas tanpa kemampuan bayar, dan jual tanda tangan ke semua faksi tidak boleh menghasilkan untung besar.
 
 ### Vassal dan upeti Ming
 
@@ -48,21 +50,21 @@ Setiap jawaban ya atau tidak harus bisa dijelaskan dengan angka yang sama untuk 
 
 ### Politik internal
 
-1. Tambah `loyal` dan `ambisi` ke panglima lewat `newGeneral()` dan `upgradeGenerals()` (migrasi).
-2. Pendorongnya terlihat: jumlah bintang, kemenangan, gaji, jarak dari ibu kota, trait. Tampilkan dengan pola `[teks, nilai]`.
-3. Pemisahan diri memakai jalan yang sudah ada (`spawnRebels`, pola peristiwa `demak` di `core/events.js`), dengan peringatan minimal dua giliran dan cara mencegahnya.
+1. Sebab baru masuk ke `loyaltyParts()` dengan pola `[teks, nilai]`, angkanya di `LOYAL`.
+2. Pemisahan diri selalu punya peringatan minimal dua giliran (`PLOT.warn`) dan cara mencegahnya.
+3. Setelah mengubah angka, jalankan kampanye 300 giliran: kerajaan besar harus bisa retak tanpa runtuh semuanya.
 
 ### Agen
 
-| Agen | Aksi pertama yang dikerjakan | Kuota dari |
+| Agen | Aksi | Kuota dari bangunan |
 | --- | --- | --- |
-| Telik Sandi | Membuka kabut perang dan menyabotase gerbang | `pemerintahan`, teknologi |
-| Duta | Memperbaiki hubungan, menghasut vassal | `pemerintahan` |
-| Pemuka Agama | Menyebarkan kepercayaan, menaikkan ketertiban | `ibadah` |
-| Saudagar | Memperkuat jalur dagang | `pasar`, `pelabuhan` |
+| Telik Sandi | Kabut, gerbang, lumbung, panglima, menangkap agen | `pemerintahan` |
+| Duta | Mempererat hubungan, menghasut bawahan | `pasar` |
+| Pemuka Agama | Menenangkan rakyat, menyebarkan ajaran | `ibadah` |
+| Saudagar | Emas dari mitra dagang, kafilah, kontrak sumber daya | `pelabuhan`, `pasar` |
 
 - Kuota keras per jenis, satu aksi per giliran, dan jeda per sasaran. AI tunduk pada kuota yang sama.
-- Kerjakan satu jenis agen sampai AI bisa memakai dan menangkalnya sebelum jenis berikutnya.
+- Aksi baru: satu baris di `ACTIONS`, aturannya di `perform()`, dan pemakaiannya oleh AI di `aiAgents()`.
 - Peluang berhasil ditampilkan sebelum aksi, dengan rinciannya.
 
 ## Anti-Pattern yang Dilarang

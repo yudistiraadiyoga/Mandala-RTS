@@ -66,13 +66,17 @@ Setiap aturan baru di `sim.js` diperiksa padanannya di `autoResolve()` (`game/sr
 - Urutan pemanggilan RNG adalah bagian dari hasil. Menambah satu panggilan mengubah semua laga sesudahnya, jadi catat acuan baru di PR.
 - Optimasi dan pemindahan berkas harus memberi keluaran `sim_battle.mjs` dan `sim_campaign.mjs` yang sama persis, kecuali kolom waktu.
 
-## Tempat untuk fitur berikutnya
+## Berkas simulasi kampanye
 
-Berkas ini belum ada. Buat saat tahapnya dikerjakan, bukan sebelumnya.
+| Berkas | Isi |
+| --- | --- |
+| `core/turn.js`, `core/ai.js` | Urutan giliran dan keputusan AI |
+| `core/rules.js` | Pendapatan, ketertiban, lingkar Mandala, dan cache aturan |
+| `core/population.js` | Bangsawan, Rakyat, Lokal: batas, pertumbuhan, wajib militer, isi ulang |
+| `core/diplomacy.js` | Hubungan, `dealValue()`, Keandalan, perjanjian |
+| `core/politics.js` | Gubernur, Loyalitas, persekongkolan, pemisahan |
+| `core/agents.js` | Kuota, gerak, dan aksi agen, serta kabut (`visible()`) |
+| `core/siege.js`, `core/military.js`, `core/generals.js`, `core/figures.js`, `core/events.js` | Pengepungan, pasukan, panglima, tokoh, peristiwa |
 
-| Berkas | Isi | Tahap |
-| --- | --- | --- |
-| `core/population.js` | Bangsawan, Rakyat, Lokal taklukan | 5 |
-| `core/agents.js` | Telik Sandi, Duta, Pemuka Agama, Saudagar | 5 |
-
-Semuanya termasuk lapisan simulasi.
+- Memuat simpanan tidak boleh mengubah jalannya kampanye. `test_statecraft.mjs` menyimpan dan memuat tiap giliran, lalu membandingkan hasilnya.
+- AI memakai `dealValue()`, `chance()`, dan `sees()` yang sama dengan layar pemain.

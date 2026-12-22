@@ -25,6 +25,7 @@ export function initSiege(S, cfg = {}) {
   const shuffle = list => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   if (stage >= 2) for (const p of shuffle(tr.parts.filter(p => p.kind === 'wall' && p.tier === 0 && p.ny >= 0)).slice(0, stage)) { p.down = true; p.hp = 0; Q.breaches++; }
   if (stage >= 2) for (const p of tr.parts) if (!p.down && p.tier === 0) p.hp *= 0.75;
+  if (cfg?.open) { const g = tr.parts.filter(p => p.kind === 'gate' && p.tier === 0 && !p.down).sort((a, b) => b.y - a.y)[0]; if (g) g.open = true; } // a spy has left it unbarred
   if (stage >= 3) shuffle(tr.parts.filter(p => p.kind === 'tower')).forEach((p, i) => { if (i % 2 === 0) { p.down = true; p.hp = 0; } });
   // fire: one cell in every place something can burn; heat > 0 while it burns
   Q.fuel = new Map();

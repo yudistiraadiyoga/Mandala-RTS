@@ -24,7 +24,7 @@ const fakta = [
   ['kemenangan', cari('game/src/core/turn.js', /export const VICTORY = (\{[\s\S]*?\n\});/).replace(/\s+/g, ' ')],
   ['medan tempur', `${Ter.BW} x ${Ter.BH}`],
   ['batas waktu tempur', `${cari('game/src/battle/sim.js', /timeLimit = ([^;]+);/)} (detik)`],
-  ['peluang kena (jarak dekat)', cari('game/src/battle/sim.js', /const hit = ([^;]+);/)],
+  ['peluang kena (jarak dekat)', cari('game/src/battle/combat-math.js', /export const HIT = ([^;]+);/)],
   ['korupsi inti / tengah / luar', cari('game/src/core/rules.js', /(\[0, ?0\.\d+, ?0\.\d+\])/)],
   ['batas kas AI', cari('game/src/core/ai.js', /treasuryCap = ([^;]+);/)],
 ];

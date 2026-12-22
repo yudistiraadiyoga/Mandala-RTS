@@ -43,14 +43,14 @@ Semua penanda di tabel ini sudah digambar di `archStyle()` dan `landmark()` (`ga
 
 | Budaya (`culture`) | Penanda kota | Siluet prajurit | `shieldType` |
 | --- | --- | --- | --- |
-| `nusantara` | Candi bentar, pendopo beratap joglo, meru bertumpuk, bata merah | Ikat kepala, mahkota untuk elite, keris di pinggang | `tameng`; Maluku `salawaku`; Kalimantan `talawang` |
+| `nusantara` | Candi bentar, pendopo beratap joglo, meru bertumpuk, bata merah; untuk Islam masjid beratap tumpang dan menara bata | Ikat kepala, mahkota untuk elite, keris di pinggang | `tameng`; Maluku `salawaku`; Kalimantan `talawang` |
 | `tenggara` | Atap susun berujung runcing, stupa, menara bata | Gajah perang, pedang ganda, topi runcing | `dang` |
 | `tiongkok` | Gerbang bertingkat, tembok bata abu, pagoda | Helm berjumbai, zirah lamelar | `rotan` |
 | `korea` | Gerbang beratap lengkung, tembok batu rendah | Topi lebar, busur komposit, hwacha | `rotan` |
-| `jepang` | Tenshu bertingkat di atas alas batu miring, yagura | Kabuto, sashimono di punggung | belum ada unit berperisai |
-| `india` | Gopuram berwarna, benteng granit | Sorban, zirah rantai, gajah berzirah | `dhal` |
+| `jepang` | Kediaman gubernur militer beratap kulit kayu, paviliun bertingkat berlapis emas, tembok tanah berplester, menara jaga kayu (tenshu baru lazim setelah 1570-an) | Kabuto, sashimono di punggung | belum ada unit berperisai |
+| `india` | Gopuram berwarna, benteng granit; untuk Islam kubah lebar dengan empat kubah kecil di sudut, tanpa menara | Sorban, zirah rantai, gajah berzirah | `dhal` |
 | `persia` | Kubah pirus, portal iwan, bata pasir | Sorban di helm kerucut, kavaleri berzirah | `dhal` |
-| `stepa` | Lingkaran ger, tiang panji, pagar kayu | Topi bulu, helm kerucut, busur berkuda | belum ada unit berperisai |
+| `stepa` | Lingkaran ger, tiang panji, pagar kayu; untuk Buddha Mahayana (Tibet) rumah batu beratap datar, stupa bertingkat, tenda hitam | Topi bulu, helm kerucut, busur berkuda | belum ada unit berperisai |
 
 ## Panji heraldik
 

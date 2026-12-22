@@ -25,8 +25,8 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 
 ## Keadaan sekarang (v0.4)
 
-- Mode peta: Politik, Diplomasi, Mandala, Ketertiban, Medan & sumber, Kepercayaan, Wilayah pasukan. **Populasi belum ada.**
-- Diplomasi satu faksi per tampilan, dengan alasan di atribut `title`. **Quick Deal belum ada.**
+- Mode peta: Politik, Diplomasi, Mandala, Ketertiban, Medan & sumber, Kepercayaan, Wilayah pasukan, Populasi, Loyalitas.
+- Diplomasi (`ui/diplomacy-ui.js`): Kesepakatan Cepat, daftar negeri, dan meja perundingan dengan rincian nilai.
 - Pengaturan hanya bahasa dan suara. **Skala UI, palet buta warna, dan pengaturan tombol belum ada.** Bingkai belum berbeda per budaya.
 
 ## Langkah Kerja Wajib

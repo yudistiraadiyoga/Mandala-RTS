@@ -3,14 +3,20 @@ import { PROV, PROV_IDS, NB, SEA } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { UNITS, RANGED, MOUNTED } from '../data/units.js';
 import { BUILDINGS, TECHS } from '../data/buildings.js';
+import { RESOURCES } from '../data/buildings.js';
 import { AI_SIEGE } from '../data/siege.js';
+import { AI_DIPLO, AI_PEACE, COALITION } from '../data/diplomacy.js';
 import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
 import * as S from './siege.js';
-import { makeRng } from './util.js';
+import { makeRng, hashStr } from './util.js';
+import { M as Msg } from '../i18n/index.js';
+import { popFor } from './population.js';
+import { aiAgents, sees } from './agents.js';
+import { aiPolitics, people, isPlotting } from './politics.js';
 
-const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+const STRATEGIC = Object.keys(RESOURCES).filter(r => RESOURCES[r].strategic);
 
 export async function aiTurn(s, f, hooks) {
   const rng = makeRng((s.seed ^ hashStr(f)) + s.turn * 7919);
@@ -18,8 +24,10 @@ export async function aiTurn(s, f, hooks) {
   if (!fs.alive) return;
   aiEconomy(s, f, rng);
   aiDiplomacy(s, f, rng);
+  aiAgents(s, f, rng);
   aiRecruit(s, f, rng);
   aiUpgrade(s, f, rng);
+  aiPolitics(s, f, rng);
   aiCourt(s, f);
   await aiMilitary(s, f, rng, hooks);
 }
@@ -100,35 +108,81 @@ function aiEconomy(s, f, rng) {
 }
 
 // ---------------- diplomacy ----------------
-function pendingOffer(s, from, type) { return s.offers.some(o => o.from === from && o.type === type); }
+const pendingOffer = (s, from, type) => s.offers.some(o => o.from === from && (o.type === type || o.deal?.items.some(it => it.k === type)));
+// Sign a deal between two computer realms, or lay it before the player. True when something happened.
+function offerDeal(s, d) {
+  if (d.items.some(it => D.blocked(s, d, it))) return false;
+  if (d.to === s.player) { if (pendingOffer(s, d.from, d.items[0].k)) return false; s.offers.push({ type: 'deal', from: d.from, deal: d, turn: s.turn }); return true; }
+  return D.propose(s, d).ok;
+}
+// Add gold until the other side agrees, if it costs no more than the limit.
+function sweeten(s, d, limit) {
+  if (d.to === s.player || D.dealValue(s, d).ok) return d;
+  const n = D.goldToBalance(s, d); return n > 0 && n <= limit ? { ...d, items: [...d.items, { k: 'gold', by: d.from, n }] } : null;
+}
+
+// Everyone who fears the same realm marches on it together, once they are strong enough together.
+function aiCoalition(s, f, foe) {
+  const free = x => x !== s.player && s.factions[x].alive && !s.vassals[x] && !R.friendly(s, x, foe) && !R.atWar(s, x, foe) && !D.napOf(s, x, foe) && D.truceUntil(s, x, foe) <= s.turn && !R.warsOf(s, x).some(w => w !== 'rebels');
+  if (!free(f) || R.ownedProvinces(s, foe).length < COALITION.provs || s.turn - (s.factions[foe].coalition ?? -99) < COALITION.rest) return;
+  const mates = R.neighborsOf(s, foe).filter(x => x !== f && x !== 'rebels' && free(x) && D.threatTo(s, x) === foe && D.relation(s, x, f) > -20);
+  const sum = [f, ...mates].reduce((t, x) => t + R.factionPower(s, x), 0), busy = R.warsOf(s, foe).filter(w => w !== 'rebels').reduce((t, w) => t + R.factionPower(s, w), 0);
+  if (!mates.length && !busy || sum + busy < R.factionPower(s, foe) * COALITION.share) return;
+  s.factions[foe].coalition = s.turn; D.declareWar(s, f, foe); for (const m of mates) D.declareWar(s, m, foe, { noCascade: true });
+  s.log.push({ turn: s.turn, msg: Msg('Koalisi melawan {0}: {1} kerajaan bangkit bersama.', { fac: foe }, mates.length + 1), fac: [f, foe, ...mates], type: 'war' });
+}
 
 function aiDiplomacy(s, f, rng) {
   const fs = s.factions[f]; const F = FACTIONS[f];
-  const myP = R.factionPower(s, f);
-  // peace
+  const myP = R.factionPower(s, f), pers = AI_DIPLO[fs.personality] || AI_DIPLO.oportunis;
+  // peace: the losing side pays for it, in gold and then in land
   for (const e of R.warsOf(s, f)) {
     if (e === 'rebels') continue;
     const w = s.wars[[f, e].sort().join('|')]; const turns = s.turn - (w?.start ?? s.turn);
-    const theirP = R.factionPower(s, e);
-    const wantPeace = (turns >= 6 && myP < theirP * 0.85) || turns >= 24 || (turns >= 10 && rng() < 0.15);
-    if (!wantPeace) continue;
-    if (e === s.player) { if (!pendingOffer(s, f, 'peace') && rng() < 0.4) s.offers.push({ type: 'peace', from: f, turn: s.turn }); continue; }
-    if (D.evaluate(s, 'peace', f, e).ok) D.makePeace(s, f, e);
+    const theirP = R.factionPower(s, e), losing = turns >= 6 && myP < theirP * 0.85;
+    if (!losing && turns < 24 && !(turns >= 10 && rng() < 0.15)) continue;
+    if (e === s.player && rng() >= 0.4) continue;
+    const d = D.single('peace', f, e);
+    if (losing && myP < theirP * 0.6) {
+      const n = Math.floor(Math.min(fs.gold * 0.5, 200 + (theirP - myP) * 0.05) / 50) * 50;
+      if (e === s.player) { if (n >= 100) d.items.push({ k: 'gold', by: f, n }); }
+      else if (!D.dealValue(s, d).ok) {
+        const land = R.ownedProvinces(s, f).filter(p => p !== fs.capital && [...NB[p], ...SEA[p]].some(x => s.provinces[x].owner === e)).sort((a, b) => s.provinces[a].level - s.provinces[b].level)[0];
+        const paid = sweeten(s, d, fs.gold * 0.6) || (land && sweeten(s, { ...d, items: [...d.items, { k: 'prov', by: f, p: land }] }, fs.gold * 0.6)); if (paid) d.items = paid.items;
+      }
+    }
+    offerDeal(s, d);
   }
-  // vassal loyalty: an overlord's demands
+  const alive = n => n !== f && n !== 'rebels' && s.factions[n]?.alive, nbs = R.neighborsOf(s, f).filter(alive);
+  // a neighbour that outgrows everyone: those who fear the same realm stand together
+  const threat = D.threatTo(s, f);
+  if (threat && rng() < 0.2) {
+    const mates = [...new Set([...nbs, ...R.neighborsOf(s, threat)])].filter(n => alive(n) && n !== threat && !R.friendly(s, f, n) && !R.atWar(s, f, n)).map(n => [n, D.evaluate(s, 'defall', f, n)]).filter(([, e]) => e.ok).sort((a, b) => b[1].score - a[1].score);
+    if (mates.length) offerDeal(s, D.single('defall', f, mates[0][0]));
+  }
+  if (threat && threat !== s.player ? rng() < COALITION.chance : threat && s.turn > 20 && rng() < COALITION.chance / 2) aiCoalition(s, f, threat);
+  if (rng() < pers.pact) {
+    const n = nbs.filter(n => !R.friendly(s, f, n) && !D.napOf(s, f, n) && !R.atWar(s, f, n) && R.factionPower(s, n) > myP * pers.fear && D.relation(s, f, n) > -35).sort((a, b) => R.factionPower(s, b) - R.factionPower(s, a))[0];
+    if (n) { const d = sweeten(s, D.single('nap', f, n), fs.gold * 0.15); if (d) offerDeal(s, d); }
+  }
+  // an opportunist drops a pact with a much weaker neighbour, and waits for the truce to run out
+  if (rng() < pers.drop) { const n = nbs.find(n => D.napOf(s, f, n) && R.factionPower(s, n) * 2.2 < myP); if (n) D.cancelNap(s, f, n); }
+  // an alliance nobody needs any more
+  if (s.turn - Math.max(0, fs.lastWarTurn) > AI_PEACE.stale && rng() < AI_PEACE.part) { const n = nbs.find(n => D.allianceKind(s, f, n) && !D.sharedFoe(s, f, n) && !D.sharedThreat(s, f, n)); if (n) D.breakAlliance(s, f, n); }
   // war declaration
   const wars = R.warsOf(s, f).filter(x => x !== 'rebels');
-  const aggr = { ekspansionis: 0.1, oportunis: 0.06, pedagang: 0.025, bertahan: 0.02 }[fs.personality] * (F.minor ? 0.4 : 1);
+  const uneasy = people(s, f).filter(p => isPlotting(p.who)).length ? AI_PEACE.uneasy : 1; // trouble at home comes first
+  const idle = s.turn - Math.max(0, fs.lastWarTurn), aggr = pers.war * (F.minor ? 0.4 : 1) * uneasy * Math.min(AI_PEACE.most, 1 + idle / AI_PEACE.calm), maxRel = pers.relation + Math.min(AI_PEACE.relationMax, idle * AI_PEACE.relation), ratio = Math.max(AI_PEACE.ratioMin, pers.ratio - Math.max(0, idle - AI_PEACE.calm) * AI_PEACE.ratio);
   if (wars.length === 0 || (wars.length === 1 && fs.personality === 'ekspansionis' && rng() < 0.3)) {
     if (s.vassals[f]) { /* vassals don't start wars */ } else if (rng() < aggr) {
-      const cands = R.neighborsOf(s, f).filter(n => {
-        if (!s.factions[n]?.alive || n === 'rebels' || R.atWar(s, f, n) || R.friendly(s, f, n)) return false;
+      const cands = nbs.filter(n => {
+        if (R.atWar(s, f, n) || R.friendly(s, f, n) || D.napOf(s, f, n)) return false;
         if (D.truceUntil(s, f, n) > s.turn) return false;
         if (n === s.player && s.turn < ({ mudah: 16, normal: 8, sulit: 4, maharaja: 2 }[s.difficulty] ?? 8)) return false;
         const rel = D.relation(s, f, n);
-        if (rel > (fs.personality === 'ekspansionis' ? 10 : -10)) return false;
-        const ratio = myP / Math.max(1, R.factionPower(s, n));
-        return ratio > (fs.personality === 'ekspansionis' ? 1.3 : 1.7);
+        if (rel > maxRel) return false;
+        const friends = Object.keys(s.factions).filter(x => x !== f && x !== n && s.factions[x].alive && (R.allied(s, n, x) || s.vassals[n] === x)).reduce((t, x) => t + R.factionPower(s, x) * 0.5, 0);
+        return myP / Math.max(1, R.factionPower(s, n) + friends) > ratio;
       });
       if (cands.length) {
         const t = cands.sort((a, b) => R.factionPower(s, a) - R.factionPower(s, b))[0];
@@ -138,25 +192,26 @@ function aiDiplomacy(s, f, rng) {
   }
   if (R.warsOf(s, f).length) return;
   // trade
-  if (rng() < (fs.personality === 'pedagang' ? 0.25 : 0.1)) {
-    const cands = Object.keys(s.factions).filter(n => n !== f && s.factions[n].alive && n !== 'rebels' && !R.trading(s, f, n) && !R.atWar(s, f, n) && D.relation(s, f, n) > 5 && (R.neighborsOf(s, f).includes(n) || rng() < 0.05));
-    if (cands.length) {
-      const t = rng.pick(cands);
-      if (t === s.player) { if (!pendingOffer(s, f, 'trade')) s.offers.push({ type: 'trade', from: f, turn: s.turn }); }
-      else if (D.evaluate(s, 'trade', f, t).ok) D.formTrade(s, f, t);
-    }
+  if (rng() < pers.trade) {
+    const cands = Object.keys(s.factions).filter(n => alive(n) && !R.trading(s, f, n) && !R.atWar(s, f, n) && D.relation(s, f, n) > 5 && (nbs.includes(n) || rng() < 0.05));
+    if (cands.length) offerDeal(s, D.single('trade', f, rng.pick(cands)));
+  }
+  // a strategic resource it lacks, bought for ten turns
+  if (fs.gold > 3500 && rng() < 0.08) {
+    const have = R.factionResources(s, f), need = STRATEGIC.filter(r => !have.has(r));
+    if (need.length) { const r = rng.pick(need), sellers = Object.keys(s.factions).filter(n => alive(n) && n !== s.player && !R.atWar(s, f, n) && R.ownRes(s, n).has(r)); if (sellers.length) { const n = rng.pick(sellers), d = sweeten(s, { from: f, to: n, items: [{ k: 'res', by: n, r }] }, fs.gold * 0.25); if (d) offerDeal(s, d); } }
   }
   // vassalize weak neighbours
   if (!F.minor && rng() < 0.12) {
-    const cands = R.neighborsOf(s, f).filter(n => FACTIONS[n]?.minor && s.factions[n].alive && !s.vassals[n] && !R.atWar(s, f, n) && myP > 4 * R.factionPower(s, n));
-    if (cands.length) { const t = rng.pick(cands); D.proposeTo(s, 'vassal', f, t); }
+    const cands = nbs.filter(n => FACTIONS[n]?.minor && n !== s.player && !s.vassals[n] && !R.atWar(s, f, n) && myP > 4 * R.factionPower(s, n));
+    if (cands.length) { const t = rng.pick(cands), d = sweeten(s, D.single('vassal', f, t), fs.gold * 0.3); if (d) offerDeal(s, d); else D.proposeTo(s, 'vassal', f, t); }
   }
   // tribute to Ming
   if (F.minor && !s.tributeMing[f] && rng() < 0.04 && s.factions.ming.alive && D.relation(s, f, 'ming') > 0) D.tributeMission(s, f);
   // alliances
   if (rng() < 0.04) {
-    const cands = Object.keys(s.factions).filter(n => n !== f && n !== s.player && s.factions[n].alive && n !== 'rebels' && !R.allied(s, f, n) && D.relation(s, f, n) > 45);
-    if (cands.length) { const t = rng.pick(cands); if (D.evaluate(s, 'alliance', f, t).ok) D.formAlliance(s, f, t); }
+    const cands = Object.keys(s.factions).filter(n => alive(n) && D.allianceKind(s, f, n) !== 'mil' && D.relation(s, f, n) > 45);
+    if (cands.length) offerDeal(s, D.single('alliance', f, rng.pick(cands)));
   }
 }
 
@@ -188,7 +243,7 @@ function aiRecruit(s, f, rng) {
       const n = (army?.units.length || 0) + 1;
       const want = { melee: 0.45, ranged: 0.25, mounted: FACTIONS[f].culture === 'stepa' ? 0.55 : 0.2, special: 0.1 };
       const need = c => want[c] - comp[c] / n;
-      const val = o => need(cat(o.d)) * 10 + o.d.tier * quality + (o.regional ? 1 : 0) + rng();
+      const val = o => need(cat(o.d)) * 10 + o.d.tier * quality + (o.regional ? 1 : 0) - 5 * o.heads / Math.max(1, popFor(s, pid, o.d)) + rng(); // a class that runs dry is spared
       const pick = opts.slice().sort((a, b) => val(b) - val(a))[0];
       const r = M.recruit(s, pid, pick.d.id);
       if (r.ok) { upkeep += pick.d.upk; done = true; break; }
@@ -241,9 +296,10 @@ function graphPath(s, f, from, goalFn, maxNodes = 400) {
   }
   return null;
 }
+// What stands in the way there, as far as our eyes reach: an army in the fog is not counted.
 function defenseAt(s, f, pid) {
   let d = 0;
-  for (const a of Object.values(s.armies)) if (a.prov === pid && R.atWar(s, f, a.faction)) d += R.armyPower(a);
+  if (sees(s, f, pid)) for (const a of Object.values(s.armies)) if (a.prov === pid && R.atWar(s, f, a.faction)) d += R.armyPower(a);
   const o = s.provinces[pid].owner;
   if (o !== f && R.atWar(s, f, o) && o !== 'rebels') d += R.garrisonPower(s, pid, S.wallWorth(R.siegeOf(s, pid)));
   return d;
@@ -299,7 +355,7 @@ async function aiMilitary(s, f, rng, hooks) {
     for (const pid in reach) {
       const r = reach[pid];
       const o = s.provinces[pid].owner;
-      const enemyArmies = Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, f, a.faction));
+      const enemyArmies = Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, f, a.faction) && sees(s, f, pid));
       if (!r.hostile && !enemyArmies) continue;
       const def = defenseAt(s, f, pid), sg = R.siegeOf(s, pid), help = sg && sg.by !== f && R.friendly(s, f, o) ? insidePower(s, pid) : 0;
       const storm = power + help >= def * boldness * (r.hostile && s.provinces[pid].buildings.tembok && !enemyArmies ? AI_SIEGE.storm : 1);

@@ -6,6 +6,26 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Populasi, diplomasi, istana, dan agen (Tahap 5)
+
+- Setiap provinsi punya tiga kelas penduduk: Bangsawan, Rakyat, dan Penduduk Setempat. Merekrut dan mengisi ulang pasukan mengurangi kelas yang sesuai. Perang panjang menguras pajak. Mode peta baru: Populasi.
+- Meja perundingan dengan banyak butir: emas, emas per giliran, provinsi, sumber daya, dagang, pakta non-agresi, akses militer, aliansi pertahanan, aliansi militer, vassal, dan upeti ke Ming. Nilai dan alasannya tampil sebagai angka; kesepakatan diterima pada 0 atau lebih.
+- Kesepakatan Cepat: kesediaan semua kerajaan dalam satu tabel, satu klik untuk menandatangani.
+- Keandalan mencatat apakah sebuah kerajaan menepati janji.
+- Panglima dan gubernur wilayah punya Loyalitas dan Ambisi. Mereka bisa bersekongkol, memberontak, dan memisahkan wilayah. Hadiah, gelar, dan pemecatan mencegahnya. Mode peta baru: Loyalitas.
+- Empat agen di peta: Telik Sandi, Duta, Pemuka Agama, dan Saudagar, dengan sepuluh aksi dan kuota dari bangunan dan teknologi.
+- Kabut menyembunyikan pasukan dan agen asing yang jauh. AI tunduk pada kabut dan kuota yang sama.
+- Koalisi menyerang kerajaan yang menguasai 30 provinsi atau lebih.
+- Kerajaan lama bisa bangkit kembali saat wilayahnya memisahkan diri.
+- Bangunan dan lambang yang salah zaman diganti: Jepang kini memakai kediaman gubernur dan tembok tanah, bukan tenshu; Tibet punya kota batu dan stupa; kubah India tanpa menara; menara bata di masjid Jawa; lambang Joseon, Yamana, dan Ryūkyū.
+- Diperbaiki: menyimpan lalu memuat permainan tidak lagi mengubah jalannya kampanye.
+
+| Keseimbangan, 6 kampanye AI | Sebelum Tahap 5 | Sesudah |
+| --- | --- | --- |
+| Ming atau Majapahit runtuh sebelum giliran 100 | 0 dari 12 | 2 dari 12 |
+| Ayutthaya runtuh sebelum giliran 100 | 2 dari 6 | 3 dari 6 |
+| Lama satu giliran penuh AI, kampanye 300 giliran | tidak dicatat | sekitar 140 ms |
+
 ### Pengepungan (Tahap 4)
 
 - Kota bertembok bisa dikepung selama beberapa giliran: lumbung menipis, garnisun menyusut, tembok retak, lalu kota terbakar. Kota yang kelaparan menyerah.

@@ -1,5 +1,5 @@
 // App shell: switches between menu, campaign and battle screens.
-import { T } from './i18n/index.js';
+import { T, LANG } from './i18n/index.js';
 import { newGame, deserialize, serialize } from './core/state.js';
 import { runEvents } from './core/events.js';
 import { updateFigures } from './core/figures.js';
@@ -13,6 +13,7 @@ import { FACTIONS } from './data/factions.js';
 import { el } from './core/util.js';
 import { audio } from './audio.js';
 import { openSettings } from './ui/settings.js';
+document.title = T('MANDALA: Perang Kerajaan Asia'); document.documentElement.lang = LANG;
 
 class App {
   constructor(root) {

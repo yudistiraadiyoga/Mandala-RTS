@@ -3,7 +3,7 @@ import { FIGURES, FIG, REALM_TRAITS } from '../data/figures.js';
 import { GEN_TRAITS, FIG_SIGNATURE, fxLines } from '../data/traits.js';
 import { FACTIONS } from '../data/factions.js';
 import { generalName } from './state.js';
-import { newGeneral } from './generals.js';
+import { newGeneral, newHeart } from './generals.js';
 import { L, M, REFS } from '../i18n/index.js';
 
 const yearOfTurn = turn => 1405 + Math.floor(turn / 2);
@@ -33,7 +33,7 @@ function popup(s, f, title, text, prov) { if (f === s.player) s.popups.push({ ti
 
 function releaseFromArmy(s, x) {
   for (const a of Object.values(s.armies)) if (a.general?.fig === x.id) {
-    const st = figState(s, x.id); st.traits = a.general.traits || []; st.rec = a.general.rec || {};
+    const st = figState(s, x.id); st.traits = a.general.traits || []; st.rec = a.general.rec || {}; const { loyal, amb, titles, fav } = a.general; st.heart = { loyal, amb, titles, fav };
     a.general = { ...newGeneral(s, a.faction), stars: Math.min(1, a.general.stars) };
   }
 }
@@ -45,7 +45,7 @@ function assign(s, x) {
   armies.sort((a, b) => power(b) - power(a));
   const a = armies[0];
   const st = figState(s, x.id);
-  a.general = { name: x.name, stars: Math.max(a.general?.stars || 0, x.stars || 2), fig: x.id, traits: [...(st.traits || [])], rec: { ...(st.rec || {}) } }; st.st = 'army'; st.army = a.id;
+  a.general = { name: x.name, stars: Math.max(a.general?.stars || 0, x.stars || 2), fig: x.id, traits: [...(st.traits || [])], rec: { ...(st.rec || {}) }, ...(st.heart || newHeart(null, x.id)) }; st.st = 'army'; st.army = a.id;
   return a;
 }
 
@@ -67,6 +67,7 @@ export function updateFigures(s, quiet = false) {
         const st = figState(s, next.id);
         if (st.st === 'army') releaseFromArmy(s, next);
         st.st = 'ruler';
+        if (!quiet && old) s.factions[f].crown = s.turn; // see core/politics.js
         if (!quiet) {
           const msg = old ? M('{0} mangkat. {1} naik takhta {2}.', { fig: old.id }, { fig: next.id }, { fac: f }) : M('{0} naik takhta {1}.', { fig: next.id }, { fac: f });
           if (FACTIONS[f].playable) note(s, msg, f, 'event');

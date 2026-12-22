@@ -8,7 +8,6 @@ Dicatat terhadap v0.4 (Desember 2026). Baris dihapus dalam commit yang menyelesa
 | Menang Mandala | 10 vassal + pengaruh di dua kawasan | 8 vassal + Wibawa 80 | sama |
 | Menang dagang | 50% jalur dagang + 100.000 emas | 8 mitra dagang + 200.000 emas | sama |
 | Skala ketertiban | Rusuh di bawah −50 | Skala −10..10, rusuh pada ≤ −4 | `provinceOrder()` di `game/src/core/rules.js`, `worldUpdate()` di `turn.js` |
-| Kesepakatan diterima | Total ≥ 0 | `score > 0` | `evaluate()` di `game/src/core/diplomacy.js` |
 | Batas waktu tempur | 40 menit | 1200 detik | `timeLimit` di `game/src/battle/sim.js` |
 | Tingkat bangunan | 1–5 | Maksimal 3 | `BUILDINGS` di `game/src/data/buildings.js` |
 | Teknologi | Sekitar 25 per pohon | 4 per pohon | `TECHS` di `game/src/data/buildings.js` |

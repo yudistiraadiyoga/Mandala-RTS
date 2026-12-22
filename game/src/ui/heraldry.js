@@ -57,8 +57,8 @@ export function drawStandard(ctx, cul, col, rim, wave, foot = 25, glow = false) 
 
 // ---------- faction emblems ----------
 const EMBLEMS = {
-  majapahit: 'surya', malaka: 'crescent', demak: 'crescent', ayutthaya: 'chakra', daiviet: 'char:越', ava: 'star', ming: 'char:明', joseon: 'taeguk',
-  ashikaga: 'hikiryo', hosokawa: 'bishi', yamana: 'mon', timuriyah: 'rings', mongol: 'flame', vijayanagara: 'sun', bahmani: 'crescent', mughal: 'crescent', tibet: 'ratna',
+  majapahit: 'surya', malaka: 'crescent', demak: 'crescent', ayutthaya: 'chakra', daiviet: 'char:越', ava: 'star', ming: 'char:明', joseon: 'yong',
+  ashikaga: 'hikiryo', hosokawa: 'bishi', yamana: 'kiri', ryukyu: 'tomoe', timuriyah: 'rings', mongol: 'flame', vijayanagara: 'sun', bahmani: 'crescent', mughal: 'crescent', tibet: 'ratna',
 };
 const REL_EMBLEM = { islam: 'crescent', theravada: 'chakra', hindubuddha: 'lotus', mahayana: 'lotus', shinto: 'mon', stepa: 'flame' };
 export function emblemOf(f) { return EMBLEMS[f] || REL_EMBLEM[FACTIONS[f]?.religion] || 'star'; }
@@ -76,8 +76,22 @@ export function drawEmblem(ctx, kind, x, y, r, ink = '#fff6dc') {
     case 'sun': for (let i = 0; i < 12; i++) { const a = i / 12 * P2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0, P2); ctx.fill(); break;
     case 'crescent': ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0.5, P2 - 0.5); ctx.arc(r * 0.35, 0, r * 0.68, P2 - 0.75, 0.75, true); ctx.fill(); ctx.beginPath(); ctx.arc(r * 0.65, 0, r * 0.22, 0, P2); ctx.fill(); break;
     case 'chakra': ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, P2); ctx.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * P2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, P2); ctx.fill(); break;
-    case 'taeguk': ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#2a4a9a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(r * 0.42, 0, r * 0.43, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#2a4a9a'; ctx.beginPath(); ctx.arc(-r * 0.42, 0, r * 0.43, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, P2); ctx.stroke(); break;
+    case 'yong': { // the dragon of the king's banners, on yellow
+      ctx.fillStyle = '#e8b83a'; ctx.beginPath(); ctx.arc(0, 0, r, 0, P2); ctx.fill(); ctx.strokeStyle = ctx.fillStyle = '#23407a'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      const pts = []; for (let i = 0; i <= 24; i++) { const t = i / 24; pts.push([(-0.78 + t * 1.2) * r, (Math.sin(t * 8.6 + 0.6) * (0.2 + t * 0.2) + 0.12) * r]); }
+      for (let i = 1; i < pts.length; i++) { ctx.lineWidth = r * (0.06 + 0.17 * Math.sin(i / 24 * 2.5)); ctx.beginPath(); ctx.moveTo(...pts[i - 1]); ctx.lineTo(...pts[i]); ctx.stroke(); }
+      const [hx, hy] = pts[24]; ctx.lineWidth = r * 0.07; ctx.beginPath(); for (const [i, d] of [[7, 1], [9, 1], [15, -1], [17, -1]]) { ctx.moveTo(...pts[i]); ctx.lineTo(pts[i][0] - r * 0.1, pts[i][1] + d * r * 0.3); } for (const [x, y] of [[-0.18, -0.3], [-0.3, -0.14]]) { ctx.moveTo(hx, hy); ctx.lineTo(hx + x * r, hy + y * r); } ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(hx - r * 0.12, hy - r * 0.15); ctx.lineTo(hx + r * 0.36, hy - r * 0.06); ctx.lineTo(hx + r * 0.1, hy + r * 0.04); ctx.lineTo(hx + r * 0.3, hy + r * 0.16); ctx.lineTo(hx - r * 0.12, hy + r * 0.14); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(r * 0.62, -r * 0.42, r * 0.13, 0, P2); ctx.fill(); break;
+    }
     case 'mon': ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, P2); ctx.stroke(); for (let i = 0; i < 3; i++) { const a = i / 3 * P2 - Math.PI / 2; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38, r * 0.3, 0, P2); ctx.fill(); } break;
+    case 'kiri': { // paulownia, five-seven-five: the Yamana
+      const leaf = (x, y, a, k) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-k * 0.75, k * 0.1, -k * 0.5, k * 0.5); ctx.quadraticCurveTo(-k * 0.25, k * 0.55, 0, k); ctx.quadraticCurveTo(k * 0.25, k * 0.55, k * 0.5, k * 0.5); ctx.quadraticCurveTo(k * 0.75, k * 0.1, 0, 0); ctx.fill(); ctx.restore(); };
+      leaf(0, r * 0.08, 0, r * 0.9); leaf(-r * 0.16, 0, 1.38, r * 0.82); leaf(r * 0.16, 0, -1.38, r * 0.82); ctx.lineWidth = r * 0.08;
+      for (const [x, a, n] of [[-0.42, -0.35, 5], [0, 0, 7], [0.42, 0.35, 5]]) { ctx.save(); ctx.translate(x * r, -r * 0.08); ctx.rotate(a); const L = r * (n === 7 ? 0.86 : 0.62); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -L); ctx.stroke(); for (let i = 0; i < n; i++) { const t = (Math.floor(i / 2) + 1) / ((n + 1) / 2); ctx.beginPath(); ctx.arc(i === n - 1 ? 0 : (i % 2 ? 1 : -1) * r * 0.13, -L * t, r * 0.09, 0, P2); ctx.fill(); } ctx.restore(); } break;
+    }
+    case 'tomoe': // three commas in a whirl: the kings of Ryūkyū
+      for (let i = 0; i < 3; i++) { ctx.save(); ctx.rotate(i / 3 * P2); ctx.beginPath(); ctx.arc(0, -r * 0.45, r * 0.34, 0, P2); ctx.fill(); ctx.beginPath(); ctx.moveTo(-r * 0.3, -r * 0.6); ctx.quadraticCurveTo(r * 0.35, -r * 1.05, r * 0.92, -r * 0.18); ctx.quadraticCurveTo(r * 0.5, -r * 0.62, r * 0.2, -r * 0.3); ctx.fill(); ctx.restore(); } break;
     case 'rings': for (const [dx, dy] of [[0, -0.45], [-0.45, 0.32], [0.45, 0.32]]) { ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.34, 0, P2); ctx.stroke(); } break; // Timur's three rings
     case 'flame': ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.6, -r * 0.2, 0, r * 0.1); ctx.quadraticCurveTo(-r * 0.6, -r * 0.2, 0, -r); ctx.fill(); ctx.beginPath(); ctx.arc(0, r * 0.45, r * 0.32, 0, P2); ctx.fill(); ctx.fillRect(-r * 0.7, r * 0.85, r * 1.4, r * 0.18); break;
     case 'lotus': for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -r * 0.35, r * 0.22, r * 0.6, 0, 0, P2); ctx.fill(); ctx.restore(); } break;

@@ -10,12 +10,34 @@ import * as R from '../core/rules.js';
 import * as M from '../core/military.js';
 import * as D from '../core/diplomacy.js';
 import { hooks as moveHooks } from '../core/military.js';
+import { visible, agentSeen } from '../core/agents.js';
+import { governorOf } from '../core/politics.js';
+import { T } from '../i18n/index.js';
+import { CLASSES } from '../data/population.js';
+import { AGENTS } from '../data/agents.js';
+import { iconPath } from './icons.js';
 import { REGIONS, PROV_REGION, regionName } from '../data/regions.js';
 import { clamp, pointInPoly, rgba, shade, makeRng } from '../core/util.js';
 
 // The map lies tilted before the viewer: north–south distances are foreshortened by MK, cities and relief stand upright.
 export const MK = 0.8;
 const RES_ICON = { kuda: '🐎', gajah: '🐘', besi: '⛏', sendawa: '🧪', jati: '🌳', sutra: '🧵', porselen: '🏺', teh: '🍵', rempah: '🌿', lada: '🌶', kain: '🧶', emas: '🪙', berlian: '💎' };
+// Colour scales of the map modes; the legend beside the mode buttons uses the same ones.
+const RAMPS = {
+  ketertiban: [[220, 70, 60], [214, 170, 60], [70, 190, 90]],
+  loyalitas: [[205, 45, 40], [226, 176, 70], [50, 150, 170]],
+  populasi: [[238, 220, 160], [222, 130, 62], [122, 28, 62]],
+};
+const ramp = (k, t, a = 0.72) => { t = clamp(t, 0, 1) * 2; const i = Math.min(1, Math.floor(t)), f = t - i, A = RAMPS[k][i], B = RAMPS[k][i + 1]; return `rgba(${A.map((v, j) => Math.round(v + (B[j] - v) * f)).join(',')},${a})`; };
+export function legendOf(mode) {
+  if (RAMPS[mode]) return { gradient: [0, 0.5, 1].map(t => ramp(mode, t, 1)), ends: mode === 'populasi' ? [T('Jarang'), T('Padat')] : [T('Rendah'), T('Tinggi')] };
+  if (mode === 'mandala') return { chips: R.RING_NAMES.map((n, i) => [RING_FILL[i], n]) };
+  if (mode === 'diplomasi') return { chips: [['perang', T('Perang')], ['sekutu', T('Sekutu')], ['vassal', T('Vassal')], ['dagang', T('Dagang')]].map(([k, n]) => [DIPLO_FILL[k], n]) };
+  if (mode === 'kepercayaan') return { chips: Object.entries(REL_COLORS).map(([k, c]) => [c, RELIGIONS[k].name]) };
+  return null;
+}
+const RING_FILL = ['rgba(70,170,80,0.65)', 'rgba(220,190,60,0.65)', 'rgba(210,80,50,0.65)'];
+const DIPLO_FILL = { perang: 'rgba(210,60,45,0.62)', sekutu: 'rgba(70,120,210,0.6)', vassal: 'rgba(150,90,200,0.6)', penguasa: 'rgba(110,60,160,0.6)', dagang: 'rgba(90,170,110,0.55)' };
 const REL_COLORS = { hindubuddha: '#d08a3a', islam: '#3f9a5a', theravada: '#e0b030', mahayana: '#c0504a', shinto: '#d870a0', stepa: '#6a7ab8' };
 
 export class MapView {
@@ -89,6 +111,7 @@ export class MapView {
       this.updateHover();
       if (d.b === 0) {
         if (this.hoverArmy) this.game.selectArmy(this.hoverArmy.id);
+        else if (this.hoverAgent) this.game.selectAgent(this.hoverAgent.id);
         else if (this.hover) this.game.selectProvince(this.hover);
         else this.game.clearSelection();
       } else if (d.b === 2) {
@@ -185,7 +208,8 @@ export class MapView {
     // screen-space token positions (stacked per province, following animated marches)
     const s = this.game.state; const out = [];
     const byProv = {};
-    for (const a of Object.values(s.armies)) (byProv[a.prov] ||= []).push(a);
+    const eyes = visible(s, s.player);
+    for (const a of Object.values(s.armies)) if (eyes.has(a.prov)) (byProv[a.prov] ||= []).push(a);
     for (const pid in byProv) {
       const list = byProv[pid].sort((a, b) => (a.faction === s.player ? -1 : 1) - (b.faction === s.player ? -1 : 1));
       list.forEach((a, i) => {
@@ -197,13 +221,27 @@ export class MapView {
     }
     return out;
   }
+  // Agents stand to the left of the city, a round token each.
+  agentTokens() {
+    const s = this.game.state, by = {}, out = []; for (const a of Object.values(s.agents)) if (agentSeen(s, s.player, a)) (by[a.prov] ||= []).push(a);
+    for (const pid in by) { const [x, y] = this.toScreen(PROV[pid].ax, PROV[pid].ay); by[pid].sort((a, b) => (b.faction === s.player) - (a.faction === s.player)).forEach((a, i) => out.push({ a, x: x - 26 - i * 17, y: y - 20 })); }
+    return out;
+  }
+  drawAgent(ctx, t, on, hover) {
+    const { a, x, y } = t, col = FACTIONS[a.faction]?.color || '#666', mine = a.faction === this.game.state.player;
+    ctx.save(); ctx.translate(x, y); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 12, 8, 2.6, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = col; ctx.strokeStyle = on ? '#fff2b0' : hover ? '#f1d595' : mine ? '#d4ad5b' : '#131a2e'; ctx.lineWidth = on ? 2.6 : 1.8; ctx.beginPath(); ctx.arc(0, 0, 10.5, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.scale(0.62, 0.62); ctx.translate(-12, -12); ctx.strokeStyle = inkOn(col); ctx.lineWidth = 2; ctx.lineCap = ctx.lineJoin = 'round'; ctx.stroke(iconPath(AGENTS[a.kind].icon)); ctx.restore();
+    if (mine && a.moves > 0) { ctx.fillStyle = '#6cc092'; ctx.strokeStyle = '#0e1426'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(x + 8, y - 8, 3.2, 0, 7); ctx.fill(); ctx.stroke(); }
+  }
   updateHoverThrottled() { const t = performance.now(); if (t - (this.lastHoverT || 0) > 120 && (this.camV.x || this.camV.y || Math.abs(this.cam.z - this.camT.z) > 0.001)) { this.lastHoverT = t; this.updateHover(); } }
   updateHover() {
     const [wx, wy] = this.toWorld(this.mouse.x, this.mouse.y);
     this.hoverArmy = null;
     for (const t of this.armyTokens()) if (this.mouse.x > t.x - 13 && this.mouse.x < t.x + 22 && this.mouse.y > t.y - 30 && this.mouse.y < t.y + 26) this.hoverArmy = t.a;
+    this.hoverAgent = null; if (!this.hoverArmy) for (const t of this.agentTokens()) if (Math.hypot(this.mouse.x - t.x, this.mouse.y - t.y) < 12) this.hoverAgent = t.a;
     this.hover = this.provinceAt(wx, wy);
-    this.game.onHover?.(this.hover, this.hoverArmy, this.mouse);
+    this.game.onHover?.(this.hover, this.hoverArmy, this.mouse, this.hoverAgent);
   }
 
   provinceFill(pid) {
@@ -213,12 +251,18 @@ export class MapView {
     switch (this.mode) {
       case 'mandala': {
         if (o !== me) return 'rgba(120,110,90,0.25)';
-        return ['rgba(70,170,80,0.65)', 'rgba(220,190,60,0.65)', 'rgba(210,80,50,0.65)'][R.mandalaRing(s, me, pid)];
+        return RING_FILL[R.mandalaRing(s, me, pid)];
       }
       case 'ketertiban': {
         if (o !== me) return 'rgba(120,110,90,0.25)';
-        const v = R.provinceOrder(s, pid).total; const t = (v + 10) / 20;
-        return `rgba(${Math.round(220 - 150 * t)},${Math.round(70 + 120 * t)},60,0.68)`;
+        const v = R.provinceOrder(s, pid).total; return ramp('ketertiban', (v + 10) / 20);
+      }
+      case 'loyalitas': {
+        if (o !== me) return 'rgba(120,110,90,0.25)';
+        const g = governorOf(s, pid); if (!g) return ramp('loyalitas', 1); return ramp('loyalitas', g.loyal / 100);
+      }
+      case 'populasi': {
+        return ramp('populasi', (CLASSES.reduce((n, k) => n + P.pop[k], 0) - 300) / 1300, 0.8);
       }
       case 'sumber': return rgba(TERRAIN[S.terrain].color, 0.75);
       case 'kepercayaan': return rgba(REL_COLORS[P.religion] || '#888888', 0.62);
@@ -226,11 +270,8 @@ export class MapView {
       case 'diplomasi': {
         if (o === me) return 'rgba(230,190,70,0.7)';
         const st = D.status(s, me, o);
-        if (st === 'perang') return 'rgba(210,60,45,0.62)';
-        if (st === 'sekutu') return 'rgba(70,120,210,0.6)';
-        if (st === 'vassal') return 'rgba(150,90,200,0.6)';
-        if (st === 'penguasa') return 'rgba(110,60,160,0.6)';
-        if (R.trading(s, me, o)) return 'rgba(90,170,110,0.55)';
+        if (DIPLO_FILL[st]) return DIPLO_FILL[st];
+        if (R.trading(s, me, o)) return DIPLO_FILL.dagang;
         return 'rgba(140,130,110,0.35)';
       }
       default: {
@@ -249,13 +290,15 @@ export class MapView {
     ctx.setTransform(z * dpr, 0, 0, z * MK * dpr, (this.W / 2 - this.cam.x * z) * dpr, (this.H / 2 - this.cam.y * z * MK) * dpr);
     ctx.drawImage(this.base, 0, 0, WORLD_W, WORLD_H);
     const sel = this.game.selArmy ? s.armies[this.game.selArmy] : null;
-    const reach = sel && sel.faction === s.player ? this.game.reach : null;
+    const reach = (sel && sel.faction === s.player) || s.agents[this.game.selAgent] ? this.game.reach : null;
     // provinces
     for (const p of MAP.provinces) {
       const path = this.paths[p.id];
       if (p.wild) { ctx.fillStyle = 'rgba(150,135,105,0.35)'; ctx.fill(path, 'evenodd'); ctx.fillStyle = this.hatch; ctx.fill(path, 'evenodd'); continue; }
       ctx.fillStyle = this.provinceFill(p.id); ctx.fill(path, 'evenodd');
     }
+    // fog: lands nobody of ours looks into
+    const eyes = visible(s, s.player); ctx.fillStyle = 'rgba(12,18,34,0.3)'; for (const pid of PROV_IDS) if (!eyes.has(pid)) ctx.fill(this.paths[pid], 'evenodd');
     // borders: owner-colored thick, then thin province lines
     ctx.lineJoin = 'round';
     for (const p of MAP.provinces) {
@@ -337,6 +380,7 @@ export class MapView {
         if (s.provinces[pid].build && s.provinces[pid].owner === s.player && z > 0.6) { ctx.font = '12px sans-serif'; ctx.fillStyle = '#ffe39a'; ctx.fillText('⚒', sx + 14, sy - 2); }
       }
     }
+    for (const t of this.agentTokens()) this.drawAgent(ctx, t, this.game.selAgent === t.a.id, this.hoverAgent?.id === t.a.id);
     // armies
     for (const t of this.armyTokens()) this.drawToken(ctx, t.a, t.x, t.y, sel && sel.id === t.a.id, this.hoverArmy && this.hoverArmy.id === t.a.id, t.moving);
   }

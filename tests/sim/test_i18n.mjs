@@ -50,6 +50,17 @@ async function child(lang) {
     for (const [t] of R.provinceOrder(back, pid).parts) texts.add(t);
     const inc = R.provinceIncome(back, pid); for (const [t] of [...inc.parts, ...inc.mods]) texts.add(t);
   }
+  // bargaining, court and agents: every reason a player can read
+  const { ITEMS } = await load('data/diplomacy.js'), { POP } = await load('data/population.js'), { AGENTS, ACTIONS } = await load('data/agents.js'), PO = await load('core/politics.js'), A = await load('core/agents.js');
+  const live = Object.keys(back.factions).filter(f => back.factions[f].alive && f !== 'rebels');
+  for (const f of live) {
+    for (const p of PO.people(back, f)) { for (const [t] of PO.loyaltyParts(back, p)) texts.add(t); for (const x of ['gift', 'title', 'sack']) texts.add(PO.actInfo(back, p, x).reason); }
+    for (const g of live) if (g !== f) for (const k of Object.keys(ITEMS)) for (const by of [f, g]) for (const [t] of D.dealValue(back, { from: f, to: g, items: [k === 'prov' ? { k, by, p: R.ownedProvinces(back, by)[0] } : k === 'res' ? { k, by, r: 'besi' } : { k, by, n: 100 }] }).reasons) texts.add(t);
+    for (const k in AGENTS) texts.add(A.hireInfo(back, f, k).reason);
+  }
+  for (const a of Object.values(back.agents)) for (const k in ACTIONS) if (ACTIONS[k].kind === a.kind) { texts.add(A.actBlock(back, a, k)); for (const [t] of A.chance(back, a, k).parts) texts.add(t); }
+  for (const pid in back.provinces) for (const o of R.recruitOptions(back, pid)) texts.add(o.reason);
+  texts.delete(''); for (const x of [ITEMS, POP, AGENTS, ACTIONS].flatMap(Object.values)) { texts.add(L(x.name)); texts.add(L(x.desc)); }
   for (const F of Object.values(FACTIONS)) for (const t of [F.style, F.trait, F.intro, F.goal?.text, F.difficulty, L(F.traits?.name)]) if (t) texts.add(t);
   for (const table of [CULTURES, RELIGIONS, UNITS, BUILDINGS, TECHS, RESOURCES, TERRAIN, REGIONS]) for (const x of Object.values(table)) for (const t of [L(x.name), L(x.desc)]) if (t) texts.add(t);
   for (const t of Object.values(GEN_TRAITS)) { texts.add(L(t.name)); if (L(t.desc)) texts.add(L(t.desc)); for (const l of fxLines(t.fx)) texts.add(l); }

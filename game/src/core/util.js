@@ -24,6 +24,9 @@ export function makeRng(seed) {
   return rng;
 }
 
+// A stable number from a text, to seed random draws.
+export const hashStr = str => { let h = 2166136261; for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619); return h >>> 0; };
+
 export function shuffle(arr, rng = Math.random) {
   for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
   return arr;

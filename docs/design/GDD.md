@@ -32,7 +32,7 @@ Bagian ini memuat keputusan yang berlaku mulai v0.4. Jika bagian lain di dokumen
 ### 1. Visual 2.5D dan gerak pasukan
 
 - Rendering pindah dari top-down datar ke **perspektif miring 2.5D**: Y-sorting, bayangan searah matahari, bukit dan tembok yang punya tinggi serta sisi depan dan atas. Acuan: *Iron Kings* (instagram.com/mjg.dev), dengan fokus pada formasi besar yang terbaca, panah dan kavaleri yang hidup, dan panji heraldik.
-- **Kota unik per budaya:** candi bentar dan pendopo (Nusantara), pagoda dan atap lengkung (Tiongkok, Korea), tenshu (Jepang), gopuram (India), kubah pirus (Persia/Timuriyah), ger dan ordu (Mongol).
+- **Kota unik per budaya:** candi bentar dan pendopo (Nusantara), pagoda dan atap lengkung (Tiongkok, Korea), kediaman gubernur militer dan paviliun bertingkat (Jepang), gopuram (India), kubah pirus (Persia/Timuriyah), ger dan ordu (Mongol), rumah batu dan stupa bertingkat (Tibet). Bangunan harus sudah ada atau lazim pada 1405–1555.
 - **Prajurit berproporsi semi-3D** (kaki, badan, zirah, lengan, senjata, perisai, helm) dengan perlengkapan khas budaya: kabuto dan sashimono (Jepang), ikat kepala, mahkota, dan tameng lengkung (Nusantara), helm berjumbai dan tameng rotan (Ming, Joseon), sorban dan zirah gajah (India, Persia), topi bulu dan helm kerucut (Mongol). Panglima punya jubah, helm emas, dan pengawal berpanji.
 - **Wajib:** sprite digambar sekali ke atlas offscreen per kombinasi budaya, faksi, kelas, tier, arah, dan frame animasi. Target 60 FPS dengan ribuan prajurit.
 - **Gerak organik:** steering di atas jalur A\*. Barisan memutar (*wheeling*) secepat prajurit terluarnya, balik kanan di tempat, menyempit otomatis di gerbang, arungan, dan celah batu, lalu melebar lagi; di hutan dan rawa barisan merenggang. Kavaleri AI melakukan *cycle charge*; pemanah berkuda menjaga jarak sambil menembak.
@@ -60,6 +60,11 @@ Bagian ini memuat keputusan yang berlaku mulai v0.4. Jika bagian lain di dokumen
 
 Rekrutmen dan pemulihan prajurit mengurangi populasi kelas terkait secara nyata.
 
+- Tiap provinsi punya batas per kelas dari ukuran kota dan bangunannya (pemerintahan untuk Bangsawan, pertanian untuk Rakyat, ibadah untuk Lokal). Kelas yang kosong pulih 1,5% (Bangsawan), 3% (Rakyat), dan 2,5% (Lokal) dari batasnya tiap giliran.
+- Unit yang gugur hanya bisa diisi lagi dari kelas yang sama. Di luar negeri, isi ulang datang dari provinsi asal dengan setengah kecepatan. Pasukan khas wilayah hanya bisa diisi dari wilayah asalnya.
+- Rakyat yang habis mengurangi pajak sampai 35%. Kota yang kelaparan atau dikepung kehilangan 4% rakyat tiap giliran. Unit yang dibubarkan memulangkan 90% orangnya.
+- Unit garnisun tidak memakai populasi. Angka lengkap ada di `game/src/data/population.js`.
+
 ### 4. Spionase: agen di peta
 
 Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka Agama, Saudagar), bukan *undercover network* yang disarankan dokumen riset. Kuota tiap jenis dibatasi oleh bangunan dan teknologi. Rinciannya ada di bagian [Agen](#agen).
@@ -78,7 +83,7 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | 2 | Visual 2.5D, detail prajurit, gerak organik, kiting pemanah berkuda | Selesai dikerjakan, lolos gerbang uji |
 | 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Selesai dikerjakan, lolos gerbang uji |
 | 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Selesai dikerjakan, lolos gerbang uji |
-| 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Belum mulai |
+| 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Selesai dikerjakan, lolos gerbang uji |
 
 ## Status prototipe (v0.4)
 
@@ -91,7 +96,7 @@ Prototipe yang bisa dimainkan sudah ada di versi 0.4: file Mandala.exe untuk Win
 | v0.2 | Gerakan prajurit lebih halus, UI baru bergaya naskah lontar dan prada emas, musik latar per budaya, efek suara, narator dan jawaban pasukan |
 | v0.1 | Kampanye 153 provinsi dengan 12 kerajaan yang bisa dimainkan, pertempuran real-time 2D, AI, simpan/muat, pertempuran kustom |
 
-Belum ada: agen, pertempuran laut real-time, event kedatangan Portugis, dan multiplayer.
+Belum ada: pertempuran laut real-time, event kedatangan Portugis, dan multiplayer.
 
 ## Latar & era
 
@@ -278,8 +283,14 @@ Jarak diukur dalam giliran gerak dari ibu kota, bukan garis lurus. Jalur laut da
 
 ### Diplomasi
 
-- **Nilai kesepakatan** ditampilkan sebagai angka; kesepakatan diterima jika totalnya 0 atau lebih. *Quick Deal* menampilkan kesediaan semua faksi sekaligus, dan *Reliability* mencatat apakah sebuah faksi menepati janji.
-- Aksi: perjanjian dagang, pakta non-agresi, aliansi militer, pernikahan politik, minta atau tawarkan upeti, jadikan vassal, nyatakan perang, tawarkan damai.
+- **Nilai kesepakatan** ditampilkan sebagai angka; kesepakatan diterima jika totalnya 0 atau lebih. AI memakai angka yang sama. Angka lengkap ada di `game/src/data/diplomacy.js`.
+- **Meja perundingan** menampung banyak butir dari kedua pihak: damai, dagang, pakta non-agresi (20 giliran), akses militer, aliansi pertahanan, aliansi militer, vassal, upeti ke Ming, emas, emas per giliran (10 giliran), provinsi, dan sumber daya (10 giliran). Setiap butir menampilkan nilai dan alasannya.
+- ***Quick Deal* (Kesepakatan Cepat)** menampilkan kesediaan semua kerajaan untuk tujuh jenis perjanjian dalam satu tabel. Satu klik menandatangani, dan tombol penyeimbang mengisi emas yang kurang.
+- ***Reliability* (Keandalan)**, 0 sampai 100, bergerak pelan ke 80. Menyerang sekutu −40, melanggar pakta −30, melanggar gencatan senjata atau berperang dengan pemberi pinjaman −25, menolak panggilan sekutu −15, dan gagal membayar −25. Di bawah 60, setiap janji kita dinilai lebih rendah.
+- **Pengaman:** janji emas per giliran paling banyak 25% pendapatan, tanda tangan saja tidak bisa dijual mahal, perjanjian yang baru dibatalkan tidak bisa langsung ditandatangani lagi, dan ibu kota tidak bisa dijual.
+- Kerajaan jauh enggan menjadi vassal atau sekutu. Kerajaan besar hanya tunduk jika tuannya jauh lebih kuat.
+- **Koalisi:** kerajaan yang menguasai 30 provinsi atau lebih bisa diserang bersama oleh para tetangganya, paling sering sekali tiap 24 giliran.
+- Pernikahan politik belum ada.
 - Sikap setiap faksi terhadap pemain terlihat sebagai angka dengan daftar alasan (misalnya “+20 mitra dagang”, “−30 merebut kota kami”), supaya keputusan AI bisa dibaca.
 - **Misi upeti ke Ming:** faksi mana pun bisa mengirim misi upeti ke Ming. Hasilnya bonus dagang besar dengan Tiongkok, tetapi Wibawa sendiri turun. Ming mendapat Wibawa setiap misi yang diterima.
 
@@ -415,7 +426,7 @@ Angka lengkap ada di `game/src/data/siege.js`.
 | Benteng | Budaya | Sifat |
 | --- | --- | --- |
 | Tembok batu dan menara | Tiongkok, Korea, India, Persia | Paling tahan. Butuh meriam, pendobrak, tangga, atau terowongan |
-| Kastel berteras | Jepang | Mulai tingkat 2 ada dua lapis. Infanteri bisa memanjat tanpa tangga, tetapi lelah dan sebagian jatuh |
+| Kastel berteras | Jepang | Lereng tanah dan tembok kayu berplester. Mulai tingkat 2 ada dua lapis. Infanteri bisa memanjat tanpa tangga, tetapi lelah dan sebagian jatuh |
 | Kota bata dan kayu berparit | Nusantara, Asia Tenggara | Parit memaksa serangan lewat jembatan gerbang. Pagar dan rumah mudah terbakar |
 | Lingkar gerobak ordu | Stepa | Hampir tanpa tembok. Pembelanya bertempur di lapangan |
 
@@ -517,18 +528,26 @@ Setiap kerajaan memiliki tokoh sejarah nyata: 164 tokoh untuk 27 kerajaan, terdi
 
 - Setiap pasukan dipimpin jenderal dengan pohon keahlian berisi tiga jalur: **Panglima** (bonus pertempuran), **Ahli logistik** (gerak dan suplai), dan **Penguasa wilayah** (ketertiban dan pajak saat menjadi gubernur).
 - Sifat didapat dari tindakan, misalnya “Penakluk Kota” setelah tiga pengepungan berhasil, atau “Pengecut” setelah sering mundur.
-- Jenderal punya nilai **Kesetiaan** dan **Ambisi**. Jenderal ambisius yang tidak setia bisa memberontak bersama pasukannya, memisahkan provinsi (*secession*), atau memicu perang saudara.
+- Jenderal dan **gubernur wilayah** punya nilai **Loyalitas** dan **Ambisi**, 0 sampai 100. Satu gubernur memerintah semua provinsi kerajaan di satu wilayah.
+- Loyalitas bergerak paling banyak 3 per giliran menuju jumlah sebabnya: Wibawa, ambisi, kemenangan, gelar, gaji, pajak, lingkar Mandala, budaya, trait, dan luas kerajaan. Semua sebab tampil di layar.
+- **Persekongkolan** dimulai saat Loyalitas di bawah 30 dan Ambisi 50 atau lebih, atau Loyalitas di bawah 10. Pemain mendapat peringatan. Mulai dua giliran kemudian ada peluang 30% per giliran untuk memberontak. Hadiah, gelar, atau pemecatan bisa mencegahnya.
+- **Pemberontakan jenderal** membawa pasukannya, dan gubernur yang tidak puas bisa ikut. **Pemisahan** (*secession*) oleh gubernur melepaskan sampai lima provinsi: ke kerajaan lama yang bangkit kembali, ke lawan yang sedang berperang dengan kita, atau menjadi wilayah pemberontak. Jenderal yang sedang bersekongkol menolak pasukannya digabung.
+- Panglima besar punya trait khas yang mengubah Loyalitas dan Ambisi. Trait istana yang diperoleh: Orang Kepercayaan dan Penyusun Siasat; untuk gubernur juga Mengakar. Angka lengkap ada di `game/src/data/politics.js`.
 
 ### Agen
 
 | Agen | Peran | Contoh aksi |
 | --- | --- | --- |
-| Telik sandi | Mata-mata | Membuka fog of war, menyabotase gerbang dan suplai, membunuh tokoh |
-| Duta | Diplomasi | Memperbaiki hubungan, menyuap kota atau pasukan, menghasut vassal lawan |
-| Pemuka agama | Kepercayaan | Menyebarkan kepercayaan, menaikkan ketertiban, meredam pemberontakan |
-| Saudagar | Ekonomi | Membuka dan memperkuat jalur dagang, menguasai sumber daya di wilayah netral |
+| Telik sandi | Mata-mata | Membuka kabut, menyabotase gerbang, meracuni lumbung, membunuh panglima, menangkap agen asing |
+| Duta | Diplomasi | Mempererat hubungan, menghasut gubernur, panglima, dan vassal lawan; tawaran di negeri tempatnya berada bernilai +6 |
+| Pemuka agama | Kepercayaan | Menenangkan rakyat, menyebarkan ajaran |
+| Saudagar | Ekonomi | Emas tiap giliran di kota mitra dagang, kafilah, kontrak sumber daya |
 
-Jumlah agen dibatasi oleh bangunan dan tingkat teknologi, supaya tidak terjadi spam agen.
+- Kuota tiap jenis paling banyak 4, dari tingkat bangunan dan satu teknologi: telik sandi (pemerintahan, Administrasi Mandala), duta (pasar, Kitab Hukum), pemuka agama (ibadah, Kitab Hukum), saudagar (pelabuhan dan pasar, Jalur Rempah).
+- Satu agen berjalan tiga provinsi dan melakukan satu aksi per giliran. Aksi yang sama punya jeda per kota. Peluang (5–95%) dan rinciannya tampil sebelum aksi.
+- Kegagalan bisa membuat agen tertangkap, merusak hubungan, dan menurunkan Keandalan.
+- **Kabut:** pasukan dan agen asing hanya terlihat di dekat wilayah, pasukan, sekutu, dan agen kita. Kota dan pemiliknya selalu terlihat. AI tunduk pada kabut dan kuota yang sama.
+- Semua kepercayaan memakai angka yang sama. Angka lengkap ada di `game/src/data/agents.js`.
 
 ## AI
 
@@ -570,7 +589,7 @@ Arah visualnya adalah 2D semi-3D (2.5D) yang dilukis tangan: peta kampanye berga
 
 - Gaya ilustrasi peta kuno: kertas tua, tinta, gunung dan ombak bergaya lukisan Asia.
 - Pasukan tampil sebagai figur jenderal dengan panji faksi; kota tampil sebagai ikon yang membesar sesuai tingkatnya.
-- Lapisan peta yang bisa dinyalakan: wilayah politik, lingkar Mandala, jalur dagang, kepercayaan, dan ketertiban.
+- Lapisan peta yang bisa dinyalakan: politik, diplomasi, lingkar Mandala, ketertiban, medan dan sumber daya, kepercayaan, wilayah pasukan, populasi, dan loyalitas.
 
 ### Medan pertempuran
 

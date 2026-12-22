@@ -96,5 +96,5 @@ function surrender(s, pid, sg) {
 // How much of its walls' worth a city still has against an assault (for estimates and automatic battles).
 export function wallWorth(sg) {
   if (!sg) return 1; const g = sg.gear || {}, st = sg.stage ?? stageOf(sg);
-  const W = WALL_LOSS; return clamp(1 - W.stage[st] - Math.min(1, g.ladder || 0) * W.ladder - Math.min(1, g.ram || 0) * W.ram - (g.tower || 0) * W.tower - (g.sap || 0) * W.sap, W.least, 1);
+  const W = WALL_LOSS; return clamp(1 - W.stage[st] - Math.min(1, g.ladder || 0) * W.ladder - Math.min(1, Math.max(g.ram || 0, sg.open ? 1 : 0)) * W.ram - (g.tower || 0) * W.tower - (g.sap || 0) * W.sap, W.least, 1);
 }

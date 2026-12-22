@@ -110,8 +110,8 @@ BARU DI v0.2
 ISI GAME
 - Kampanye: ekonomi, 10 jenis bangunan, pertumbuhan kota, rekrutmen, 12 teknologi
   dan 3 era, Sistem Mandala (korupsi dan ketertiban menurut jarak ke ibu kota),
-  vassal dan upeti, diplomasi (damai, dagang, sekutu, vassal, hadiah, misi upeti
-  ke Ming), musim monsun dan pelayaran, pemberontakan, pembauran budaya,
+  populasi tiga kelas, vassal dan upeti, diplomasi dengan nilai kesepakatan dan
+  Kesepakatan Cepat, loyalitas panglima dan gubernur, empat agen di peta, musim monsun dan pelayaran, pemberontakan, pembauran budaya,
   event sejarah (Paregreg, wafatnya Timur, Zheng He, Ming menyerbu Dai Viet,
   Perang Onin, Demak, Babur), 4 jenis kemenangan.
 - Pertempuran: 8 kelompok budaya, 158 unit (84 inti + 74 khas wilayah), formasi, moral, kelelahan,
@@ -120,8 +120,7 @@ ISI GAME
   pengepungan kota bertembok, AI pertempuran, pertempuran kustom.
 
 BELUM ADA (rencana berikutnya)
-Agen (telik sandi, duta, pemuka agama, saudagar), pertempuran laut real-time,
-event kedatangan Portugis, multiplayer.
+Pertempuran laut real-time, event kedatangan Portugis, multiplayer.
 
 MEMBANGUN ULANG DARI SUMBER
 Butuh Go 1.24.7+. Jalankan scripts/build.sh (Linux/macOS) atau perintah di dalamnya.

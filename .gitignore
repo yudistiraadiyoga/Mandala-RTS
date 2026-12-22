@@ -1,0 +1,13 @@
+# Hasil build. Edit hanya di game/; build.sh menyalin game/ ke launcher/game/.
+launcher/game/
+dist/
+*.exe
+
+# Dependensi
+node_modules/
+__pycache__/
+
+# Berkas lokal
+.DS_Store
+Thumbs.db
+*.log

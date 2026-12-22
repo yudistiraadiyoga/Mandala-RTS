@@ -1,0 +1,98 @@
+MANDALA: Perang Kerajaan Asia — v0.3
+=====================================
+
+Game strategi ala Total War bertema Asia, tahun 1405. Kampanye turn-based di peta
+Asia (153 provinsi, 12 kerajaan yang bisa dimainkan, 39 kerajaan kecil) dan
+pertempuran real-time 2D top-down.
+
+CARA MAIN (Windows 10/11)
+- Ekstrak zip ini dulu, lalu klik dua kali Mandala.exe. Game terbuka di jendela
+  aplikasi Microsoft Edge (sudah terpasang di Windows 10/11).
+- Jika muncul "Windows protected your PC": klik "More info" lalu "Run anyway".
+  Ini muncul karena exe belum ditandatangani secara digital.
+- Simpanan game ada di %AppData%\MANDALA\saves. Game tersimpan otomatis tiap
+  akhir giliran.
+- Tekan F1 di dalam game untuk panduan lengkap.
+
+BAHASA
+- Bahasa bawaan: Inggris. Ganti ke Bahasa Indonesia lewat tombol di menu utama
+  atau menu Pengaturan (ikon speaker). Kampanye yang sedang berjalan tersimpan
+  otomatis dan dibuka lagi dalam bahasa baru.
+
+SUARA DAN NARATOR
+- Musik latar (gamelan, Thai, Tiongkok, India, stepa, dan musik perang) serta
+  efek suara sudah ada di dalam game; tidak butuh internet.
+- Narator dan jawaban pasukan memakai suara sesuai bahasa game.
+  Bahasa Inggris: suara bawaan Windows (David, Zira, Mark) jalan tanpa
+  internet; saat daring, Edge memakai suara alami seperti Guy dan Aria.
+  Bahasa Indonesia: saat daring, Edge memakai "Ardi" dan "Gadis"; tanpa
+  internet, pasang paket ucapan bahasa Indonesia:
+  Pengaturan Windows > Waktu & bahasa > Ucapan > Tambah suara.
+- Volume dan pilihan suara: menu Pengaturan (ikon speaker di kanan atas).
+
+KONTROL SINGKAT
+Peta kampanye: klik provinsi/bendera pasukan untuk memilih; klik kanan provinsi
+tujuan untuk bergerak atau menyerang; tarik, WASD, atau arahkan mouse ke tepi
+layar untuk geser; roda mouse untuk zoom; Tab = pasukan berikutnya;
+Ctrl+Enter = akhiri giliran; Q diplomasi, T teknologi, K kerajaan.
+Pertempuran: klik/tarik kotak untuk memilih; klik kanan = gerak/serang; klik
+kanan 2x = lari; tarik klik kanan = bentuk barisan; Spasi jeda; 1-3 kecepatan;
+R lari/jalan; H berhenti; F tembak bebas; klik peta kecil untuk pindah kamera.
+
+BARU DI v0.3
+- Bahasa Inggris sebagai bawaan, Bahasa Indonesia sebagai pilihan.
+- Pasukan khas wilayah ala Rome 2: peta dibagi 41 wilayah (Jawa, Bali, Sumatra,
+  Kalimantan, Siam, Champa, Jepang Barat, Rajputana, Malabar, dan lainnya),
+  masing-masing punya 1-2 jenis prajurit khas (total 74 unit baru, misalnya
+  Pengayau Dayak, Kavaleri Rajput, Wako, Shenjiying, Prajurit Nair). Siapa pun
+  yang menguasai provinsi di wilayah itu bisa merekrutnya, termasuk penakluk,
+  asal ketertiban provinsi 0 atau lebih untuk penduduk berbudaya lain.
+  Peta "Wilayah pasukan" menunjukkan batas wilayah dan unit khasnya.
+- Tokoh sejarah: 164 tokoh untuk 27 kerajaan (raja, panglima, penasihat),
+  misalnya Yongle, Zheng He, Sejong, Shah Rukh, Ulugh Beg, Suhita, Raden
+  Gajah, Trailokanat, Lê Lợi, Deva Raya II, Mahmud Gawan.
+  Raja naik takhta dan mangkat sesuai tahun sejarahnya; panglima memimpin
+  pasukan dengan bakatnya sendiri (moral, serangan, pertahanan, kavaleri,
+  pemanah, laut, pengepungan); penasihat dan raja memberi bonus kerajaan
+  (pendapatan, riset, ketertiban, wibawa, diplomasi, moral, jangkauan laut).
+  Panglima bisa gugur dalam pertempuran. Lihat di dialog Kerajaan (K).
+
+BARU DI v0.2
+- Tampilan baru: panel nila dengan hiasan emas, dialog seperti naskah lontar,
+  huruf Alegreya, ikon baru, menu utama dengan peta bergerak, layar pilih
+  kerajaan dengan peta wilayah, tombol akhiri giliran berupa cap kerajaan.
+- Gerakan lebih halus: prajurit bergerak dengan percepatan dan inersia,
+  berjalan/berlari dengan langkah kaki, menusuk dan menebas saat bertempur,
+  jatuh saat gugur, barisan maju mengisi tempat yang kosong; debu, percikan,
+  kilatan senapan, guncangan kamera; kamera dan zoom meluncur halus.
+- Peta kampanye: pasukan berbaris dari provinsi ke provinsi (gerakan kerajaan
+  lain diputar setelah giliran mereka), kamera meluncur ke lokasi.
+- Musik latar per wilayah budaya, musik pertempuran, efek suara, narator dan
+  jawaban pasukan, menu Pengaturan.
+
+ISI GAME
+- Kampanye: ekonomi, 10 jenis bangunan, pertumbuhan kota, rekrutmen, 12 teknologi
+  dan 3 era, Sistem Mandala (korupsi dan ketertiban menurut jarak ke ibu kota),
+  vassal dan upeti, diplomasi (damai, dagang, sekutu, vassal, hadiah, misi upeti
+  ke Ming), musim monsun dan pelayaran, pemberontakan, pembauran budaya,
+  event sejarah (Paregreg, wafatnya Timur, Zheng He, Ming menyerbu Dai Viet,
+  Perang Onin, Demak, Babur), 4 jenis kemenangan.
+- Pertempuran: 8 kelompok budaya, 158 unit (84 inti + 74 khas wilayah), formasi, moral, kelelahan,
+  serangan sayap/belakang, terjangan kavaleri, gajah yang bisa panik, senjata
+  mesiu yang gagal saat hujan, sungai dan arungan, hutan, bukit, sawah,
+  pengepungan kota bertembok, AI pertempuran, pertempuran kustom.
+
+BELUM ADA (rencana berikutnya)
+Agen (telik sandi, duta, pemuka agama, saudagar), pertempuran laut real-time,
+event kedatangan Portugis, multiplayer.
+
+MEMBANGUN ULANG DARI SUMBER
+Butuh Go 1.21+. Jalankan build.sh (Linux/macOS) atau perintah di dalamnya.
+Hasilnya dist/Mandala.exe. Game sendiri ada di folder game/ (HTML + JavaScript),
+bisa juga dimainkan langsung dengan server lokal: python -m http.server di
+folder game/, lalu buka http://localhost:8000.
+Musik dan efek suara dibuat ulang dengan Python (numpy, scipy, ffmpeg):
+tools/audio/compose.py dan tools/audio/sfx.py.
+Tes otomatis: node tests/sim_campaign.mjs majapahit 100 (kampanye AI vs AI),
+node tests/sim_battle.mjs (pertempuran tanpa layar).
+Huruf Alegreya (SIL Open Font License) dari proyek Fontsource.

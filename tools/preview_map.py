@@ -1,6 +1,6 @@
 import json, random, sys
 from PIL import Image, ImageDraw, ImageFont
-s=open('game/js/data/map.js').read(); d=json.loads(s[s.index('{'):s.rindex('}')+1])
+s=open('game/src/data/map.js').read(); d=json.loads(s[s.index('{'):s.rindex('}')+1])
 W,H=d['w'],d['h']; sc=0.5
 im=Image.new('RGB',(int(W*sc),int(H*sc)),(170,200,215)); dr=ImageDraw.Draw(im)
 for poly in d['land']:

@@ -1,4 +1,4 @@
-# Hasil build. Edit hanya di game/; build.sh menyalin game/ ke launcher/game/.
+# Hasil build. Edit hanya di game/; scripts/build.sh menyalin game/ ke launcher/game/.
 launcher/game/
 dist/
 *.exe
@@ -11,3 +11,4 @@ __pycache__/
 .DS_Store
 Thumbs.db
 *.log
+shots/

@@ -5,8 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "node tools/dev.mjs",
-    "test": "node tests/test_traits.mjs && node tests/test_i18n.mjs && node tests/test_economy.mjs",
-    "sim:battle": "node tests/sim_battle.mjs",
-    "sim:campaign": "node tests/sim_campaign.mjs"
+    "build": "sh scripts/build.sh",
+    "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_economy.mjs",
+    "sim:battle": "node tests/sim/sim_battle.mjs",
+    "sim:campaign": "node tests/sim/sim_campaign.mjs",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "check:headless": "node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs",
+    "check:skills": "node .claude/skills/studio-router/scripts/cek-skill.mjs",
+    "verify": "npm test && npm run sim:battle && npm run sim:campaign && npm run check:i18n && npm run check:headless && npm run check:skills"
   }
 }

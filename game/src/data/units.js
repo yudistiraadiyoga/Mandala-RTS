@@ -15,7 +15,7 @@ const BASE = {
   art:     { mount: 'gun', men: 32, atk: 6, def: 6, chg: 0, arm: 8, ap: 0, mor: 34, spd: 14, cost: 900, upk: 170, range: 480, rdmg: 6.0, rap: 0.9, reload: 14, ammo: 20, acc: 0.5, shots: 4, shock: 8, rainFail: 0.4, fire: true, splash: true, siege: true, files: 4, crewPer: 8 },
   cav:     { mount: 'horse', men: 60, atk: 28, def: 20, chg: 30, arm: 20, ap: 0.15, mor: 46, spd: 58, cost: 600, upk: 130, files: 20 },
   hcav:    { mount: 'horse', men: 50, atk: 34, def: 30, chg: 42, arm: 45, ap: 0.3, mor: 60, spd: 50, cost: 950, upk: 190, files: 17 },
-  harcher: { mount: 'horse', men: 60, atk: 16, def: 16, chg: 12, arm: 14, ap: 0, mor: 46, spd: 64, cost: 620, upk: 125, range: 215, rdmg: 1.0, rap: 0.15, reload: 4.2, ammo: 32, acc: 0.4, files: 12 },
+  harcher: { mount: 'horse', men: 60, atk: 16, def: 16, chg: 12, arm: 14, ap: 0, mor: 46, spd: 64, cost: 620, upk: 125, range: 215, rdmg: 1.6, rap: 0.15, reload: 4.2, ammo: 32, acc: 0.4, files: 12 },
   ele:     { mount: 'ele', men: 10, atk: 50, def: 30, chg: 75, arm: 40, ap: 0.4, mor: 48, spd: 32, cost: 1150, upk: 220, hp: 14, kill: 7, panic: true, files: 5 },
 };
 
@@ -118,7 +118,7 @@ u('per_pemanah', 'persia', 'archer', 'Pemanah Infanteri', 1, ['panahan', 1], tie
 u('per_pemanahkuda', 'persia', 'harcher', 'Pemanah Berkuda', 1, ['istal', 1], { res: ['kuda'] });
 u('per_kav', 'persia', 'cav', 'Kavaleri Ringan', 1, ['istal', 1], { ...tier('cav', 1), res: ['kuda'] });
 u('per_kavberat', 'persia', 'hcav', 'Kavaleri Berat', 2, ['istal', 2], { res: ['kuda', 'besi'] });
-u('per_ghulam', 'persia', 'hcav', 'Ghulam', 3, ['istal', 3], { ...tier('hcav', 3), res: ['kuda', 'besi'] });
+u('per_ghulam', 'persia', 'hcav', 'Ghulam', 3, ['istal', 3], { ...tier('hcav', 3), shield: 0.15, res: ['kuda', 'besi'] });
 u('per_manjanik', 'persia', 'art', 'Manjanik', 2, ['bengkel', 1], { range: 420, rdmg: 4.5, reload: 20, acc: 0.35, fire: false, shock: 6, noSendawa: true, cost: 600, upk: 120, desc: 'Pelontar batu untuk pengepungan. Tidak butuh mesiu.' });
 u('per_gajah', 'persia', 'ele', 'Gajah Rampasan', 3, ['istal', 3], { res: ['gajah'] });
 u('per_senapan', 'persia', 'gun', 'Tufangchi', 2, ['bengkel', 1], { tech: 'mesiu', res: ['sendawa'] });
@@ -199,7 +199,7 @@ ru('reg_afg_pashtun', 'afghan', 'sword', 'Prajurit Afghan', 2, ['barak', 1], tie
 ru('reg_afg_baloch', 'afghan', 'cav', 'Penunggang Baloch', 2, ['istal', 1], tier('cav', 2), ['Baloch Riders', 'Desert horsemen of Baluchistan.'], 'Penunggang kuda gurun Baluchistan.');
 ru('reg_hin_purbiya', 'hindustan', 'spear', 'Purbiya', 2, ['barak', 1], tier('spear', 2, { atk: 4, mor: 4 }), ['Purbiya Infantry', 'Soldiers for hire from Bihar and Awadh, backbone of north Indian armies.'], 'Prajurit bayaran dari Bihar dan Awadh, tulang punggung tentara India utara.');
 ru('reg_hin_kav', 'hindustan', 'hcav', 'Kavaleri Turk-Afghan', 2, ['istal', 1], tier('hcav', 2), ['Turko-Afghan Cavalry', 'Heavy horse of the Delhi sultanates.'], 'Kavaleri berat kesultanan Delhi.');
-ru('reg_raj_kav', 'rajputana', 'hcav', 'Kavaleri Rajput', 3, ['istal', 2], tier('hcav', 3, { chg: 6, mor: 8 }), ['Rajput Cavalry', 'Rajput knights who would rather die than yield.'], 'Ksatria Rajput yang memilih mati daripada menyerah.');
+ru('reg_raj_kav', 'rajputana', 'hcav', 'Kavaleri Rajput', 3, ['istal', 2], tier('hcav', 3, { chg: 6, mor: 8, shield: 0.15 }), ['Rajput Cavalry', 'Rajput knights who would rather die than yield.'], 'Ksatria Rajput yang memilih mati daripada menyerah.');
 ru('reg_raj_kathi', 'rajputana', 'cav', 'Penunggang Kathiawar', 2, ['istal', 1], tier('cav', 2), ['Kathiawari Horsemen', 'Riders on the famous Kathiawari horses.'], 'Penunggang kuda Kathiawar yang termasyhur.');
 ru('reg_him_khas', 'himalaya', 'sword', 'Infanteri Gunung Khas', 2, ['barak', 1], tier('sword', 2, { spd: 4, mor: 6 }), ['Khas Hill Infantry', 'Hill soldiers armed with the khukuri.'], 'Prajurit pegunungan bersenjata khukuri.');
 ru('reg_him_panah', 'himalaya', 'archer', 'Pemanah Kashmir', 2, ['panahan', 1], tier('archer', 2), ['Kashmiri Archers', 'Archers of the valley of Kashmir.'], 'Pemanah lembah Kashmir.');
@@ -211,7 +211,7 @@ ru('reg_dek_bargir', 'dekkan', 'cav', 'Bargir Dekkan', 2, ['istal', 1], tier('ca
 ru('reg_dek_telugu', 'dekkan', 'archer', 'Pemanah Telugu', 2, ['panahan', 1], tier('archer', 2), ['Telugu Archers', 'Archers of the Telugu country.'], 'Pemanah dari negeri Telugu.');
 ru('reg_kar_nayaka', 'karnataka', 'spear', 'Infanteri Nayaka', 2, ['barak', 1], tier('spear', 2), ['Nayaka Infantry', 'Soldiers raised by the nayakas, the provincial commanders of Vijayanagara.'], 'Prajurit para nayaka, panglima daerah Vijayanagara.');
 ru('reg_kar_gajah', 'karnataka', 'ele', 'Gajah Berzirah Vijayanagara', 3, ['istal', 2], { atk: 62, arm: 58, mor: 64, cost: 1600, upk: 300 }, ['Vijayanagara Armoured Elephants', 'Armoured elephants of the City of Victory.'], 'Gajah berzirah dari Kota Kemenangan.');
-ru('reg_mal_nair', 'malabar', 'sword', 'Pendekar Nair', 3, ['barak', 2], tier('sword', 3, { spd: 3 }), ['Nair Warriors', 'Kalaripayattu masters of the Malabar coast.'], 'Ahli kalaripayattu dari pantai Malabar.');
+ru('reg_mal_nair', 'malabar', 'sword', 'Pendekar Nair', 3, ['barak', 2], tier('sword', 3, { spd: 3, shield: 0.25 }), ['Nair Warriors', 'Kalaripayattu masters of the Malabar coast.'], 'Ahli kalaripayattu dari pantai Malabar.');
 
 // ---------- general bodyguards (one per army, never recruited) ----------
 const GEN = {
@@ -229,6 +229,12 @@ export const GENERAL_UNIT = {
   stepa: { ...GEN.horse, id: 'gen_stepa', name: 'Kesig' },
 };
 for (const c in GENERAL_UNIT) { const g = GENERAL_UNIT[c]; g.culture = c; g.tier = 3; g.req = null; g.res = []; g.cost = 0; g.upk = 60; g.general = true; }
+
+// ---------- shields ----------
+// shield: share of missiles stopped from the front. shieldType: its form, for the battle sprites.
+const SHIELD_OF = { nusantara: 'tameng', tenggara: 'dang', tiongkok: 'rotan', korea: 'rotan', jepang: 'dang', india: 'dhal', persia: 'dhal', stepa: 'dang' };
+const SHIELD_REGION = { maluku: 'salawaku', kalimantan: 'talawang' };
+for (const x of U) if (x.shield) x.shieldType ||= SHIELD_REGION[x.region] || SHIELD_OF[x.culture];
 
 export const UNITS = Object.fromEntries(U.map(x => [x.id, x]));
 for (const c in GENERAL_UNIT) UNITS[GENERAL_UNIT[c].id] = GENERAL_UNIT[c];

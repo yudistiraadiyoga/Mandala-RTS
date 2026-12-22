@@ -4,7 +4,24 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 ## Belum dirilis
 
-Tidak ada perubahan yang terasa oleh pemain. Simpanan lama tetap bisa dibuka.
+Simpanan lama tetap bisa dibuka.
+
+### Tampilan 2.5D dan gerak pasukan (Tahap 2)
+
+- Medan pertempuran dan peta kampanye kini miring: bukit punya tinggi, prajurit bisa berdiri di belakang tembok dan pohon, dan semua bayangan jatuh searah matahari.
+- Prajurit, kuda, gajah, dan meriam digambar ulang per arah, dengan helm, senjata, dan perisai khas delapan budaya. Panji pasukan memakai bentuk budaya dan lambang kerajaan yang sama dengan di peta.
+- Kota di peta dan di medan memakai bangunan yang sama: candi bentar dan pendopo, pagoda, tenshu, gopuram, kubah pirus, sampai lingkaran ger.
+- Barisan memutar dengan mulus, balik kanan di tempat, dan menyempit sendiri saat melewati gerbang atau arungan.
+- Pemanah berkuda mengitari lawan dan lari sebelum tertangkap. Kavaleri AI menerjang, mundur, lalu menerjang lagi, dan menyerbu habis-habisan setelah panah habis.
+- Asap, debu, dan lumpur mengikuti angin musim. Guncangan layar bisa dimatikan di Pengaturan.
+- Diperbaiki: lambang bintang (Ava dan pemberontak) menutupi warna panji.
+
+| Keseimbangan | Sebelum | Sesudah |
+| --- | --- | --- |
+| Kerusakan panah pemanah berkuda | 1,0 | 1,6 |
+| Mongol menang lawan Ming di stepa, 10 seed | 1 | 5 |
+| Perisai Ghulam dan Kavaleri Rajput | 0 | 0,15 |
+| Perisai Pendekar Nair | 0 | 0,25 |
 
 ### Ditambahkan
 

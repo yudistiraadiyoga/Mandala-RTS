@@ -1,19 +1,7 @@
-// Battlefield generation, terrain queries and pre-rendering.
-import { makeRng, clamp } from '../core/util.js';
-import { drawTown, townStyle } from './townart.js';
+// Battlefield generation, terrain queries and path planning. Drawing lives in battle/terrainart.js.
+import { makeRng } from '../core/util.js';
 
 export const BW = 2000, BH = 1400;
-
-const PALETTE = {
-  sawah: { ground: '#8fae5a', dark: '#6f8f42' },
-  dataran: { ground: '#a5b263', dark: '#869448' },
-  rawa: { ground: '#7e9a62', dark: '#5f7d4c' },
-  bukit: { ground: '#9eaa62', dark: '#7d8a4a' },
-  hutan: { ground: '#7c9a52', dark: '#5c7a3c' },
-  gurun: { ground: '#d6c08a', dark: '#bca36a' },
-  stepa: { ground: '#bcb877', dark: '#a09c5c' },
-  gunung: { ground: '#a39c7c', dark: '#857d60' },
-};
 
 // culture / religion: the city owner's tradition, for the look of the town; coastal: battle on a coast.
 export function generateTerrain({ terrain = 'dataran', walls = 0, seed = 1, season = 'timur', culture = 'tiongkok', religion = null, coastal = false }) {
@@ -70,6 +58,8 @@ export function generateTerrain({ terrain = 'dataran', walls = 0, seed = 1, seas
       T.houses.push(ger ? { x: hx, y: hy, w: r, h: r, a: 0 } : { x: hx, y: hy, w: rng.int(22, 46), h: rng.int(16, 30), a: rng() < 0.5 ? 0 : Math.PI / 2 });
     }
   }
+  // cities stand on level ground (filtered afterwards, so the random sequence of older seeds is kept)
+  if (T.town) T.hills = T.hills.filter(h => Math.max(Math.abs(h.x - BW / 2) - T.town.w / 2, Math.abs(h.y - 470) - T.town.h / 2) > h.r * 0.75);
   T.rain = season === 'barat' && ['sawah', 'rawa', 'hutan', 'bukit'].includes(terrain) ? rng() < 0.45 : rng() < 0.08;
   T.fog = !T.rain && rng() < 0.08;
   buildGrid(T);
@@ -100,7 +90,6 @@ export function inRiver(T, x, y) {
   for (const f of T.fords) if (Math.abs(x - f.x) < f.w / 2) return false;
   return true;
 }
-export { townStyle };
 export function insideTown(T, x, y) { const t = T.town; return !!t && x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h; }
 
 export function speedMul(T, x, y, mount) {
@@ -194,104 +183,4 @@ export function planPath(T, ax, ay, bx, by) {
     out.push(pts[far]); [cx, cy] = pts[far]; k = far + 1;
   }
   return out;
-}
-
-// ---- rendering ----
-export function renderTerrain(T, canvas) {
-  const ctx = canvas.getContext('2d');
-  const pal = PALETTE[T.type] || PALETTE.dataran;
-  const rng = makeRng(T.seed + 99);
-  ctx.fillStyle = pal.ground; ctx.fillRect(0, 0, BW, BH);
-  // soft cloudy variation from upscaled noise (no hard blobs)
-  const noise = (cw, ch, amp, light, dark) => {
-    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-    const g = c.getContext('2d'); const img = g.createImageData(cw, ch);
-    for (let i = 0; i < cw * ch; i++) {
-      const v = rng() - 0.5, col = v > 0 ? light : dark;
-      img.data[i * 4] = col[0]; img.data[i * 4 + 1] = col[1]; img.data[i * 4 + 2] = col[2]; img.data[i * 4 + 3] = Math.abs(v) * 2 * amp * 255;
-    }
-    g.putImageData(img, 0, 0); return c;
-  };
-  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-  const dry = T.type === 'gurun' || T.type === 'stepa';
-  ctx.drawImage(noise(26, 18, 0.16, [255, 245, 200], [40, 50, 20]), 0, 0, BW, BH);
-  ctx.drawImage(noise(110, 77, 0.09, [255, 250, 210], [30, 45, 15]), 0, 0, BW, BH);
-  ctx.drawImage(noise(420, 294, 0.06, [255, 255, 220], [20, 30, 10]), 0, 0, BW, BH);
-  // grass tufts or sand speckles
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 9000; i++) {
-    const x = rng() * BW, y = rng() * BH;
-    if (dry && T.type === 'gurun') { ctx.fillStyle = rng() < 0.5 ? 'rgba(120,90,50,0.16)' : 'rgba(255,245,210,0.18)'; ctx.fillRect(x, y, 1.6, 1.6); continue; }
-    const a = -Math.PI / 2 + (rng() - 0.5) * 0.9, l = 2 + rng() * 3;
-    ctx.strokeStyle = rng() < 0.62 ? (dry ? 'rgba(110,95,40,0.22)' : 'rgba(35,60,18,0.22)') : (dry ? 'rgba(250,235,170,0.2)' : 'rgba(230,240,170,0.18)');
-    ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); ctx.stroke();
-  }
-  // hills: smooth light/shadow from a coarse slope map
-  {
-    const step = 10, cw = Math.ceil(BW / step), ch = Math.ceil(BH / step);
-    const c = document.createElement('canvas'); c.width = cw; c.height = ch;
-    const g = c.getContext('2d'); const img = g.createImageData(cw, ch);
-    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-      const x = i * step, y = j * step;
-      const e = elevation(T, x, y); if (e < 0.03) continue;
-      const dx = elevation(T, x + step, y) - e, dy = elevation(T, x, y + step) - e;
-      const light = clamp(-(dx + dy) * 9, -0.28, 0.28), k = (j * cw + i) * 4;
-      if (light > 0) { img.data[k] = 255; img.data[k + 1] = 248; img.data[k + 2] = 210; } else { img.data[k] = 40; img.data[k + 1] = 34; img.data[k + 2] = 10; }
-      img.data[k + 3] = Math.abs(light) * 255;
-    }
-    g.putImageData(img, 0, 0);
-    ctx.drawImage(c, 0, 0, BW, BH);
-  }
-  // contour lines
-  ctx.strokeStyle = 'rgba(70,55,20,0.22)'; ctx.lineWidth = 1;
-  for (let y = 0; y < BH; y += 6) for (let x = 0; x < BW; x += 6) {
-    const e = elevation(T, x, y);
-    for (const lv of [0.25, 0.5, 0.75, 1.0]) if (Math.abs(e - lv) < 0.012) { ctx.fillStyle = 'rgba(70,55,20,0.28)'; ctx.fillRect(x, y, 2, 2); }
-  }
-  // marsh / paddy fields
-  for (const m of T.marsh) {
-    ctx.fillStyle = T.type === 'sawah' ? 'rgba(120,170,150,0.55)' : 'rgba(90,120,100,0.55)';
-    ctx.fillRect(m.x, m.y, m.w, m.h);
-    ctx.strokeStyle = 'rgba(70,90,40,0.7)'; ctx.lineWidth = 2; ctx.strokeRect(m.x, m.y, m.w, m.h);
-    ctx.strokeStyle = 'rgba(160,200,120,0.5)'; ctx.lineWidth = 1;
-    for (let yy = m.y + 8; yy < m.y + m.h; yy += 9) { ctx.beginPath(); ctx.moveTo(m.x + 3, yy); ctx.lineTo(m.x + m.w - 3, yy); ctx.stroke(); }
-  }
-  // river
-  if (T.river) {
-    const p = T.river.pts;
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#6b8a64'; ctx.lineWidth = T.river.w + 14; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-    ctx.strokeStyle = '#4f86a8'; ctx.lineWidth = T.river.w; ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
-    ctx.strokeStyle = 'rgba(200,230,255,0.25)'; ctx.lineWidth = 2;
-    for (let k = -1; k <= 1; k += 2) { ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y + k * 9) : ctx.moveTo(x, y + k * 9)); ctx.stroke(); }
-    for (const f of T.fords) {
-      const fy = riverY(T, f.x);
-      ctx.fillStyle = 'rgba(190,175,120,0.75)';
-      ctx.beginPath(); ctx.ellipse(f.x, fy, f.w / 2, T.river.w / 2 + 6, 0, 0, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(120,160,190,0.35)';
-      ctx.beginPath(); ctx.ellipse(f.x, fy, f.w / 2 - 12, T.river.w / 2 - 6, 0, 0, 7); ctx.fill();
-    }
-  }
-  // rocks
-  for (const r of T.rocks) { ctx.fillStyle = '#7d766a'; ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(r.x - r.r * 0.3, r.y - r.r * 0.3, r.r * 0.5, 0, 7); ctx.fill(); }
-  // forests
-  for (const f of T.forests) {
-    for (const b of f) { ctx.fillStyle = 'rgba(40,70,30,0.22)'; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 7); ctx.fill(); }
-    for (const b of f) {
-      const n = Math.floor(b.r * b.r / 260);
-      for (let i = 0; i < n; i++) {
-        const a = rng() * 6.283, rr = Math.sqrt(rng()) * b.r * 0.95;
-        const x = b.x + Math.cos(a) * rr, y = b.y + Math.sin(a) * rr, s = 7 + rng() * 8;
-        ctx.fillStyle = 'rgba(20,35,15,0.35)'; ctx.beginPath(); ctx.arc(x + 3, y + 3, s, 0, 7); ctx.fill();
-        ctx.fillStyle = rng() < 0.5 ? '#3f6a32' : '#4e7a3a'; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill();
-        ctx.fillStyle = 'rgba(160,200,110,0.25)'; ctx.beginPath(); ctx.arc(x - s * 0.3, y - s * 0.3, s * 0.45, 0, 7); ctx.fill();
-      }
-    }
-  }
-  // town, in the owner's architecture (battle/townart.js)
-  if (T.town) drawTown(ctx, T);
-  // map edge vignette
-  const g = ctx.createRadialGradient(BW / 2, BH / 2, BH * 0.45, BW / 2, BH / 2, BW * 0.75);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(30,20,5,0.35)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, BW, BH);
 }

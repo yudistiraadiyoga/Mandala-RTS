@@ -1,5 +1,7 @@
 // Campaign map rendering and input.
-import { cityStyle, citySprite } from './citysprites.js';
+import { cityStyle, citySprite, cityFoot } from './citysprites.js';
+import { relief, reliefSprite, reliefBox } from './mapart.js';
+import { drawStandard, drawEmblem, emblemOf, inkOn } from './heraldry.js';
 import { MAP } from '../data/map.js';
 import { PROV, PROV_IDS, NB, SEA, WORLD_W, WORLD_H } from '../core/world.js';
 import { FACTIONS, RELIGIONS } from '../data/factions.js';
@@ -11,6 +13,8 @@ import { hooks as moveHooks } from '../core/military.js';
 import { REGIONS, PROV_REGION, regionName } from '../data/regions.js';
 import { clamp, pointInPoly, rgba, shade, makeRng } from '../core/util.js';
 
+// The map lies tilted before the viewer: north–south distances are foreshortened by MK, cities and relief stand upright.
+export const MK = 0.8;
 const RES_ICON = { kuda: '🐎', gajah: '🐘', besi: '⛏', sendawa: '🧪', jati: '🌳', sutra: '🧵', porselen: '🏺', teh: '🍵', rempah: '🌿', lada: '🌶', kain: '🧶', emas: '🪙', berlian: '💎' };
 const REL_COLORS = { hindubuddha: '#d08a3a', islam: '#3f9a5a', theravada: '#e0b030', mahayana: '#c0504a', shinto: '#d870a0', stepa: '#6a7ab8' };
 
@@ -50,6 +54,9 @@ export class MapView {
     g.strokeStyle = 'rgba(120,170,190,0.16)'; g.lineWidth = 40; g.lineJoin = 'round'; g.stroke(this.landPath);
     g.strokeStyle = 'rgba(150,195,205,0.22)'; g.lineWidth = 18; g.stroke(this.landPath);
     g.strokeStyle = 'rgba(200,225,220,0.35)'; g.lineWidth = 6; g.stroke(this.landPath);
+    // the land has an edge: a cliff facing south and its shadow on the sea
+    g.save(); g.translate(9, 13); g.fillStyle = 'rgba(8,18,30,0.4)'; g.fill(this.landPath, 'evenodd'); g.restore();
+    for (let i = 8; i > 0; i--) { g.save(); g.translate(0, i); g.fillStyle = i > 5 ? '#4f3f28' : i > 2 ? '#7a6340' : '#a48a5c'; g.fill(this.landPath, 'evenodd'); g.restore(); }
     g.fillStyle = '#d8c79f'; g.fill(this.landPath, 'evenodd');
     // parchment mottling on land
     g.save(); g.clip(this.landPath, 'evenodd');
@@ -71,7 +78,7 @@ export class MapView {
       const d = this.drag;
       if (d && (d.b === 0 || d.b === 1)) {
         if (Math.hypot(this.mouse.x - d.x, this.mouse.y - d.y) > 4) d.moved = true;
-        if (d.moved) { this.cam.x = this.camT.x = d.cx - (this.mouse.x - d.x) / this.cam.z; this.cam.y = this.camT.y = d.cy - (this.mouse.y - d.y) / this.cam.z; this.clampCam(this.camT); this.clampCam(); }
+        if (d.moved) { this.cam.x = this.camT.x = d.cx - (this.mouse.x - d.x) / this.cam.z; this.cam.y = this.camT.y = d.cy - (this.mouse.y - d.y) / (this.cam.z * MK); this.clampCam(this.camT); this.clampCam(); }
       }
       if (e.target === c && !document.querySelector('.modal-back')) this.updateHover(); else if (this.hover || this.hoverArmy) { this.hover = null; this.hoverArmy = null; this.game.onHover?.(null, null, this.mouse); }
     };
@@ -103,16 +110,16 @@ export class MapView {
     this.W = this.canvas.clientWidth || window.innerWidth; this.H = this.canvas.clientHeight || window.innerHeight;
     this.canvas.width = this.W * dpr; this.canvas.height = this.H * dpr;
   }
-  toWorld(sx, sy) { return [(sx - this.W / 2) / this.cam.z + this.cam.x, (sy - this.H / 2) / this.cam.z + this.cam.y]; }
-  toScreen(wx, wy) { return [(wx - this.cam.x) * this.cam.z + this.W / 2, (wy - this.cam.y) * this.cam.z + this.H / 2]; }
+  toWorld(sx, sy) { return [(sx - this.W / 2) / this.cam.z + this.cam.x, (sy - this.H / 2) / (this.cam.z * MK) + this.cam.y]; }
+  toScreen(wx, wy) { return [(wx - this.cam.x) * this.cam.z + this.W / 2, (wy - this.cam.y) * this.cam.z * MK + this.H / 2]; }
   zoomAt(sx, sy, f) {
     const [wx, wy] = this.toWorld(sx, sy);
-    const z = clamp(this.camT.z * f, Math.max(0.2, Math.max(this.W / WORLD_W, this.H / WORLD_H) * 0.95), 3);
-    this.camT.z = z; this.camT.x = wx - (sx - this.W / 2) / z; this.camT.y = wy - (sy - this.H / 2) / z;
+    const z = clamp(this.camT.z * f, Math.max(0.2, Math.max(this.W / WORLD_W, this.H / (WORLD_H * MK)) * 0.95), 3);
+    this.camT.z = z; this.camT.x = wx - (sx - this.W / 2) / z; this.camT.y = wy - (sy - this.H / 2) / (z * MK);
     this.clampCam(this.camT);
   }
   clampCam(c = this.cam) {
-    const hw = this.W / 2 / c.z, hh = this.H / 2 / c.z;
+    const hw = this.W / 2 / c.z, hh = this.H / 2 / (c.z * MK);
     const z = c.z;
     c.x = clamp(c.x, Math.min(WORLD_W / 2, hw - 60 / z), Math.max(WORLD_W / 2, WORLD_W - hw + 400 / z));
     c.y = clamp(c.y, Math.min(WORLD_H / 2, hh - 70 / z), Math.max(WORLD_H / 2, WORLD_H - hh + 150 / z));
@@ -239,7 +246,7 @@ export class MapView {
     const ctx = this.ctx, s = this.game.state, z = this.cam.z, dpr = this.dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#1a3049'; ctx.fillRect(0, 0, this.W, this.H);
-    ctx.setTransform(z * dpr, 0, 0, z * dpr, (this.W / 2 - this.cam.x * z) * dpr, (this.H / 2 - this.cam.y * z) * dpr);
+    ctx.setTransform(z * dpr, 0, 0, z * MK * dpr, (this.W / 2 - this.cam.x * z) * dpr, (this.H / 2 - this.cam.y * z * MK) * dpr);
     ctx.drawImage(this.base, 0, 0, WORLD_W, WORLD_H);
     const sel = this.game.selArmy ? s.armies[this.game.selArmy] : null;
     const reach = sel && sel.faction === s.player ? this.game.reach : null;
@@ -285,21 +292,20 @@ export class MapView {
       ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.setLineDash([]);
       const [ex, ey] = pts[pts.length - 1]; ctx.beginPath(); ctx.arc(ex, ey, 6 / z, 0, 7); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
     }
-    // cities: silhouettes in the owner's architecture (ui/citysprites.js), sized by city level
+    // cities and relief stand upright, drawn from north to south
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const capitals = new Set(Object.values(s.factions).filter(f => f.alive && f.capital).map(f => f.capital));
-    const k = clamp(z, 0.45, 1.35);
-    const [vx0, vy0] = this.toWorld(-60, -60), [vx1, vy1] = this.toWorld(this.W + 60, this.H + 60);
-    for (const pid of PROV_IDS) {
-      const p = PROV[pid]; const P = s.provinces[pid];
-      const F = FACTIONS[P.owner];
-      const isCap = capitals.has(pid);
-      const style = cityStyle(F?.culture || P.culture, F?.culture ? F.religion : P.religion);
-      const spr = citySprite(style, P.level, P.buildings.tembok || 0, isCap, F?.color || '#777');
-      const sw = (36 + 7 * P.level + (isCap ? 8 : 0)) * k / z, sh = sw * spr.h / spr.w;
-      const x0 = p.ax - sw / 2, y0 = p.ay + 2.5 / z - sh * spr.gy / spr.h;
-      if (x0 > vx1 || x0 + sw < vx0 || y0 > vy1 || y0 + sh < vy0) continue;
-      if (isCap) { ctx.fillStyle = 'rgba(241,213,149,0.22)'; ctx.beginPath(); ctx.ellipse(p.ax, p.ay, sw * 0.42, sw * 0.13, 0, 0, 7); ctx.fill(); }
-      ctx.drawImage(spr.c, x0, y0, sw, sh);
+    const k = clamp(z, 0.45, 1.5), things = this.things ||= [...relief(), ...PROV_IDS.map(pid => ({ pid, x: PROV[pid].ax, y: PROV[pid].ay }))].sort((a, b) => a.y - b.y);
+    const [vx0, vy0] = this.toWorld(-90, -60), [vx1, vy1] = this.toWorld(this.W + 90, this.H + 110), far = z < 0.42;
+    for (const q of things) {
+      if (q.x < vx0 || q.x > vx1 || q.y < vy0 || q.y > vy1) continue;
+      const sx = (q.x - this.cam.x) * z + this.W / 2, sy = (q.y - this.cam.y) * z * MK + this.H / 2;
+      if (!q.pid) { if (far && q.v) continue; const b = reliefBox(q.kind), f = q.s * Math.max(z, 0.5) * 1.05; ctx.globalAlpha = 0.82; ctx.drawImage(reliefSprite(q.kind, q.v), sx - b[2] * f, sy - b[3] * f, b[0] * f, b[1] * f); ctx.globalAlpha = 1; continue; }
+      const P = s.provinces[q.pid], F = FACTIONS[P.owner], isCap = capitals.has(q.pid);
+      const spr = citySprite(cityStyle(F?.culture || P.culture, F?.culture ? F.religion : P.religion), P.level, P.buildings.tembok || 0, isCap, F?.color || '#777777');
+      const f = 0.3 * k * (isCap ? 1.12 : 1);
+      if (isCap) { ctx.fillStyle = 'rgba(241,213,149,0.28)'; ctx.beginPath(); ctx.ellipse(sx, sy, spr.w * f * 0.44, spr.w * f * 0.27, 0, 0, 7); ctx.fill(); }
+      ctx.drawImage(spr.c, sx - spr.gx * f, sy - spr.gy * f, spr.w * f, spr.h * f);
     }
     // ---- screen space overlays ----
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -322,11 +328,11 @@ export class MapView {
         const p = PROV[pid]; const [sx, sy] = this.toScreen(p.ax, p.ay);
         if (sx < -80 || sy < -30 || sx > this.W + 80 || sy > this.H + 30) continue;
         const isCap = Object.values(s.factions).some(f => f.alive && f.capital === pid);
-        const size = clamp(z * 14, 10, 17) + (isCap ? 1.5 : 0);
+        const size = clamp(z * 14, 10, 17) + (isCap ? 1.5 : 0), low = cityFoot(s.provinces[pid].level) * 0.3 * clamp(z, 0.45, 1.5) + size * 0.62; // below the city's front wall
         ctx.font = `${isCap ? '700' : '500'} ${size}px 'Alegreya SC', Georgia, serif`;
         ctx.lineWidth = 3.2; ctx.strokeStyle = 'rgba(14,20,38,0.82)'; ctx.fillStyle = isCap ? '#f6dc9c' : '#f3ead2';
-        ctx.strokeText(p.name, sx, sy + 13 + z * 3); ctx.fillText(p.name, sx, sy + 13 + z * 3);
-        if (z > 0.75 && p.res) { ctx.font = `${clamp(z * 12, 11, 16)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; ctx.fillText(RES_ICON[p.res] || '', sx - 14 - z * 4, sy); }
+        ctx.strokeText(p.name, sx, sy + low); ctx.fillText(p.name, sx, sy + low);
+        if (z > 0.75 && p.res) { ctx.font = `${clamp(z * 12, 11, 16)}px "Segoe UI Emoji", "Apple Color Emoji", sans-serif`; ctx.fillText(RES_ICON[p.res] || '', sx - cityFoot(s.provinces[pid].level) * 0.5 * clamp(z, 0.45, 1.5) - 6, sy); }
         if (s.provinces[pid].build && s.provinces[pid].owner === s.player && z > 0.6) { ctx.font = '12px sans-serif'; ctx.fillStyle = '#ffe39a'; ctx.fillText('⚒', sx + 14, sy - 2); }
       }
     }
@@ -343,55 +349,9 @@ export class MapView {
     ctx.save(); ctx.translate(x, y + bob);
     // shadow and pole
     ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 25 - bob, 9, 3, 0, 0, 7); ctx.fill();
-    const top = cul === 'jepang' ? -22 : cul === 'nusantara' ? -24 : -19;
-    ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 2; ctx.beginPath();
-    if (cul === 'nusantara') { ctx.moveTo(0, 25 - bob); ctx.lineTo(0, top + 4); ctx.quadraticCurveTo(1, top - 2, 6, top - 4); } // bamboo pole bending over (umbul-umbul)
-    else { ctx.moveTo(0, 25 - bob); ctx.lineTo(0, top - 3); }
-    ctx.stroke();
-    if (selected) { ctx.shadowColor = '#f1d595'; ctx.shadowBlur = 16; }
-    const rim = selected ? '#f1d595' : hover ? '#c9b27a' : '#131a2e';
-    // banner cloth in the culture's form
-    const cloth = (path) => { path(2); ctx.fillStyle = rim; ctx.fill(); ctx.shadowBlur = 0; path(0); ctx.fillStyle = col; ctx.fill(); const gr = ctx.createLinearGradient(0, top, 0, 18); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)'); ctx.fillStyle = gr; ctx.fill(); };
-    let ex = 10, ey = -6; // emblem centre
-    switch (cul) {
-      case 'jepang': { // nobori: tall banner held by a crossbar at the top
-        ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(13, top + wave(0.6)); ctx.stroke();
-        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(13 + p, top + wave(0.6) - p); ctx.lineTo(13 + p, 16 + wave(1) + p); ctx.lineTo(1 - p, 16 + p); ctx.closePath(); });
-        ex = 7; ey = -4; break;
-      }
-      case 'nusantara': { // umbul-umbul: a long curved pennant hanging from the bent pole, striped
-        cloth(p => { ctx.beginPath(); ctx.moveTo(6 - p, top - 4 - p); ctx.quadraticCurveTo(16 + p, top + 6, 13 + wave(1) + p, 18 + p); ctx.lineTo(8 + wave(1), 12); ctx.quadraticCurveTo(10 - p, top + 8, 1 - p, top - 1); ctx.closePath(); });
-        ctx.strokeStyle = 'rgba(255,248,230,0.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(6, top + 3); ctx.quadraticCurveTo(12, top + 10, 11 + wave(1), 16); ctx.stroke();
-        ex = 9; ey = -10; break;
-      }
-      case 'tiongkok': case 'korea': { // square war flag with a flame-tooth border
-        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(22 + p, top + wave(1) - p); ctx.lineTo(22 + p, 6 + wave(1) + p); ctx.lineTo(1 - p, 6 + p); ctx.closePath(); });
-        ctx.fillStyle = cul === 'korea' ? '#2a3a6a' : '#e2b64e';
-        for (let i = 0; i < 5; i++) { const xx = 3 + i * 4.2; ctx.beginPath(); ctx.moveTo(xx, 6 + wave(xx / 22)); ctx.lineTo(xx + 2.1, 10 + wave(xx / 22)); ctx.lineTo(xx + 4.2, 6 + wave((xx + 4) / 22)); ctx.fill(); }
-        ex = 11.5; ey = -6.5; break;
-      }
-      case 'tenggara': { // long vertical banner with a stepped tail (thong)
-        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(15 + p, top + wave(0.6) - p); ctx.lineTo(15 + p, 12 + wave(1)); ctx.lineTo(11, 9 + wave(1)); ctx.lineTo(8, 16 + wave(1) + p); ctx.lineTo(5, 9 + wave(0.5)); ctx.lineTo(1 - p, 12 + p); ctx.closePath(); });
-        ex = 8; ey = -6; break;
-      }
-      case 'stepa': case 'persia': { // tugh: horse-tail standard under a gilded finial, with a small banner
-        ctx.fillStyle = '#e2b64e'; ctx.beginPath(); if (cul === 'persia') { ctx.arc(0, top - 6, 2.6, 0.3, Math.PI * 2 - 0.3); ctx.lineTo(0, top - 6); } else { ctx.moveTo(0, top - 10); ctx.lineTo(2.4, top - 4); ctx.lineTo(-2.4, top - 4); } ctx.fill();
-        ctx.strokeStyle = cul === 'stepa' ? '#f2ecdc' : '#2a1c12'; ctx.lineWidth = 1.5;
-        for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(0, top - 2); ctx.quadraticCurveTo(i * 2 + wave(0.6), top + 6, i * 2.4 + wave(1) * 1.4, top + 13); ctx.stroke(); }
-        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top + 4 - p); ctx.lineTo(19 + p, top + 7 + wave(1)); ctx.lineTo(1 - p, top + 18 + p); ctx.closePath(); });
-        ex = 7; ey = top + 11; break;
-      }
-      case 'rebels': {
-        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(18 + p, top + 2 + wave(1)); ctx.lineTo(14, top + 7); ctx.lineTo(18 + p, top + 12 + wave(1)); ctx.lineTo(1 - p, top + 14 + p); ctx.closePath(); });
-        ex = 8; ey = top + 7; break;
-      }
-      default: { // India and others: swallow-tailed pennant
-        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(22 + p, top + 3 + wave(1)); ctx.lineTo(13, top + 10); ctx.lineTo(22 + p, top + 17 + wave(1) + p); ctx.lineTo(1 - p, top + 18 + p); ctx.closePath(); });
-        ex = 8; ey = top + 9;
-      }
-    }
+    const { top, ex, ey } = drawStandard(ctx, cul, col, selected ? '#f1d595' : hover ? '#c9b27a' : '#131a2e', wave, 25 - bob, selected);
     ctx.shadowBlur = 0;
-    drawEmblem(ctx, emblemOf(a.faction), ex, ey, 5.2);
+    drawEmblem(ctx, emblemOf(a.faction), ex, ey, 5.2, inkOn(col));
     // unit count badge and strength bar
     const n = a.faction === 'rebels' ? '!' : String(a.units.length);
     ctx.fillStyle = '#131a2e'; ctx.beginPath(); ctx.arc(-6, 14, 7, 0, 7); ctx.fill(); ctx.strokeStyle = '#d4ad5b'; ctx.lineWidth = 1.2; ctx.stroke();
@@ -407,32 +367,4 @@ export class MapView {
   }
 }
 
-// ---------- faction emblems ----------
-const EMBLEMS = {
-  majapahit: 'surya', malaka: 'crescent', demak: 'crescent', ayutthaya: 'chakra', daiviet: 'char:越', ava: 'star', ming: 'char:明', joseon: 'taeguk',
-  ashikaga: 'mon', hosokawa: 'mon', yamana: 'mon', timuriyah: 'rings', mongol: 'flame', vijayanagara: 'sun', bahmani: 'crescent', mughal: 'crescent',
-};
-const REL_EMBLEM = { islam: 'crescent', theravada: 'chakra', hindubuddha: 'lotus', mahayana: 'char:福', shinto: 'mon', stepa: 'flame' };
-function emblemOf(f) { return EMBLEMS[f] || REL_EMBLEM[FACTIONS[f]?.religion] || 'star'; }
-function drawEmblem(ctx, kind, x, y, r) {
-  ctx.save(); ctx.translate(x, y);
-  ctx.fillStyle = '#fff6dc'; ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 1.1;
-  const P2 = Math.PI * 2;
-  if (kind.startsWith('char:')) { ctx.font = `700 ${r * 2.1}px "Noto Serif CJK SC","Microsoft YaHei","SimSun",serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kind.slice(5), 0, 0.5); ctx.restore(); return; }
-  switch (kind) {
-    case 'surya': // Surya Majapahit: an eight-rayed sun
-      for (let i = 0; i < 8; i++) { const a = i / 8 * P2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); ctx.lineTo(Math.cos(a + 0.2) * r * 1.05, Math.sin(a + 0.2) * r * 1.05); ctx.lineTo(Math.cos(a - 0.2) * r * 1.05, Math.sin(a - 0.2) * r * 1.05); ctx.fill(); }
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, P2); ctx.fill(); break;
-    case 'sun': for (let i = 0; i < 12; i++) { const a = i / 12 * P2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0, P2); ctx.fill(); break;
-    case 'crescent': ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0.5, P2 - 0.5); ctx.arc(r * 0.35, 0, r * 0.68, P2 - 0.75, 0.75, true); ctx.fill(); ctx.beginPath(); ctx.arc(r * 0.65, 0, r * 0.22, 0, P2); ctx.fill(); break;
-    case 'chakra': ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, P2); ctx.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * P2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, P2); ctx.fill(); break;
-    case 'taeguk': ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#2a4a9a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(r * 0.42, 0, r * 0.43, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#2a4a9a'; ctx.beginPath(); ctx.arc(-r * 0.42, 0, r * 0.43, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, P2); ctx.stroke(); break;
-    case 'mon': ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, P2); ctx.stroke(); for (let i = 0; i < 3; i++) { const a = i / 3 * P2 - Math.PI / 2; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38, r * 0.3, 0, P2); ctx.fill(); } break;
-    case 'rings': for (const [dx, dy] of [[0, -0.45], [-0.45, 0.32], [0.45, 0.32]]) { ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.34, 0, P2); ctx.stroke(); } break; // Timur's three rings
-    case 'flame': ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.6, -r * 0.2, 0, r * 0.1); ctx.quadraticCurveTo(-r * 0.6, -r * 0.2, 0, -r); ctx.fill(); ctx.beginPath(); ctx.arc(0, r * 0.45, r * 0.32, 0, P2); ctx.fill(); ctx.fillRect(-r * 0.7, r * 0.85, r * 1.4, r * 0.18); break;
-    case 'lotus': for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -r * 0.35, r * 0.22, r * 0.6, 0, 0, P2); ctx.fill(); ctx.restore(); } break;
-    default: for (let i = 0; i < 5; i++) { const a = i / 5 * P2 - Math.PI / 2, b = a + Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineTo(Math.cos(b) * r * 0.45, Math.sin(b) * r * 0.45); } ctx.fill();
-  }
-  ctx.restore();
-}
 export { RES_ICON, REL_COLORS, RELIGIONS, RESOURCES, NB, SEA };

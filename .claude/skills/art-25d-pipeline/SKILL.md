@@ -15,18 +15,20 @@ Semua gambar dibuat dengan kode Canvas, dicetak sekali ke atlas, lalu disalin. T
 
 ## File Kunci Proyek
 
-- `game/src/battle/sprites.js`: `lookOf()` (ciri unit), `keyOf()` (kunci cache), `boxOf()`, `getSprite()`, `getRotSprite()`, `getAtlas()` (7 frame × `DIRS` 32), `frameOf()`, `clearSprites()`.
-- `game/src/battle/view.js`: `render()`, `drawUnit()` (LOD 0/1/2), `drawWeaponsBatch()`, `drawBanner()`, `stampCorpses()`, `toWorld()`, `toScreen()`, `unitAt()`.
-- `game/src/battle/terrain.js`: `renderTerrain()`, `elevation()`. `game/src/battle/townart.js`: `townStyle()`, `drawTown()`.
+- `game/src/battle/sprites.js`: `lookOf()` (ciri unit), `keyOf()` (kunci cache), `boxOf()` (ukuran sel), `lookCell()`, `paint()` dan kelas `Rig` (boneka 3D yang diproyeksikan), `frameOf()`. Atlasnya di `game/src/battle/sprite-cache.js`: `sprite()`, `sheet()`, `resetSprites()`.
+- `game/src/battle/scene.js`: kelas `Scene`, yaitu `render()`, `collect()`, `flush()` (urut `y`), `groundMarks()`, `missiles()`, `banner()`, `stampCorpses()`. `game/src/battle/view.js`: kamera, `toWorld()`, `toScreen()`, `unitAt()`.
+- `game/src/battle/projection.js`: `K`, `LIFT`, `SUN`, kelas `Ground`.
+- `game/src/battle/terrainart.js`: `paintGround()`, `buildStatics()`. `game/src/battle/townart.js`: `paintTown()`, `townStatics()`. `game/src/ui/arch25d.js`: bangunan, tembok, dan pohon semua budaya.
+- `game/src/ui/heraldry.js`: `drawStandard()`, `emblemOf()`, `drawEmblem()`.
 - `game/src/ui/citysprites.js`: `citySprite()`. `game/src/ui/mapview.js`: `drawToken()`.
 - **Baca sebelum menggambar:** `docs/design/art-direction-25d.md`, yaitu standar proyeksi, anggaran gambar, panji, dan ciri tiap budaya.
 - GDD "1. Visual 2.5D dan gerak pasukan".
 
 ## Fakta yang menentukan rancangan
 
-- Sprite sekarang **tampak atas menghadap +x lalu diputar**. Itu tidak berlaku untuk 2.5D: prajurit miring yang diputar akan rebah. Setiap arah harus digambar sendiri.
-- Unit diurutkan menurut `ry` per unit, bukan per prajurit. Dua barisan yang bertemu butuh urutan per prajurit atau per baris.
-- Simulasi bekerja pada bidang datar `x, y`. Proyeksi hanya ada di `view.js`; `sim.js` tidak berubah.
+- Setiap arah digambar sendiri dari boneka 3D di `Rig`. Jangan memutar sprite: prajurit miring yang diputar akan rebah.
+- Semua yang berdiri (prajurit, pohon, rumah, tembok) masuk satu daftar dan diurutkan menurut `y` kaki di `flush()`.
+- Simulasi bekerja pada bidang datar `x, y`. Proyeksi hanya ada di `projection.js`; `sim.js` tidak mengenalnya.
 - `keyOf()` tidak memuat id unit. Perlengkapan baru yang tidak masuk ke kunci akan tertukar antarunit.
 
 ## Anggaran gambar
@@ -36,7 +38,7 @@ Standar proyeksi, arah, matahari, urutan gambar, dan tembok ada di `docs/design/
 | Hal | Batas pada 20 lawan 20 |
 | --- | --- |
 | Salinan sprite | Satu per prajurit yang terlihat, ditambah satu untuk bayangan |
-| Bentuk vektor per frame | Tidak naik dari acuan v0.4 (2.190 / 2.637 / 3.012 pada zoom 0,5 / 1 / 2) |
+| Bentuk vektor per frame | Tidak naik dari acuan v0.4 (2.190 / 2.637 / 3.012 pada zoom 0,5 / 1 / 2); sejak Tahap 2 sekitar 140 / 130 / 60 |
 | Memori atlas | Sekitar 200 MB: `lebar sel × tinggi sel × frame × arah × 4 byte × jumlah tampilan` |
 | Waktu | 16,7 ms untuk simulasi dan gambar bersama-sama, di komputer pemain |
 

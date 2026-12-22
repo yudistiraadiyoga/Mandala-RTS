@@ -60,7 +60,7 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 | --- | --- |
 | `game/` | Seluruh game, satu-satunya tempat mengedit |
 | `game/src/core/` | Simulasi kampanye tanpa tampilan: aturan, giliran, AI, diplomasi, militer |
-| `game/src/battle/` | `sim.js` (simulasi pertempuran tanpa tampilan), `terrain.js`, `view.js`, dan sprite |
+| `game/src/battle/` | Simulasi tanpa tampilan (`sim.js`, `steering.js`, `ai.js`, `terrain.js`) dan tampilan 2.5D (`view.js`, `scene.js`, sprite) |
 | `game/src/data/` | Data: faksi, trait, unit, bangunan, tokoh, wilayah, peta |
 | `game/src/ui/` | Menu, peta kampanye, dan dialog |
 | `game/src/i18n/` | Sistem bahasa dan terjemahan Inggris; teks sumber di kode berbahasa Indonesia |

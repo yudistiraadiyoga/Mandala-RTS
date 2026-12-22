@@ -72,10 +72,12 @@ Hasil akhir untuk `nus_tombak`:
 ```js
 { id: 'nus_tombak', culture: 'nusantara', cls: 'spear', tier: 2, mount: 'foot', men: 120,
   atk: 24, def: 40, chg: 8, arm: 25, ap: 0.1, mor: 45, spd: 26, cost: 450, upk: 90,
-  antiCav: 18, files: 30, shield: 0.3, req: ['barak', 2], res: [] }
+  antiCav: 18, files: 30, shield: 0.3, shieldType: 'tameng', req: ['barak', 2], res: [] }
 ```
 
 `cls` menentukan nilai dasar di `BASE`, `tier()` menaikkannya, dan baris unit menulis selisihnya saja. `ap` = bagian kerusakan yang menembus zirah, `files` = lebar barisan, `req` = bangunan dan tingkatnya, `res` = sumber daya yang dibutuhkan.
+
+`shield` = bagian proyektil dari depan yang ditahan. `shieldType` = bentuknya di gambar, diisi otomatis menurut budaya atau wilayah: `tameng` (Nusantara), `salawaku` (Maluku), `talawang` (Kalimantan), `dang` (Asia Tenggara daratan, Stepa), `rotan` (Tiongkok, Korea), `dhal` (India, Persia). Unit yang disebut berperisai wajib punya `shield`; `tests/sim/test_movement.mjs` memeriksanya.
 
 ## Unit khas wilayah: `ru()` di `game/src/data/units.js`
 
@@ -135,6 +137,7 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | --- | --- |
 | `node tests/sim/test_traits.mjs` | Semua faksi punya trait, semua efek dipakai kode |
 | `node tests/sim/test_i18n.mjs` dan `node scripts/check-i18n.mjs` | Kedua bahasa terisi, tidak ada id mati di tabel terjemahan |
+| `node tests/sim/test_movement.mjs` | Wheeling, balik kanan, lewat gerbang, kiting, dan data perisai |
 | `npm run check:headless` | State bolak-balik lewat JSON tanpa berubah |
 
 ## Rencana yang belum ada

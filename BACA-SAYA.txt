@@ -3,7 +3,7 @@ MANDALA: Perang Kerajaan Asia — v0.4
 
 Game strategi ala Total War bertema Asia, tahun 1405. Kampanye turn-based di peta
 Asia (153 provinsi, 12 kerajaan yang bisa dimainkan, 39 kerajaan kecil) dan
-pertempuran real-time 2D top-down.
+pertempuran real-time 2.5D (kamera miring).
 
 CARA MAIN (Windows 10/11)
 - Ekstrak zip ini dulu, lalu klik dua kali Mandala.exe. Game terbuka di jendela

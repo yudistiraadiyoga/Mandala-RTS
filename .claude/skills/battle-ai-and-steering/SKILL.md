@@ -16,17 +16,18 @@ Barisan yang bergerak seperti pasukan sungguhan, dan komandan AI yang punya renc
 ## File Kunci Proyek
 
 - `game/src/battle/sim.js`:
-  - Gerak unit: `moveUnit()`, `orderMove()`, `orderAttack()`, `overlap()`, `contacts()`, `flee()`; konstanta `SPACING`, `TURN_RATE`, `ACCEL`.
+  - Gerak unit: `moveUnit()`, `orderMove()`, `orderAttack()`, `overlap()`, `contacts()`, `flee()`, `setFiles()`, `refile()`; konstanta `SPACING`.
   - Gerak prajurit: `slotPos()`, `compactSlots()`, `updateSoldiers()` (pegas ke slot, hanya untuk tampilan).
-  - AI: kelas `BattleAI`, yaitu `update()` tiap 0,7 detik, `skirmish()`, `preyOf()`.
+- `game/src/battle/steering.js`: `advance()` (wheeling, langkah samping, celah sempit), `aboutFace()`, `turnRate()`, `TURN_RATE`, `ACCEL`.
+- `game/src/battle/ai.js`: kelas `BattleAI`, yaitu `update()` tiap 0,7 detik, `skirmish()`, `escape()`, `cycle()`, `preyOf()`.
 - `game/src/battle/terrain.js`: `buildGrid()`, `planPath()` (A* lalu tarik tali), `lineFree()`, `speedMul()`, `CELL = 20`.
 - `game/src/battle/view.js`: `formLine()`, `groupMove()` untuk perintah pemain.
 - GDD "1. Visual 2.5D dan gerak pasukan", "AI pertempuran"; riset §10.
 
-## Keadaan sekarang (v0.4)
+## Keadaan sekarang
 
-- `BattleAI` hanya punya mode `attack` dan `defend`; `skirmish()` untuk pemanah berkuda sudah menjaga jarak dan mencari sudut.
-- Belum ada pilihan doktrin, cycle charge, atau aturan gajah lawan meriam.
+- `BattleAI` punya mode `attack` dan `defend`, `skirmish()` untuk pemanah berkuda, dan `cycle()` untuk cycle charge kavaleri. Pasukan berkuda menahan kavaleri beratnya di belakang pemanah sampai ada sasaran yang lepas dari barisan.
+- Belum ada pilihan doktrin atau aturan gajah lawan meriam.
 - Posisi unit adalah satu titik dan arah; prajurit mengikuti slot. Korban dan kontak dihitung per unit, bukan per prajurit.
 
 ## Langkah Kerja Wajib

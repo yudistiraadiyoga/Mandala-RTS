@@ -35,7 +35,7 @@ Bagian ini memuat keputusan yang berlaku mulai v0.4. Jika bagian lain di dokumen
 - **Kota unik per budaya:** candi bentar dan pendopo (Nusantara), pagoda dan atap lengkung (Tiongkok, Korea), tenshu (Jepang), gopuram (India), kubah pirus (Persia/Timuriyah), ger dan ordu (Mongol).
 - **Prajurit berproporsi semi-3D** (kaki, badan, zirah, lengan, senjata, perisai, helm) dengan perlengkapan khas budaya: kabuto dan sashimono (Jepang), ikat kepala, mahkota, dan tameng lengkung (Nusantara), helm berjumbai dan tameng rotan (Ming, Joseon), sorban dan zirah gajah (India, Persia), topi bulu dan helm kerucut (Mongol). Panglima punya jubah, helm emas, dan pengawal berpanji.
 - **Wajib:** sprite digambar sekali ke atlas offscreen per kombinasi budaya, faksi, kelas, tier, arah, dan frame animasi. Target 60 FPS dengan ribuan prajurit.
-- **Gerak organik:** steering/flocking ditambah flow field. Barisan memutar (*wheeling*) dengan mulus, merapat saat melewati gerbang, hutan, dan sungai; kavaleri bisa *cycle charge*; pemanah berkuda menjaga jarak sambil menembak.
+- **Gerak organik:** steering di atas jalur A\*. Barisan memutar (*wheeling*) secepat prajurit terluarnya, balik kanan di tempat, menyempit otomatis di gerbang, arungan, dan celah batu, lalu melebar lagi; di hutan dan rawa barisan merenggang. Kavaleri AI melakukan *cycle charge*; pemanah berkuda menjaga jarak sambil menembak.
 
 ### 2. Kesehatan dan fatalitas (gaya *Total War: Pharaoh*)
 
@@ -75,7 +75,7 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | Tahap | Isi | Status |
 | --- | --- | --- |
 | 1 | Migrasi repo, trait berbasis data, konsistensi bahasa, kas AI | Selesai dikerjakan, menunggu konfirmasi |
-| 2 | Visual 2.5D, detail prajurit, gerak organik, kiting pemanah berkuda | Belum mulai; dasar sprite cache dan kiting sudah ada di v0.4 |
+| 2 | Visual 2.5D, detail prajurit, gerak organik, kiting pemanah berkuda | Selesai dikerjakan, lolos gerbang uji |
 | 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Belum mulai |
 | 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Belum mulai |
 | 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Belum mulai |
@@ -493,6 +493,7 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - **Lapis komandan** memilih rencana sesuai komposisi pasukan dan medan: menahan garis, menjepit dari sayap, menunggu pemanah melemahkan lawan, atau mundur.
 - **Lapis unit** memakai behavior tree: mempertahankan formasi, menghindari tombak jika kavaleri, melindungi jenderal.
 - AI mengenali bahaya khusus, misalnya menjauhkan gajah dari meriam.
+- **Pasukan berkuda** (Mongol, Timuriyah): pemanah berkuda mengitari lawan di luar jangkauan tombak, kavaleri berat menunggu di belakang mereka sampai ada sasaran yang lepas dari barisan, dan semuanya menyerbu sekitar 75 detik setelah panah habis.
 
 ### Tingkat kesulitan
 
@@ -517,7 +518,8 @@ Arah visualnya adalah 2D semi-3D (2.5D) yang dilukis tangan: peta kampanye berga
 
 ### Medan pertempuran
 
-- Sprite prajurit berukuran sekitar 32–48 piksel dengan animasi 8 arah: diam, jalan, lari, menyerang, menembak, tewas.
+- Prajurit digambar miring per arah dari boneka semi-3D (kaki, badan, zirah, senjata, perisai, helm) dan disimpan di atlas; tidak ada sprite yang diputar.
+- Pohon, rumah, dan tembok yang menutupi pasukan menjadi tembus pandang.
 - Satu unit digambar sebagai kerumunan prajurit, dengan panji unit dan bar moral di atasnya.
 - Warna faksi tampil di perisai, panji, dan cincin seleksi, sehingga kawan dan lawan terbedakan sekilas.
 - Efek: debu kavaleri, asap mesiu, panah melengkung dengan bayangan, kobaran api di kota.

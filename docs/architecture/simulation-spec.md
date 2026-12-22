@@ -8,8 +8,8 @@ Simulasi menentukan apa yang terjadi. Tampilan memperlihatkannya. Simulasi bisa 
 | --- | --- | --- |
 | Data | `game/src/data/` | `i18n/` |
 | Simulasi kampanye | `game/src/core/` | `data/`, `i18n/` |
-| Simulasi tempur | `game/src/battle/sim.js` | `battle/terrain.js`, `data/`, `core/util.js`, `i18n/` |
-| Tampilan | `game/src/ui/`, `game/src/battle/view.js`, `sprites.js`, `townart.js` | Semua lapisan di atas, `audio.js`, `storage.js` |
+| Simulasi tempur | `game/src/battle/sim.js`, `steering.js`, `ai.js`, `terrain.js` | `data/`, `core/util.js`, `i18n/`, dan sesama berkas di baris ini |
+| Tampilan | `game/src/ui/`, `game/src/battle/view.js`, `scene.js`, `projection.js`, `sprites.js`, `sprite-cache.js`, `terrainart.js`, `townart.js` | Semua lapisan di atas, `audio.js`, `storage.js` |
 | Perangkat | `game/src/main.js`, `audio.js`, `storage.js` | Semua |
 
 Simulasi tidak pernah mengimpor tampilan. `npm run check:headless` menolak pelanggarannya.
@@ -18,7 +18,6 @@ Pengecualian lama yang masih ada. Jangan menambah yang baru:
 
 - `el()` di `core/util.js` membuat elemen DOM, tetapi hanya dipanggil `ui/`.
 - `core/state.js` memakai `Math.random()` untuk seed awal bila pemanggil tidak memberi seed.
-- `battle/terrain.js` memuat `renderTerrain()` dan mengimpor `townart.js`. Keduanya menggambar ke Canvas dan tidak dipanggil simulasi.
 
 ## Kampanye
 
@@ -49,9 +48,11 @@ while (!sim.over) sim.step();   // satu langkah = DT = 0,05 detik permainan
 
 - **Langkah tetap.** `view.js` mengumpulkan waktu nyata dan memanggil `step()` beberapa kali. Kecepatan permainan mengubah jumlah langkah, bukan `DT`.
 - **Perintah masuk** lewat `orderMove()`, `orderAttack()`, dan fungsi `order` lain. Pemain dan `BattleAI` memakai jalan yang sama.
+- **Lebar barisan.** `u.wantFiles` adalah pilihan komandan lewat `setFiles()`. `u.files` boleh lebih kecil sementara lewat `refile()` di gerbang, arungan, atau celah batu, lalu kembali sendiri.
+- **Gerak** satu unit adalah satu panggilan `advance()` di `steering.js`: laju putar dibatasi prajurit terluar, balik kanan di tempat untuk putaran lebih dari sekitar 125°, dan langkah samping untuk geseran pendek.
 - **Kejadian keluar** lewat `sim.events` (untuk suara dan efek), `sim.effects`, `sim.projectiles`, `sim.corpses`, dan `sim.messages`. Tampilan membacanya dan tidak mengubah nilai unit.
-- **Interpolasi** antara dua langkah hanya terjadi di `view.js`.
-- **Koordinat** simulasi adalah bidang datar 2000×1400. Proyeksi 2.5D milik tampilan; `sim.js` tidak mengenal ketinggian layar.
+- **Interpolasi** antara dua langkah hanya terjadi di `scene.js`.
+- **Koordinat** simulasi adalah bidang datar 2000×1400. Proyeksi 2.5D milik tampilan (`projection.js`: `sy = y·0,62 − tinggi`); `sim.js` tidak mengenal ketinggian layar.
 
 Setiap aturan baru di `sim.js` diperiksa padanannya di `autoResolve()` (`game/src/core/military.js`), supaya hasil otomatis tetap jujur.
 
@@ -67,11 +68,9 @@ Berkas ini belum ada. Buat saat tahapnya dikerjakan, bukan sebelumnya.
 
 | Berkas | Isi | Tahap |
 | --- | --- | --- |
-| `battle/steering.js` | Steering, wheeling, flow field; dipanggil `moveUnit()` | 2 |
-| `battle/sprite-cache.js` | Pencetakan dan pembuangan atlas, dipisah dari `sprites.js` | 2 |
 | `battle/combat-math.js` | Rumus murni: peluang kena, zirah, terjangan, lethality; dipakai `sim.js` dan `autoResolve()` | 3 |
 | `battle/formations.js` | Status formasi dan taktik budaya | 3 |
 | `core/population.js` | Bangsawan, Rakyat, Lokal taklukan | 5 |
 | `core/agents.js` | Telik Sandi, Duta, Pemuka Agama, Saudagar | 5 |
 
-Semuanya termasuk lapisan simulasi, kecuali `sprite-cache.js`.
+Semuanya termasuk lapisan simulasi.

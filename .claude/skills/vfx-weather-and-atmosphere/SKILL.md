@@ -17,16 +17,18 @@ Efek menjelaskan apa yang baru terjadi. Bila sebuah efek menutupi formasi atau m
 
 - `game/src/battle/view.js`:
   - `handleEvents()`: mengubah kejadian simulasi (`clash`, `charge`, `volley`, `impact`, `rout`, `elephant`, `gendead`, `end`) menjadi suara, partikel, guncangan.
-  - `sparks()`, `debris()`, `flashes()`, `updateParticles()`: isi `this.parts`, batas sekitar 500–600.
-  - `render()`: proyektil dengan lengkungan dan bayangan, `S.effects` (`smoke`, `dust`, `blast`), hujan, kabut, vinyet.
-  - `stampCorpses()`: mencetak ke kanvas medan. `this.shake`: guncangan kamera.
+  - `jolt()`: guncangan kamera, mati bila `audio.settings.shake` dimatikan.
+- `game/src/battle/scene.js`:
+  - `puff()`, `sparks()`, `debris()`, `muzzle()`, `update()`: isi `this.parts`, dengan angin menurut musim.
+  - `missiles()`: proyektil dengan lengkungan dan bayangan. `effects()`: asap, debu, ledakan. `weather()`: hujan, kabut, vinyet.
+  - `stampCorpses()`: mencetak ke kanvas medan.
 - `game/src/battle/sim.js`: `ev()` (paling banyak 400 kejadian antre), `effects`, `projectiles`; `rainFail` untuk mesiu.
-- `game/src/battle/terrain.js`: `T.rain`, `T.fog`, `renderTerrain()`.
+- `game/src/battle/terrain.js`: `T.rain`, `T.fog`. `game/src/battle/terrainart.js`: `paintGround()`.
 - `game/src/ui/settings.js`: tempat sakelar baru.
 
-## Keadaan sekarang (v0.4)
+## Keadaan sekarang
 
-Sudah ada debu, asap, percikan, kilat laras, ledakan, tanah terlempar, darah, garis hujan, kabut gradien, vinyet, dan guncangan. **Belum ada** lumpur, angin yang menggeser asap, api menjalar, dan sakelar untuk mengurangi guncangan.
+Sudah ada debu, asap yang terbawa angin, percikan, kilat laras, ledakan, tanah terlempar, lumpur, darah, hujan, kabut, vinyet, dan guncangan yang bisa dimatikan. **Belum ada** api menjalar (Tahap 4).
 
 ## Langkah Kerja Wajib
 
@@ -42,7 +44,7 @@ Sudah ada debu, asap, percikan, kilat laras, ledakan, tanah terlempar, darah, ga
 3. Beri anggaran: partikel per kejadian, umur, dan batas total. Di bawah zoom 0,6 kurangi atau lewati.
 4. Cetak bentuk lembut (asap, api, debu) ke sprite kecil sekali, lalu pakai `drawImage` dengan `globalAlpha`. Jangan membuat gradien per partikel.
 5. Pakai arah angin yang sama untuk asap, hujan, api, dan panji. Turunkan dari musim: barat meniup ke timur, timur meniup ke barat.
-6. `Math.random()` boleh di `view.js`, karena tidak memengaruhi simulasi.
+6. `Math.random()` boleh di `view.js` dan `scene.js`, karena tidak memengaruhi simulasi.
 7. Pasangkan efek dengan suara di `handleEvents()`, dengan jeda asap setelah kilat laras.
 8. Uji pada adegan paling ramai: 20 lawan 20, hujan, semua senapan menembak.
 
@@ -68,4 +70,4 @@ Sudah ada debu, asap, percikan, kilat laras, ledakan, tanah terlempar, darah, ga
 - [ ] `bench-battle.mjs --tampilan` sebelum dan sesudah; `parts` tidak melewati batasnya.
 - [ ] Guncangan dan kilat berkurang bila `prefers-reduced-motion` aktif atau sakelar pengaturan dimatikan.
 - [ ] `node tests/sim/sim_battle.mjs` tidak berubah bila hanya tampilan yang disentuh.
-- [ ] Jeda permainan juga menghentikan partikel (`updateParticles()` memakai waktu yang dijeda).
+- [ ] Jeda permainan juga menghentikan partikel (`update()` di `scene.js` memakai waktu yang dijeda).

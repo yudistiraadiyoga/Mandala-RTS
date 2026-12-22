@@ -2,7 +2,7 @@
 // spoken narration through the browser's speech engine (English or Indonesian voices).
 import { LANG } from './i18n/index.js';
 
-const DEFAULTS = { master: 0.85, music: 0.55, sfx: 0.8, voice: 1, narrator: true, unitVoice: true, announceTurn: true, voiceName: '', advisorName: '' };
+const DEFAULTS = { master: 0.85, music: 0.55, sfx: 0.8, voice: 1, narrator: true, unitVoice: true, announceTurn: true, voiceName: '', advisorName: '', shake: true };
 const KEY = 'mandala.settings';
 
 // Per-sound loudness trims (the files are peak-normalised).

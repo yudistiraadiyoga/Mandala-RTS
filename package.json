@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "node tools/dev.mjs",
     "build": "sh scripts/build.sh",
-    "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_economy.mjs",
+    "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_movement.mjs && node tests/sim/test_economy.mjs",
     "sim:battle": "node tests/sim/sim_battle.mjs",
     "sim:campaign": "node tests/sim/sim_campaign.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",

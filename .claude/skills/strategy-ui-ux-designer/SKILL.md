@@ -20,7 +20,7 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 - `game/src/ui/mapview.js`: `provinceFill()` untuk warna mode peta. Tombol modenya ada di `build()` pada `campaign.js`.
 - `game/src/ui/modal.js`: `modal()`, `confirmBox()`, `toast()`. `game/src/ui/icons.js`: `uiIcon()`, `iconSVG()`. `game/src/ui/traitsui.js`: blok trait.
 - `game/src/ui/settings.js`: `openSettings()`. `game/src/core/util.js`: `el()`, `fmt()`, `sign()`.
-- `game/src/battle/view.js`: `build()`, `buildCards()`, `updateHud()`, `drawBanner()`.
+- `game/src/battle/view.js`: `build()`, `buildCards()`, `updateHud()`. Panji: `drawStandard()` di `game/src/ui/heraldry.js`.
 - GDD "Antarmuka", "Peta kampanye".
 
 ## Keadaan sekarang (v0.4)

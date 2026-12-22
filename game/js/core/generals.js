@@ -6,11 +6,11 @@ import { GEN_TRAITS, FIG_SIGNATURE, BORN_BY_CULTURE, addFx } from '../data/trait
 import { generalName } from './state.js';
 
 // A new procedural commander with one born trait that fits his realm's culture.
-export function newGeneral(s, faction, rng) {
-  const cul = FACTIONS[faction]?.culture || 'nusantara';
+export function newGeneral(s, faction, rng, culture) {
+  const cul = culture || FACTIONS[faction]?.culture || 'nusantara';
   const pool = BORN_BY_CULTURE[cul] || BORN_BY_CULTURE.nusantara;
   const pick = rng ? rng.pick(pool) : pool[(s.nextArmyId + s.turn) % pool.length];
-  return { name: generalName(s, faction, rng), stars: 0, traits: [pick], rec: {} };
+  return { name: generalName(s, faction, rng, cul), stars: 0, traits: [pick], rec: {} };
 }
 
 // Every trait a commander has: basic talent and signature of a historical figure, then born and earned traits.

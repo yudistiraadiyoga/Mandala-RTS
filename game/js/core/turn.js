@@ -1,5 +1,5 @@
 // Turn processing: AI turns, rebels, economy, growth, research, unrest, vassals, events, victory.
-import { T, M as Msg } from '../i18n.js';
+import { T, M as Msg, REFS } from '../i18n.js';
 import { PROV, PROV_IDS } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { TECHS, BUILDINGS } from '../data/buildings.js';
@@ -17,6 +17,8 @@ export const VICTORY = {
   mandala: { name: T("Kemenangan Mandala"), vassals: 8, wibawa: 80 },
   trade: { name: T("Kemenangan Perdagangan"), gold: 200000, trades: 8 },
 };
+
+REFS.victory = v => { const n = v.victory === 'goal' ? T("Tujuan Sejarah Tercapai") : VICTORY[v.victory].name; return v.lower ? n.toLowerCase() : n; };
 
 export async function endTurn(s, hooks) {
   const order = Object.keys(s.factions).filter(f => s.factions[f].alive && f !== s.player && f !== 'rebels');
@@ -73,7 +75,7 @@ export function worldUpdate(s) {
         const t = fs.research.id; fs.techs.push(t); fs.research = null;
         if (f === s.player) {
           s.log.push({ turn, msg: Msg("Teknologi {0} selesai diteliti.", { tech: t }), type: 'good', fac: [f] });
-          if (t === 'mesiu') s.popups.push({ title: T("Era Mesiu"), text: T("Para ahli kita menguasai rahasia mesiu. Senapan dan roket kini bisa direkrut di Bengkel Senjata."), kind: 'good' });
+          if (t === 'mesiu') s.popups.push({ title: Msg("Era Mesiu"), text: Msg("Para ahli kita menguasai rahasia mesiu. Senapan dan roket kini bisa direkrut di Bengkel Senjata."), kind: 'good' });
         }
       }
     }
@@ -110,7 +112,7 @@ export function worldUpdate(s) {
         if (!hasRebels) {
           spawnRebels(s, pid, 2 + P.level);
           s.log.push({ turn, msg: Msg("Pemberontakan pecah di {0}!", { prov: pid }), type: 'bad', fac: [f], prov: pid });
-          if (f === s.player) s.popups.push({ title: T("Pemberontakan!"), text: T("Ketertiban di {0} runtuh dan rakyat mengangkat senjata. Pasukan pemberontak akan menyerang kota pada akhir giliran berikutnya.", PROV[pid].name), kind: 'war', prov: pid });
+          if (f === s.player) s.popups.push({ title: Msg("Pemberontakan!"), text: Msg("Ketertiban di {0} runtuh dan rakyat mengangkat senjata. Pasukan pemberontak akan menyerang kota pada akhir giliran berikutnya.", { prov: pid }), kind: 'war', prov: pid });
         }
       }
     }
@@ -145,7 +147,7 @@ export function worldUpdate(s) {
     if (D.vassalLoyalty(s, v) < -15 && rng() < 0.25) {
       const o = s.vassals[v];
       D.releaseVassal(s, v);
-      if (o === s.player) s.popups.push({ title: T("Vassal Membelot"), text: T("{0} menganggap Wibawa kita terlalu lemah dan memutus ikatan vassal.", FACTIONS[v].name), kind: 'bad' });
+      if (o === s.player) s.popups.push({ title: Msg("Vassal Membelot"), text: Msg("{0} menganggap Wibawa kita terlalu lemah dan memutus ikatan vassal.", { fac: v }), kind: 'bad' });
     }
   }
   // truces expire
@@ -182,8 +184,7 @@ function checkVictory(s) {
   s.victories ||= [];
   for (const g of got) if (!s.victories.includes(g)) {
     s.victories.push(g);
-    const name = g === 'goal' ? T("Tujuan Sejarah Tercapai") : VICTORY[g].name;
-    s.popups.push({ title: name, text: T("Tahun {0}: {1} meraih {2}! Nama kerajaan kita akan dikenang sepanjang sejarah Asia. Anda boleh terus bermain.", yearOf(s.turn), FACTIONS[s.player].name, name.toLowerCase()), kind: 'victory' });
+    s.popups.push({ title: { k: '{0}', a: [{ victory: g }] }, text: Msg("Tahun {0}: {1} meraih {2}! Nama kerajaan kita akan dikenang sepanjang sejarah Asia. Anda boleh terus bermain.", yearOf(s.turn), { fac: s.player }, { victory: g, lower: true }), kind: 'victory' });
   }
 }
 
@@ -200,7 +201,7 @@ export function resolveOffer(s, offer, accept) {
   }
   if (!accept && offer.type !== 'callToArms') {
     s.factions[offer.from].mem[p] ||= {};
-    const m = s.factions[offer.from].mem[p].tolak ||= { text: T("Menolak tawaran kami"), v: 0 };
+    const m = s.factions[offer.from].mem[p].tolak ||= { text: "Menolak tawaran kami", v: 0 };
     m.v = Math.max(-30, m.v - 8);
   }
 }

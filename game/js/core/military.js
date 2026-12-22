@@ -169,17 +169,20 @@ export function autoResolve(s, b, rngSeed) {
   let pa = pw(sides.att), pd = pw(sides.def);
   // modifiers
   const TX = b.terrain;
-  pd *= 1 + 0.25 * b.walls * (1 + R.fmod(b.defender.faction, 'wallHp'));
+  const defGen = sides.def.find(u => u.general)?.genFx || {};
+  pd *= 1 + 0.25 * b.walls * (1 + R.fmod(b.defender.faction, 'wallHp') + (defGen.wallHp || 0));
   // realm and commander effects: each point of morale, attack or defence is worth about 1% of power
   const fxPow = (list, f, defending) => {
     const fx = battleFx(f, null); const g = list.find(u => u.general)?.genFx || {};
     for (const k in g) fx[k] = (fx[k] || 0) + g[k];
     const cav = list.filter(u => MOUNTED.has(UNITS[u.t].cls)).length / Math.max(1, list.length);
     const rng = list.filter(u => UNITS[u.t].range).length / Math.max(1, list.length);
+    const ele = list.filter(u => UNITS[u.t].cls === 'ele').length / Math.max(1, list.length);
     const forest = TX === 'hutan' || TX === 'bukit' || TX === 'rawa' || TX === 'gunung';
     const enemy = defending ? b.attacker.faction : b.defender.faction;
     let p = (fx.mor || 0) + (fx.atk || 0) + 0.7 * (fx.def || 0) + 0.5 * (fx.infAtk || 0) + cav * (0.6 * (fx.chg || 0) + (fx.cavAtk || 0))
-      + rng * 60 * ((fx.acc || 0) + 0.5 * (fx.gunAcc || 0) + 0.5 * (fx.harcherAcc || 0)) + 0.5 * (fx.terror || 0) + 0.3 * (fx.bodyguard || 0);
+      + rng * 60 * ((fx.acc || 0) + 0.5 * (fx.gunAcc || 0) + 0.5 * (fx.harcherAcc || 0)) + 0.5 * (fx.terror || 0) + 0.3 * (fx.bodyguard || 0)
+      + ele * (fx.eleMor || 0) + 6 * (fx.rally || 0) + 4 * (fx.genAura || 0);
     if (forest) p += (fx.forestMor || 0) + (fx.forestAtk || 0);
     if (PROV[b.pid].coastal) p += fx.coastMor || 0;
     if (defending && b.walls) p += fx.defendMor || 0;
@@ -334,7 +337,7 @@ export function captureProvince(s, pid, newOwner) {
   const of = s.factions[old];
   if (of) {
     of.wibawa = clamp(of.wibawa - (PROV[pid].capital ? 8 : 3), 0, 100);
-    addMem(s, old, newOwner, 'rebut', T("Merebut wilayah kami"), -25);
+    addMem(s, old, newOwner, 'rebut', "Merebut wilayah kami", -25);
   }
   if (s.factions[newOwner]) {
     s.factions[newOwner].alive = true;
@@ -421,11 +424,12 @@ export function upkeepArmies(s) {
   for (const a of Object.values(s.armies)) {
     const P = s.provinces[a.prov]; const TX = PROV[a.prov].terrain; const F = FACTIONS[a.faction];
     const own = P.owner === a.faction || R.friendly(s, a.faction, P.owner);
+    const replen = 1 + R.fmod(a.faction, 'replen') + (generalFx(a.general).replen || 0);
     for (const u of a.units) {
       const d = UNITS[u.t];
       if (own) {
         let rate = 0.08 + 0.04 * (P.buildings.barak ? 1 : 0) + (P.owner === a.faction ? 0.03 * (P.buildings.pemerintahan || 0) : 0);
-        u.men = Math.min(d.men, Math.round(u.men + d.men * rate));
+        u.men = Math.min(d.men, Math.round(u.men + d.men * rate * replen));
       } else {
         let loss = 0.02;
         if (season === 'barat' && (TX === 'hutan' || TX === 'rawa') && !['nusantara', 'tenggara'].includes(F.culture)) loss += 0.04;

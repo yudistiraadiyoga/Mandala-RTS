@@ -8,8 +8,8 @@ export const CULTURES = {
   korea: { name: 'Korea', gov: 'Gwana', region: 'Asia Timur' },
   jepang: { name: 'Jepang', gov: 'Yakata', region: 'Asia Timur' },
   india: { name: 'India Selatan & Dekkan', gov: 'Durbar', region: 'Asia Selatan' },
-  persia: { name: 'Persia–Turkik', gov: 'Divan', region: 'Asia Tengah' },
-  stepa: { name: 'Stepa', gov: 'Ordu', region: 'Asia Tengah' },
+  persia: { name: 'Persia–Turkik', gov: 'Divan', region: 'Asia Tengah', horsey: true },
+  stepa: { name: 'Stepa', gov: 'Ordu', region: 'Asia Tengah', horsey: true },
 };
 
 export const RELIGIONS = {
@@ -22,10 +22,11 @@ export const RELIGIONS = {
 };
 
 // personality: ekspansionis | pedagang | bertahan | oportunis
+// capitalBuildings: building levels the capital starts with; startBuildings: the same for other provinces.
 export const FACTIONS = {
   majapahit: {
     name: 'Majapahit', color: '#b33a2b', culture: 'nusantara', religion: 'hindubuddha', playable: true, personality: 'ekspansionis',
-    difficulty: 'Sedang', gold: 2600, wibawa: 60, techs: [],
+    difficulty: 'Sedang', gold: 2600, wibawa: 60, techs: [], capitalBuildings: { bengkel: 1 },
     style: 'Kekaisaran maritim, jaringan vassal',
     trait: 'Armada jung besar; meriam cetbang tanpa perlu teknologi mesiu.',
     intro: 'Tahun 1405. Perang Paregreg membelah Majapahit: Bhre Wirabhumi dari Blambangan memberontak melawan Wikramawardhana di Trowulan. Padamkan pemberontakan, lalu satukan kembali Nusantara.',
@@ -60,7 +61,7 @@ export const FACTIONS = {
   },
   daiviet: {
     name: 'Đại Việt', color: '#7a3b96', culture: 'tenggara', religion: 'mahayana', playable: true, personality: 'bertahan',
-    difficulty: 'Sulit', gold: 2200, wibawa: 45, techs: ['mesiu'],
+    difficulty: 'Sulit', gold: 2200, wibawa: 45, techs: ['mesiu'], capitalBuildings: { bengkel: 1 },
     style: 'Bertahan, lalu ekspansi ke selatan',
     trait: 'Senjata api sejak awal; bonus bertahan di hutan dan bukit (+10 moral).',
     intro: 'Dinasti Hồ memerintah Đại Việt, tetapi Kaisar Yongle dari Ming sedang mencari alasan untuk menyerbu. Pertahankan Thăng Long dari raksasa utara, lalu tekan Champa di selatan.',
@@ -84,7 +85,7 @@ export const FACTIONS = {
   },
   ming: {
     name: 'Ming', color: '#d9b11e', culture: 'tiongkok', religion: 'mahayana', playable: true, personality: 'oportunis',
-    difficulty: 'Sedang', gold: 4500, wibawa: 85, techs: ['mesiu', 'formasi'],
+    difficulty: 'Sedang', gold: 4500, wibawa: 85, techs: ['mesiu', 'formasi'], capitalBuildings: { istal: 3, bengkel: 1 }, startBuildings: { beiping: { bengkel: 1 } },
     style: 'Raksasa birokrasi',
     trait: 'Pasukan terbesar dan senjata api; korupsi tinggi (+10% korupsi di semua lingkar).',
     intro: 'Kaisar Yongle baru merebut takhta dan memindahkan perhatian ke seluruh dunia: armada harta Zheng He siap berlayar, bangsa Mongol masih mengancam di utara, dan Đại Việt menolak tunduk.',
@@ -98,7 +99,7 @@ export const FACTIONS = {
   },
   joseon: {
     name: 'Joseon', color: '#4a9fd8', culture: 'korea', religion: 'mahayana', playable: true, personality: 'bertahan',
-    difficulty: 'Sedang', gold: 2400, wibawa: 50, techs: ['mesiu'],
+    difficulty: 'Sedang', gold: 2400, wibawa: 50, techs: ['mesiu'], capitalBuildings: { bengkel: 1 },
     style: 'Bertahan dan teknologi',
     trait: 'Pemanah terbaik; riset teknologi +25%.',
     intro: 'Raja Taejong memperkuat dinasti Joseon yang masih muda. Di utara ada suku Jurchen, di seberang laut ada bajak laut Jepang. Lindungi semenanjung, kembangkan Hwacha, dan tunjukkan bahwa Joseon bukan sekadar vassal Ming.',
@@ -122,7 +123,7 @@ export const FACTIONS = {
   },
   timuriyah: {
     name: 'Timuriyah', color: '#1f5d8c', culture: 'persia', religion: 'islam', playable: true, personality: 'ekspansionis',
-    difficulty: 'Sulit', gold: 3500, wibawa: 70, techs: ['zirah'],
+    difficulty: 'Sulit', gold: 3500, wibawa: 70, techs: ['zirah'], capitalBuildings: { istal: 3, bengkel: 1 },
     style: 'Penaklukan cepat',
     trait: 'Kavaleri berat dan pengepungan; mulai dengan perang suksesi setelah wafatnya Timur.',
     intro: 'Timur wafat di Otrar dalam perjalanan menyerbu Tiongkok. Kekaisarannya yang luas langsung goyah: para pangeran berebut takhta. Pulihkan ketertiban di Samarkand dan lanjutkan penaklukan sang Amir.',
@@ -135,9 +136,9 @@ export const FACTIONS = {
   },
   mongol: {
     name: 'Mongol Utara', color: '#7c5326', culture: 'stepa', religion: 'stepa', playable: true, personality: 'ekspansionis',
-    difficulty: 'Sulit', gold: 1800, wibawa: 55, techs: [],
+    difficulty: 'Sulit', gold: 1800, wibawa: 55, techs: [], capitalBuildings: { istal: 3 },
     style: 'Nomaden penyerbu',
-    trait: 'Pemanah berkuda; pasukan berkuda bergerak 3 langkah per giliran.',
+    trait: 'Pemanah berkuda ringan dari stepa; pasukan berkudanya paling cepat di Asia.',
     intro: 'Dinasti Yuan sudah terusir dari Tiongkok, tetapi keturunan Khan masih berkuasa di stepa. Satukan suku-suku, tundukkan Oirat, lalu kembalilah ke tembok besar.',
     goal: { text: 'Bangkitkan Yuan: kuasai Beiping, Ordos, Shanxi, dan wilayah Oirat (Khovd, Jungaria).', provinces: ['beiping', 'ordos', 'shanxi', 'khovd', 'jungaria'] },
     armies: [
@@ -147,9 +148,9 @@ export const FACTIONS = {
   },
   vijayanagara: {
     name: 'Vijayanagara', color: '#b8287a', culture: 'india', religion: 'hindubuddha', playable: true, personality: 'bertahan',
-    difficulty: 'Mudah', gold: 3600, wibawa: 60, techs: [],
+    difficulty: 'Mudah', gold: 3600, wibawa: 60, techs: [], capitalBuildings: { istal: 3, tembok: 3 },
     style: 'Kaya dan berbenteng',
-    trait: 'Kota benteng terkuat (tembok +1 tingkat di ibu kota); kekayaan berlian.',
+    trait: 'Kota benteng terkuat, dengan tembok terbaik sejak awal; kekayaan berlian.',
     intro: 'Kota Vijayanagara di tepi Tungabhadra adalah salah satu kota terkaya di dunia. Di utara, Kesultanan Bahmani terus menyerang Doab Raichur. Pertahankan kerajaanmu dan kuasai seluruh India Selatan.',
     goal: { text: 'Kuasai seluruh Dekkan: Gulbarga, Daulatabad, Telingana, Kondavidu, dan Kozhikode.', provinces: ['gulbarga', 'daulatabad', 'telingana', 'kondavidu', 'kozhikode'] },
     armies: [
@@ -159,7 +160,7 @@ export const FACTIONS = {
   },
   bahmani: {
     name: 'Kesultanan Bahmani', color: '#4fbf72', culture: 'india', religion: 'islam', playable: true, personality: 'ekspansionis',
-    difficulty: 'Sedang', gold: 2600, wibawa: 50, techs: [],
+    difficulty: 'Sedang', gold: 2600, wibawa: 50, techs: [], capitalBuildings: { istal: 3 },
     style: 'Perang terus-menerus di Dekkan',
     trait: 'Kavaleri bayaran −25% biaya; rekrut tentara bayaran tanpa sumber daya kuda.',
     intro: 'Sultan Firuz Shah memerintah Bahmani dari Gulbarga, dikelilingi musuh: Vijayanagara di selatan, Telingana di timur, Malwa dan Gujarat di utara. Kavaleri bayaran Persia dan Arab adalah ujung tombakmu.',
@@ -228,6 +229,11 @@ export const START_RELATIONS = [
   ['joseon', 'jurchen', -30], ['joseon', 'ashikaga', -15], ['ming', 'joseon', 30], ['ming', 'ryukyu', 30], ['ming', 'malaka', 25],
   ['delhi', 'jaunpur', -30], ['bengala', 'jaunpur', -20], ['gujarat', 'malwa', -20], ['ming', 'ayutthaya', 15],
 ];
+
+// treaties and wars already running in 1405
+export const START_WARS = [['ava', 'hanthawaddy'], ['vijayanagara', 'bahmani'], ['ming', 'mongol']];
+export const START_VASSALS = { ryukyu: 'ming' }; // vassal: overlord
+export const START_TRADE = [['ming', 'joseon'], ['malaka', 'pasai']];
 
 export const GENERAL_NAMES = {
   nusantara: ['Gajah Enggon', 'Arya Damar', 'Mpu Nala', 'Raden Wijaya', 'Arya Wiraraja', 'Ranggalawe', 'Lembu Sora', 'Nambi', 'Kebo Anabrang', 'Arya Tadah', 'Gagak Sali', 'Tuan Ismail', 'Hang Tuah', 'Hang Jebat', 'Tun Perak', 'Bendahara Seri', 'Panji Laras', 'Jaka Tingkir', 'Arya Penangsang', 'Patih Udara'],

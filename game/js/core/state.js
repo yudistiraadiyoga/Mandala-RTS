@@ -1,7 +1,7 @@
 // Creating, saving and loading campaign state.
-import { T } from '../i18n.js';
+import { T, toSource } from '../i18n.js';
 import { PROV, PROV_IDS, pairKey } from './world.js';
-import { FACTIONS, START_RELATIONS, GENERAL_NAMES, fmod } from '../data/factions.js';
+import { FACTIONS, CULTURES, START_RELATIONS, START_WARS, START_VASSALS, START_TRADE, GENERAL_NAMES, fmod } from '../data/factions.js';
 import { newGeneral, generalFx } from './generals.js';
 import { FIGURE_NAMES } from '../data/figures.js';
 import { UNITS, UNITS_BY_CULTURE } from '../data/units.js';
@@ -38,17 +38,14 @@ export function newGame(playerId, opts = {}) {
     b.pemerintahan = Math.min(3, Math.max(1, P.capital ? 3 : lvl - 1));
     if (lvl >= 2 || P.capital) b.barak = P.capital && F.playable ? 2 : 1;
     if (lvl >= 3 || P.capital) b.panahan = 1;
-    const horsey = F.culture === 'stepa' || F.culture === 'persia';
-    if (P.res === 'kuda' || P.res === 'gajah' || horsey || (P.capital && F.playable)) b.istal = P.capital && F.playable ? 2 : 1;
-    if (P.capital && F.playable && (F.culture === 'stepa' || F.culture === 'persia' || F.culture === 'india' || owner === 'ming')) b.istal = 3;
+    if (P.res === 'kuda' || P.res === 'gajah' || CULTURES[F.culture]?.horsey || (P.capital && F.playable)) b.istal = P.capital && F.playable ? 2 : 1;
     if (P.terrain === 'sawah' || lvl >= 3) b.pertanian = 1;
     if (lvl >= 3) b.pasar = 1;
     if (P.coastal && lvl >= 2) b.pelabuhan = 1;
     if (lvl >= 3) b.ibadah = 1;
     if (P.capital) b.tembok = F.playable ? 2 : 1; else if (lvl >= 3) b.tembok = 1;
-    if (owner === 'vijayanagara' && P.capital) b.tembok = 3;
-    if (P.capital && ['majapahit', 'ming', 'joseon', 'daiviet', 'timuriyah'].includes(owner)) b.bengkel = 1;
-    if (pid === 'beiping') b.bengkel = 1;
+    if (P.capital) Object.assign(b, F.capitalBuildings);
+    Object.assign(b, F.startBuildings?.[pid]);
     for (const k in b) if (k !== 'pemerintahan' && b[k] > b.pemerintahan) b[k] = b.pemerintahan;
     s.provinces[pid] = {
       owner, level: lvl, growth: 0, buildings: b, build: null, orderMods: [], unrest: 0, recent: 0,
@@ -82,22 +79,19 @@ export function newGame(playerId, opts = {}) {
   }
   // relations memory from history
   for (const [a, b, v] of START_RELATIONS) {
-    addMem(s, a, b, 'sejarah', v > 0 ? T("Hubungan bersejarah") : T("Permusuhan lama"), v, true);
-    addMem(s, b, a, 'sejarah', v > 0 ? T("Hubungan bersejarah") : T("Permusuhan lama"), v, true);
+    addMem(s, a, b, 'sejarah', v > 0 ? 'Hubungan bersejarah' : 'Permusuhan lama', v, true);
+    addMem(s, b, a, 'sejarah', v > 0 ? 'Hubungan bersejarah' : 'Permusuhan lama', v, true);
   }
   // starting wars
-  setWar(s, 'ava', 'hanthawaddy');
-  setWar(s, 'vijayanagara', 'bahmani');
-  setWar(s, 'ming', 'mongol');
-  // vassals of Ming-sphere for flavour
-  s.vassals.ryukyu = 'ming';
-  s.trade[pairKey('ming', 'joseon')] = true;
-  s.trade[pairKey('malaka', 'pasai')] = true;
+  for (const [a, b] of START_WARS) setWar(s, a, b);
+  Object.assign(s.vassals, START_VASSALS);
+  for (const [a, b] of START_TRADE) s.trade[pairKey(a, b)] = true;
   s.rng = rng.state();
   s.factions[playerId].isPlayer = true;
   return s;
 }
 
+// text is a source (Indonesian) string; it is translated when shown, so saves hold no language.
 export function addMem(s, a, b, key, text, v, permanent = false) {
   const f = s.factions[a]; if (!f) return;
   const m = (f.mem[b] ||= {});
@@ -111,20 +105,20 @@ export function setWar(s, a, b) {
   delete s.alliances[k]; delete s.trade[k];
 }
 
-export function generalName(s, faction, rng) {
-  const F = FACTIONS[faction]; const f = s.factions[faction];
-  const list = (GENERAL_NAMES[F.culture] || GENERAL_NAMES.nusantara).filter(n => !FIGURE_NAMES.has(n));
+export function generalName(s, faction, rng, culture = FACTIONS[faction]?.culture) {
+  const f = s.factions[faction];
+  const list = (GENERAL_NAMES[culture] || GENERAL_NAMES.nusantara).filter(n => !FIGURE_NAMES.has(n));
   const free = list.filter(n => !f.usedNames.includes(n));
-  const name = free.length ? (rng ? rng.pick(free) : free[0]) : list[(f.usedNames.length) % list.length] + ' ' + ['II', 'III', 'IV', T("Muda")][f.usedNames.length % 4];
+  const name = free.length ? (rng ? rng.pick(free) : free[0]) : list[(f.usedNames.length) % list.length] + ' ' + ['II', 'III', 'IV', 'V'][f.usedNames.length % 4];
   f.usedNames.push(name);
   if (f.usedNames.length > list.length * 2) f.usedNames = [];
   return name;
 }
 
-export function createArmy(s, faction, prov, unitIds, rng) {
+export function createArmy(s, faction, prov, unitIds, rng, culture) {
   const id = 'a' + (s.nextArmyId++);
   const units = unitIds.map(t => ({ t, men: UNITS[t].men, xp: 0 }));
-  s.armies[id] = { id, faction, prov, general: newGeneral(s, faction, rng), units, moves: 0, from: null };
+  s.armies[id] = { id, faction, prov, general: newGeneral(s, faction, rng, culture), units, moves: 0, from: null };
   s.armies[id].moves = maxMoves(s.armies[id]);
   s.rev++;
   return s.armies[id];
@@ -150,5 +144,8 @@ export function serialize(s) { return JSON.stringify(s); }
 export function deserialize(str) {
   const s = JSON.parse(str);
   if (!s || !s.factions || !s.provinces) throw new Error(T("File simpanan tidak valid"));
+  // saves up to v0.4 stored these texts already translated: turn them back into source strings
+  for (const f of Object.values(s.factions)) for (const b in f.mem || {}) for (const m of Object.values(f.mem[b])) m.text = toSource(m.text);
+  for (const P of Object.values(s.provinces)) for (const m of P.orderMods || []) m.text = toSource(m.text);
   return s;
 }

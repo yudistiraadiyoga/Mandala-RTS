@@ -25,7 +25,7 @@ export function relationParts(s, a, b) {
   const fb = s.factions[b];
   if (fb && fb.wibawa >= 70) parts.push([T("Wibawa mereka tinggi"), 5]);
   const mem = s.factions[a]?.mem[b] || {};
-  for (const k in mem) if (Math.round(mem[k].v)) parts.push([mem[k].text, Math.round(mem[k].v)]);
+  for (const k in mem) if (Math.round(mem[k].v)) parts.push([T(mem[k].text), Math.round(mem[k].v)]);
   if (realmCount(s, b, 'diplomacy')) parts.push([T('Diplomat ulung di istana mereka'), 10 * realmCount(s, b, 'diplomacy')]);
   if (b === s.player && s.difficulty === 'sulit') parts.push([T("Kecurigaan"), -10]);
   if (b === s.player && s.difficulty === 'maharaja') parts.push([T("Kecurigaan"), -20]);
@@ -61,9 +61,9 @@ export function declareWar(s, a, b, opts = {}) {
   if (s.vassals[b] === a) delete s.vassals[b];
   if (s.vassals[a] === b) delete s.vassals[a];
   s.factions[a].lastWarTurn = s.turn;
-  addMem(s, b, a, 'perang', T("Menyatakan perang kepada kami"), -30);
+  addMem(s, b, a, 'perang', "Menyatakan perang kepada kami", -30);
   if (truceUntil(s, a, b) > s.turn) {
-    for (const f of Object.keys(s.factions)) if (f !== a && s.factions[f].alive) addMem(s, f, a, 'ingkar', T("Melanggar gencatan senjata"), -15);
+    for (const f of Object.keys(s.factions)) if (f !== a && s.factions[f].alive) addMem(s, f, a, 'ingkar', "Melanggar gencatan senjata", -15);
     s.factions[a].wibawa = clamp(s.factions[a].wibawa - 10, 0, 100);
   }
   note(s, M("{0} menyatakan perang kepada {1}.", { fac: a }, { fac: b }), [a, b], 'war');
@@ -85,7 +85,7 @@ export function makePeace(s, a, b) {
   const k = pairKey(a, b); if (!s.wars[k]) return;
   delete s.wars[k];
   s.truces[k] = s.turn + 10;
-  addMem(s, a, b, 'damai', T("Berdamai dengan kami"), 8); addMem(s, b, a, 'damai', T("Berdamai dengan kami"), 8);
+  addMem(s, a, b, 'damai', "Berdamai dengan kami", 8); addMem(s, b, a, 'damai', "Berdamai dengan kami", 8);
   note(s, M("{0} dan {1} menandatangani perdamaian.", { fac: a }, { fac: b }), [a, b], 'peace');
   // vassals follow
   for (const v of R.vassalsOf(s, a)) if (R.atWar(s, v, b)) makePeaceQuiet(s, v, b);
@@ -95,9 +95,9 @@ export function makePeace(s, a, b) {
 function makePeaceQuiet(s, a, b) { delete s.wars[pairKey(a, b)]; s.truces[pairKey(a, b)] = s.turn + 10; }
 
 export function formAlliance(s, a, b) { s.alliances[pairKey(a, b)] = true; note(s, M("{0} dan {1} bersekutu.", { fac: a }, { fac: b }), [a, b], 'ally'); R.touch(s); }
-export function breakAlliance(s, a, b) { delete s.alliances[pairKey(a, b)]; addMem(s, b, a, 'khianat', T("Memutus persekutuan"), -20); note(s, M("{0} memutus persekutuan dengan {1}.", { fac: a }, { fac: b }), [a, b]); R.touch(s); }
+export function breakAlliance(s, a, b) { delete s.alliances[pairKey(a, b)]; addMem(s, b, a, 'khianat', "Memutus persekutuan", -20); note(s, M("{0} memutus persekutuan dengan {1}.", { fac: a }, { fac: b }), [a, b]); R.touch(s); }
 export function formTrade(s, a, b) { s.trade[pairKey(a, b)] = true; note(s, M("{0} dan {1} membuka perjanjian dagang.", { fac: a }, { fac: b }), [a, b], 'trade'); R.touch(s); }
-export function cancelTrade(s, a, b) { delete s.trade[pairKey(a, b)]; addMem(s, b, a, 'dagang', T("Membatalkan perjanjian dagang"), -10); R.touch(s); }
+export function cancelTrade(s, a, b) { delete s.trade[pairKey(a, b)]; addMem(s, b, a, 'dagang', "Membatalkan perjanjian dagang", -10); R.touch(s); }
 export function makeVassal(s, vassal, overlord) {
   // a vassal stops wars with the overlord and inherits its wars
   delete s.wars[pairKey(vassal, overlord)];
@@ -112,7 +112,7 @@ export function releaseVassal(s, vassal) { const o = s.vassals[vassal]; delete s
 export function sendGift(s, a, b, amount) {
   if (s.factions[a].gold < amount) return false;
   s.factions[a].gold -= amount; s.factions[b].gold += amount;
-  addMem(s, b, a, 'hadiah', T("Menerima hadiah"), Math.min(30, Math.round(amount / 40)));
+  addMem(s, b, a, 'hadiah', "Menerima hadiah", Math.min(30, Math.round(amount / 40)));
   R.touch(s); return true;
 }
 export function tributeMission(s, f) {
@@ -120,7 +120,7 @@ export function tributeMission(s, f) {
   s.tributeMing[f] = true; s.trade[pairKey(f, 'ming')] = true;
   s.factions[f].wibawa = clamp(s.factions[f].wibawa - 8, 0, 100);
   s.factions.ming.wibawa = clamp(s.factions.ming.wibawa + 3, 0, 100);
-  addMem(s, 'ming', f, 'upeti', T("Mengirim misi upeti"), 25);
+  addMem(s, 'ming', f, 'upeti', "Mengirim misi upeti", 25);
   note(s, M("{0} mengirim misi upeti ke istana Ming.", { fac: f }), [f, 'ming'], 'trade');
   R.touch(s); return true;
 }
@@ -175,7 +175,7 @@ export function proposeTo(s, type, from, to) {
     else if (type === 'trade') formTrade(s, from, to);
     else if (type === 'vassal') makeVassal(s, to, from);
   } else if (type === 'vassal') {
-    addMem(s, to, from, 'tuntut', T("Menuntut kami tunduk"), -15);
+    addMem(s, to, from, 'tuntut', "Menuntut kami tunduk", -15);
   }
   return ev;
 }

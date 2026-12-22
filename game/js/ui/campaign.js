@@ -371,7 +371,8 @@ export class CampaignUI {
       await modal({ title: F.name, kind: 'news', wide: true, buttons: [{ text: T("Mulai memerintah"), primary: true }],
         body: T("<p class=\"intro\">{0}</p><p><b>{1}:</b> {2}</p>{3}<p class=\"dim\">Tips: klik provinsi untuk membangun dan merekrut, klik bendera pasukan lalu klik kanan provinsi tujuan untuk bergerak. Tekan F1 untuk panduan.</p>", F.intro, T('Tujuan sejarah'), F.goal.text, this.introFigures()) });
     }
-    for (const p of s.popups.splice(0)) {
+    for (const raw of s.popups.splice(0)) {
+      const p = { ...raw, title: msgText(raw.title), text: msgText(raw.text) };
       if (p.kind === 'war') audio.stinger('war'); else if (p.kind === 'victory') audio.stinger('victory'); else audio.stinger('event', 0.7);
       audio.say(`${p.title}. ${p.text}`);
       await modal({ title: p.title, body: T("<p>{0}</p>", p.text), kind: p.kind, buttons: [{ text: T("Baik"), primary: true }] });
@@ -502,7 +503,7 @@ export class CampaignUI {
       const d = o.d;
       const b = el('button', { class: 'opt' + (o.ok ? '' : ' off'), title: unitTip(d) + (o.ok ? '' : '\n\n' + o.reason) },
         el('span', { html: iconSVG(d.cls, 'currentColor', 26) }), el('span', { class: 'nm' }, d.name, el('small', {}, `${CLASS_NAMES[d.cls]}, ${d.mount === 'ele' ? T('{0} gajah', d.men) : T('{0} prajurit', d.men)}`)),
-        el('span', { class: 'cost' }, el('b', {}, fmt(o.cost)), el('small', {}, T("upkeep {0}", Math.round(d.upk * 0.55)))));
+        el('span', { class: 'cost' }, el('b', {}, fmt(o.cost)), el('small', {}, T("gaji {0}", Math.round(d.upk * 0.55)))));
       if (o.ok) b.addEventListener('click', () => {
         const r = M.recruit(s, pid, d.id);
         if (!r.ok) { toast(r.reason, 'bad'); audio.play('ui_error'); } else { toast(T("{0} direkrut.", d.name)); audio.play('recruit'); }

@@ -4,8 +4,7 @@ import { GEN_TRAITS, FIG_SIGNATURE, fxLines } from '../data/traits.js';
 import { FACTIONS } from '../data/factions.js';
 import { generalName } from './state.js';
 import { newGeneral } from './generals.js';
-import { PROV } from './world.js';
-import { T, L, M, msgText, REFS } from '../i18n.js';
+import { L, M, REFS } from '../i18n.js';
 
 const yearOfTurn = turn => 1405 + Math.floor(turn / 2);
 export function figState(s, id) { s.figures ||= {}; return (s.figures[id] ||= { st: 'wait' }); }
@@ -70,9 +69,8 @@ export function updateFigures(s, quiet = false) {
         st.st = 'ruler';
         if (!quiet) {
           const msg = old ? M('{0} mangkat. {1} naik takhta {2}.', { fig: old.id }, { fig: next.id }, { fac: f }) : M('{0} naik takhta {1}.', { fig: next.id }, { fac: f });
-          const text = msgText(msg);
           if (FACTIONS[f].playable) note(s, msg, f, 'event');
-          popup(s, f, T('Takhta berganti'), `${text} ${next.bio ? L(next.bio) : ''}<br><br><b>${realmTraitText(next.rt)}</b>`);
+          popup(s, f, M('Takhta berganti'), M('{0} {1}<br><br><b>{2}</b>', msg, { bio: next.id }, { realmTrait: next.rt || 'none' }));
         }
       }
     }
@@ -85,7 +83,7 @@ export function updateFigures(s, quiet = false) {
         if (st.st === 'wait' && active) {
           st.st = 'court';
           const a = assign(s, x);
-          if (!quiet) popup(s, f, T('Tokoh baru: {0}', x.name), `${x.bio ? L(x.bio) + '<br><br>' : ''}${a ? T('{0} kini memimpin pasukan di {1}.', x.name, provName(a.prov)) : T('{0} menunggu di istana sampai ada pasukan untuk dipimpin.', x.name)}<br><b>${genTraitText(x.gt, x.id)}</b>`);
+          if (!quiet) popup(s, f, M('Tokoh baru: {0}', x.name), M('{0}{1}<br><b>{2}</b>', { bio: x.id, br: true }, a ? M('{0} kini memimpin pasukan di {1}.', x.name, { prov: a.prov }) : M('{0} menunggu di istana sampai ada pasukan untuk dipimpin.', x.name), { genTrait: x.gt, id: x.id }));
           continue;
         }
         if ((st.st === 'court' || st.st === 'army') && !active) {
@@ -101,7 +99,7 @@ export function updateFigures(s, quiet = false) {
         const active = year >= x.adv[0] && year < x.adv[1];
         if (st.st === 'wait' && active) {
           st.st = 'adv';
-          if (!quiet) popup(s, f, T('Tokoh baru: {0}', x.name), `${x.bio ? L(x.bio) + '<br><br>' : ''}${T('{0} bergabung dengan istana.', x.name)}<br><b>${realmTraitText(x.rt)}</b>`);
+          if (!quiet) popup(s, f, M('Tokoh baru: {0}', x.name), M('{0}{1}<br><b>{2}</b>', { bio: x.id, br: true }, M('{0} bergabung dengan istana.', x.name), { realmTrait: x.rt || 'none' }));
         } else if (st.st === 'adv' && !active) {
           st.st = 'gone';
           if (!quiet && f === s.player) note(s, M('{0} meninggalkan istana.', x.name), f);
@@ -115,12 +113,10 @@ export function updateFigures(s, quiet = false) {
 export function figureFalls(s, figId) {
   const x = FIG[figId]; if (!x) return;
   const st = figState(s, figId); st.st = 'dead';
-  const msg = M('{0} gugur di medan perang.', x.name), text = msgText(msg);
+  const msg = M('{0} gugur di medan perang.', x.name);
   note(s, msg, x.faction, x.faction === s.player ? 'bad' : 'figure');
-  if (x.faction === s.player) s.popups.push({ title: T('Panglima gugur'), text, kind: 'bad' });
+  if (x.faction === s.player) s.popups.push({ title: M('Panglima gugur'), text: msg, kind: 'bad' });
 }
-
-const provName = pid => PROV[pid]?.name || pid;
 
 // Upcoming figures for the court screen (not yet arrived).
 export function upcomingOf(s, f) {
@@ -129,4 +125,7 @@ export function upcomingOf(s, f) {
     .filter(o => o.year > year).sort((a, b) => a.year - b.year);
 }
 
+REFS.bio = v => { const b = L(FIG[v.bio]?.bio); return b && v.br ? b + '<br><br>' : b; };
+REFS.realmTrait = v => realmTraitText(v.realmTrait);
+REFS.genTrait = v => genTraitText(v.genTrait, v.id);
 REFS.fig = v => FIG[v.fig] ? figTitle(FIG[v.fig]) : '';

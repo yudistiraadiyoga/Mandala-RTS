@@ -1,11 +1,11 @@
 // Main menu, faction selection, custom battle setup, load screen and help.
-import { T, L, LANG, setLang } from '../i18n.js';
+import { T, L, LANG, setLang, NUM_LOCALE } from '../i18n.js';
 import { FIGURES } from '../data/figures.js';
 import { figTitle } from '../core/figures.js';
 import { factionTraitBlock } from './traitsui.js';
 import { PROV_REGION } from '../data/regions.js';
 import { MAP } from '../data/map.js';
-import { FACTIONS, CULTURES } from '../data/factions.js';
+import { FACTIONS, CULTURES, fmod } from '../data/factions.js';
 import { UNITS_BY_CULTURE, UNITS_BY_REGION, GENERAL_UNIT, RANGED, MOUNTED } from '../data/units.js';
 import { TERRAIN, WALL_NAMES } from '../data/buildings.js';
 import { el, fmt, makeRng } from '../core/util.js';
@@ -145,7 +145,7 @@ export class MainMenu {
     for (const sv of saves) {
       const d = sv.time ? new Date(sv.time) : null;
       list.append(el('div', { class: 'save-row' },
-        el('div', {}, el('b', {}, sv.name === 'autosave' ? T("Simpanan otomatis") : sv.name), el('small', {}, T("{0} · tahun {1}{2}", sv.faction || '', sv.year || '?', d ? ' · ' + d.toLocaleString('id-ID') : ''))),
+        el('div', {}, el('b', {}, sv.name === 'autosave' ? T("Simpanan otomatis") : sv.name), el('small', {}, T("{0} · tahun {1}{2}", sv.faction || '', sv.year || '?', d ? ' · ' + d.toLocaleString(NUM_LOCALE) : ''))),
         el('button', { class: 'btn-primary', onclick: () => { document.querySelector('.modal-back')?.remove(); this.app.loadSave(sv.name); } }, T("Muat")),
         el('button', { class: 'btn-danger', onclick: async e => { if (await confirmBox(T("Hapus"), T("Hapus simpanan \"{0}\"?", sv.name), T("Hapus"))) { await deleteSave(sv.name); e.target.closest('.save-row').remove(); } } }, T("Hapus"))));
     }
@@ -195,7 +195,7 @@ export class MainMenu {
     function autoArmy(f, budget, salt) {
       const F = FACTIONS[f]; const rng = makeRng(Date.now() % 100000 + salt * 7 + seedBump * 13);
       const homeRegions = new Set(MAP.provinces.filter(p => p.owner === f).map(p => PROV_REGION[p.id]));
-      const roster = [...UNITS_BY_CULTURE[F.culture], ...[...homeRegions].flatMap(r => UNITS_BY_REGION[r] || [])].filter(u => !u.tech || ['mesiu'].includes(u.tech) && ['ming', 'joseon', 'daiviet'].includes(f));
+      const roster = [...UNITS_BY_CULTURE[F.culture], ...[...homeRegions].flatMap(r => UNITS_BY_REGION[r] || [])].filter(u => !u.tech || (F.techs || []).includes(u.tech) || (u.traitFree && fmod(f, u.traitFree)));
       const out = []; let left = budget;
       const want = F.culture === 'stepa' ? ['harcher', 'harcher', 'cav', 'hcav', 'harcher', 'cav', 'spear', 'archer'] : ['spear', 'spear', 'sword', 'archer', 'spear', 'cav', 'archer', 'ele', 'xbow', 'gun', 'art', 'rocket', 'hcav', 'harcher'];
       let guard = 60, k = 0;

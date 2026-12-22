@@ -7,7 +7,7 @@ import { BUILDINGS, TECHS, RESOURCES, TERRAIN } from '../data/buildings.js';
 import { clamp } from './util.js';
 import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
-import { PROV_REGION, REGIONS, regionName } from '../data/regions.js';
+import { PROV_REGION, PORT_BONUS, REGIONS, regionName } from '../data/regions.js';
 import { UNITS_BY_REGION } from '../data/units.js';
 import { T, L, REFS } from '../i18n.js';
 
@@ -147,7 +147,7 @@ export function provinceIncome(s, pid) {
     let v = BUILDINGS.pelabuhan.income[b.pelabuhan - 1];
     if (hasTech(s, f, 'galangan')) v *= 1.25;
     v *= 1 + fmod(f, 'portIncome');
-    if (pid === 'malaka') v *= 1.4; // the strait
+    v *= 1 + (PORT_BONUS[pid] || 0);
     parts.push([T("Pelabuhan"), v]);
   }
   let gross = parts.reduce((t, p) => t + p[1], 0);
@@ -155,7 +155,7 @@ export function provinceIncome(s, pid) {
   mods.push([T("Pemerintahan"), 0.1 * (b.pemerintahan || 0)]);
   if (fmod(f, 'income')) mods.push([T("Ciri kerajaan"), fmod(f, 'income')]);
   const tax = s.factions[f]?.tax;
-  mods.push([T("Pajak ") + (tax || 'normal'), tax === 'rendah' ? -0.25 : tax === 'tinggi' ? 0.3 : 0]);
+  mods.push([T({ rendah: 'Pajak rendah', tinggi: 'Pajak tinggi' }[tax] || 'Pajak normal'), tax === 'rendah' ? -0.25 : tax === 'tinggi' ? 0.3 : 0]);
   const ord = provinceOrder(s, pid).total;
   if (ord < 0) mods.push([T("Ketertiban rendah"), Math.max(-0.5, ord * 0.06)]);
   if (f !== 'rebels') mods.push([T("Korupsi"), -corruption(s, f, pid)]);
@@ -163,11 +163,12 @@ export function provinceIncome(s, pid) {
   return { total: gross * mult, gross, parts, mods, mult };
 }
 
-export function unitUpkeep(s, f, u) {
+// army: the army the unit serves in; its commander may lower the pay (upkeep effect).
+export function unitUpkeep(s, f, u, army = null) {
   const d = UNITS[u.t]; if (!d) return 0;
   let k = 0.55;
   if (d.mount === 'horse') k *= 1 + fmod(f, 'horseUpkeep');
-  k *= 1 + fmod(f, 'upkeep');
+  k *= 1 + fmod(f, 'upkeep') + (army?.general ? generalFx(army.general).upkeep || 0 : 0);
   return d.upk * k * (0.5 + 0.5 * u.men / d.men);
 }
 export function factionIncome(s, f) {
@@ -186,7 +187,7 @@ export function factionIncome(s, f) {
   for (const v of vassalsOf(s, f)) tribute += 0.25 * (1 + fmod(f, 'vassalTax')) * Math.max(0, grossOf(s, v));
   tribute += fmod(f, 'tribute') * Object.keys(s.tributeMing).filter(x => s.factions[x]?.alive).length;
   let upkeep = 0;
-  for (const a of factionArmies(s, f)) for (const u of a.units) upkeep += unitUpkeep(s, f, u);
+  for (const a of factionArmies(s, f)) for (const u of a.units) upkeep += unitUpkeep(s, f, u, a);
   const ov = overlordOf(s, f);
   const paid = ov ? 0.25 * Math.max(0, prov) : 0;
   const diffMult = s.factions[f].isPlayer ? 1 : ({ mudah: 0.9, normal: 1, sulit: 1.2, maharaja: 1.4 }[s.difficulty] || 1);

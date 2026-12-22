@@ -105,13 +105,13 @@ export const FACTIONS_EN = {
   },
   mongol: {
     name: 'Northern Yuan', style: 'Nomad raiders',
-    trait: 'Horse archers; all-cavalry armies move 3 steps a turn.',
+    trait: 'Light horse archers of the steppe; the fastest mounted armies in Asia.',
     intro: 'The Yuan dynasty has been driven from China, but the descendants of the Khans still rule the steppe. Unite the tribes, subdue the Oirats, then return to the Great Wall.',
     goal: { text: 'Restore the Yuan: hold Beiping, Ordos, Shanxi and the Oirat lands (Khovd, Dzungaria).' },
   },
   vijayanagara: {
     style: 'Rich and fortified',
-    trait: 'The strongest fortress city (capital walls +1 level); diamond wealth.',
+    trait: 'The strongest fortress city, with the best walls from the start; diamond wealth.',
     intro: 'The city of Vijayanagara on the Tungabhadra is one of the richest in the world. To the north, the Bahmani Sultanate keeps attacking the Raichur Doab. Defend your realm and master all of South India.',
     goal: { text: 'Hold the whole Deccan: Gulbarga, Daulatabad, Telingana, Kondavidu and Kozhikode.' },
   },

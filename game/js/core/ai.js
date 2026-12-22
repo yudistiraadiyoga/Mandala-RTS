@@ -18,17 +18,29 @@ export async function aiTurn(s, f, hooks) {
   aiDiplomacy(s, f, rng);
   aiRecruit(s, f, rng);
   aiUpgrade(s, f, rng);
+  aiCourt(s, f);
   await aiMilitary(s, f, rng, hooks);
 }
 
 // ---------------- economy ----------------
+// What a realm needs in hand: about two turns of gross income. Anything above it is idle money.
+export const treasuryCap = inc => Math.max(6000, 2 * (inc.prov + inc.trade + inc.tribute));
+// Once builders, scholars and barracks have all they can use, a rich court eases taxes (aiEconomy)
+// and spends the idle money on monuments and festivals, which bring a little prestige.
+function aiCourt(s, f) {
+  const fs = s.factions[f];
+  const idle = fs.gold - treasuryCap(R.factionIncome(s, f));
+  if (idle <= 0) return;
+  fs.gold -= Math.round(idle);
+  fs.wibawa = Math.min(100, fs.wibawa + 0.5);
+}
 function aiEconomy(s, f, rng) {
   const fs = s.factions[f];
   const inc = R.factionIncome(s, f);
   const provs = R.ownedProvinces(s, f);
   const avgOrder = provs.reduce((t, p) => t + R.provinceOrder(s, p).total, 0) / Math.max(1, provs.length);
   if (fs.gold < 0 || inc.net < -50) fs.tax = 'tinggi';
-  else if (avgOrder < -1) fs.tax = 'rendah';
+  else if (avgOrder < -1 || fs.gold > treasuryCap(inc)) fs.tax = 'rendah';
   else fs.tax = 'normal';
   if (fs.tax === 'tinggi' && avgOrder < -3) fs.tax = 'normal';
   // bankrupt: disband the most expensive damaged units until the books balance
@@ -36,8 +48,8 @@ function aiEconomy(s, f, rng) {
   while ((fs.gold < 0 || (net < 0 && fs.gold < -net * 4)) && guard-- > 0) {
     let worst = null;
     for (const a of R.factionArmies(s, f)) a.units.forEach((u, i) => {
-      const val = R.unitUpkeep(s, f, u) / (0.3 + u.men / UNITS[u.t].men);
-      if (!worst || val > worst.val) worst = { a, i, val, up: R.unitUpkeep(s, f, u) };
+      const val = R.unitUpkeep(s, f, u, a) / (0.3 + u.men / UNITS[u.t].men);
+      if (!worst || val > worst.val) worst = { a, i, val, up: R.unitUpkeep(s, f, u, a) };
     });
     if (!worst) break;
     M.disband(s, worst.a.id, worst.i); net += worst.up;

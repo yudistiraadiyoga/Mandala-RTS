@@ -45,4 +45,11 @@ function arg(v) {
   for (const kind in REFS) if (kind in v) return REFS[kind](v);
   return '';
 }
+// Source (Indonesian) string for a text that an older save stored already translated.
+let REV = null;
+export function toSource(t) {
+  if (typeof t !== 'string' || t in DICT) return t;
+  if (!REV) { REV = {}; for (const k in DICT) REV[DICT[k]] ??= k; }
+  return REV[t] ?? t;
+}
 export function msgText(m) { if (m == null) return ''; if (typeof m === 'string') return m; return T(m.k, ...(m.a || []).map(arg)); }

@@ -49,3 +49,6 @@ export const REGIONS = {
 export const PROV_REGION = {};
 for (const r in REGIONS) for (const p of REGIONS[r].provinces) PROV_REGION[p] = r;
 export const regionName = r => L(REGIONS[r]?.name);
+
+// Ports on a great sea lane earn more (share of port income).
+export const PORT_BONUS = { malaka: 0.4 };

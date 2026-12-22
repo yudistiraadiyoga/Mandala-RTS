@@ -55,7 +55,7 @@ for (const f of fs.readdirSync(JS, { recursive: true }).map(String).filter(f => 
 }
 
 let pasangan = 0;
-const D = Object.fromEntries(await Promise.all(['buildings', 'factions', 'figures', 'regions', 'traits', 'units'].map(async n => [n, await load(`data/${n}.js`)])));
+const D = Object.fromEntries(await Promise.all(['buildings', 'factions', 'figures', 'regions', 'traits', 'units', 'siege', 'population', 'diplomacy', 'agents'].map(async n => [n, await load(`data/${n}.js`)])));
 const seen = new Set();
 (function jelajah(x, jalur) {
   if (!x || typeof x !== 'object' || seen.has(x)) return;

@@ -10,6 +10,10 @@ Data MANDALA berupa modul JavaScript di `game/src/data/`, bukan berkas JSON, sup
 | Unit | `game/src/data/units.js` | [Unit](#unit-units-di-gamesrcdataunitsjs), [Unit khas wilayah](#unit-khas-wilayah-ru-di-gamesrcdataunitsjs) |
 | Bangunan dan teknologi | `game/src/data/buildings.js` | [Bangunan](#bangunan-buildings-dan-techs-di-gamesrcdatabuildingsjs) |
 | Wilayah pasukan | `game/src/data/regions.js` | [Wilayah](#wilayah-regions-di-gamesrcdataregionsjs) |
+| Populasi | `game/src/data/population.js` | [Populasi](#populasi-gamesrcdatapopulationjs) |
+| Diplomasi | `game/src/data/diplomacy.js` | [Diplomasi](#diplomasi-gamesrcdatadiplomacyjs) |
+| Politik internal | `game/src/data/politics.js` | [Politik](#politik-internal-gamesrcdatapoliticsjs) |
+| Agen | `game/src/data/agents.js` | [Agen](#agen-gamesrcdataagentsjs) |
 | Peta | `game/src/data/map.js` | [Peta](#peta-map-di-gamesrcdatamapjs) |
 | Peristiwa | `game/src/core/events.js` | [Peristiwa](#peristiwa-events-di-gamesrccoreeventsjs) |
 | State kampanye | `game/src/core/state.js` | [State](#state-kampanye-newgame-di-gamesrccorestatejs) |
@@ -55,6 +59,8 @@ morale: tr('basic', ['Pemimpin karismatik'], ['Charismatic leader'], { mor: 10 }
 | `sig` | Satu tokoh sejarah | `FIG_SIGNATURE` |
 | `born` | Panglima prosedural | `BORN_BY_CULTURE` |
 | `earned` | Riwayat perang | Syaratnya di `recordBattle()`, `game/src/core/generals.js` |
+| `gov` | Bawaan gubernur | `GOV_TRAITS`, terisi sendiri |
+| `govEarned` | Masa jabatan gubernur | `politicsTurn()`, `game/src/core/politics.js` |
 | `basic` | Bakat umum tokoh | `gt` pada tokoh |
 
 ## Tokoh: `FIGURES` di `game/src/data/figures.js`
@@ -72,10 +78,41 @@ Hasil akhir untuk `nus_tombak`:
 ```js
 { id: 'nus_tombak', culture: 'nusantara', cls: 'spear', tier: 2, mount: 'foot', men: 120,
   atk: 24, def: 40, chg: 8, arm: 25, ap: 0.1, mor: 45, spd: 26, cost: 450, upk: 90,
-  antiCav: 18, files: 30, shield: 0.3, req: ['barak', 2], res: [] }
+  files: 30, shield: 0.35, shieldType: 'tameng', req: ['barak', 2], res: [],
+  hp: 100, dmg: 27, every: 4.8, leth: 0.05, mass: 1.1, vsLarge: 20 }
 ```
 
+| Kunci tempur | Arti |
+| --- | --- |
+| `hp`, `dmg`, `every` | Kesehatan satu prajurit, kerusakan per pukulan, detik antarpukulan |
+| `ap`, `rap` | Bagian kerusakan yang menembus zirah: jarak dekat, proyektil |
+| `leth`, `mleth` | Peluang pukulan atau proyektil yang kena membunuh seketika, sebelum zirah |
+| `mass` | Berat saat menerjang dan diterjang |
+| `vsLarge`, `vsInf` | Tambahan serangan dan kerusakan lawan kavaleri/gajah, atau lawan infanteri |
+| `sweep` | Berapa orang disapu sekali ayun (gajah) |
+| `mdmg` × `rdmg` | Kerusakan proyektil: nilai kelas dikali pengali unit |
+| `calA`, `calD` | Jari-jari sebaran pada jarak kalibrasi |
+| `worth` | Hasil nyata tiap keping emas menurut simulasi; hanya dipakai `unitPower()` (hasil otomatis dan taksiran AI), bukan pertempuran |
+| `arc` | `'high'` melengkung melewati kawan, `'flat'` butuh garis tembak |
+| `bodies` | Berapa orang ditembus satu peluru meriam |
+
+Nilai per kelas ada di `COMBAT`, di berkas yang sama.
+
 `cls` menentukan nilai dasar di `BASE`, `tier()` menaikkannya, dan baris unit menulis selisihnya saja. `ap` = bagian kerusakan yang menembus zirah, `files` = lebar barisan, `req` = bangunan dan tingkatnya, `res` = sumber daya yang dibutuhkan.
+
+`shield` = bagian proyektil dari depan yang ditahan: `LIGHT` 0,35 atau `HEAVY` 0,55. `shieldType` = bentuknya di gambar, diisi otomatis menurut budaya atau wilayah: `tameng` (Nusantara), `salawaku` (Maluku), `talawang` (Kalimantan), `dang` (Asia Tenggara daratan, Stepa), `rotan` (Tiongkok, Korea), `dhal` (India, Persia). Unit yang disebut berperisai wajib punya `shield`; `tests/sim/test_movement.mjs` memeriksanya.
+
+## Aturan tempur: `game/src/data/combat.js`
+
+| Isi | Arti |
+| --- | --- |
+| `FATIGUE` | Enam tingkat: `from` (0–1), nama, pengali `spd atk def arm chg rel`, dan `mor` yang ditambahkan |
+| `TIRE` | Lelah yang bertambah atau hilang per detik menurut kegiatan dan medan |
+| `FORMATIONS`, `MODES` | Tombol (`key`), ikon, nama, `for(def)` = unit yang boleh, dan efeknya |
+| `DOCTRINES` | `cultures`, `needs` (kunci `DOCTRINE_NEEDS`, dinilai di `battle/formations.js`), `bonus` per kelompok unit |
+| `MORALE`, `MORALE_WHY` | Ambang moral, dan nama setiap alasan yang tampil di tooltip |
+
+Doktrin baru cukup satu baris di `DOCTRINES` selama syaratnya sudah ada di `NEEDS`.
 
 ## Unit khas wilayah: `ru()` di `game/src/data/units.js`
 
@@ -122,12 +159,93 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | Field | Isi |
 | --- | --- |
 | `version`, `seed`, `turn`, `player`, `difficulty` | Kepala simpanan; `version` = `SAVE_VERSION` |
-| `factions[f]` | `alive`, `gold`, `wibawa`, `capital`, `tax`, `techs`, `research`, `mem` (ingatan diplomasi), `personality` |
-| `provinces[p]` | `owner`, `level`, `growth`, `buildings` (id ke tingkat), `build`, `orderMods`, `unrest`, `culture`, `religion`, `assim`, `garrisonDmg` |
-| `armies[a]` | `faction`, `prov`, `general` (`name`, `stars`, `traits`, `rec`), `units` (`t`, `men`, `xp`), `moves`, `from` |
+| `factions[f]` | `alive`, `gold`, `wibawa`, `capital`, `tax`, `techs`, `research`, `mem` (ingatan diplomasi), `personality`, `trust` (Keandalan), `governors` (wilayah ke gubernur) |
+| `provinces[p]` | `owner`, `level`, `growth`, `buildings` (id ke tingkat), `build`, `orderMods`, `unrest`, `culture`, `religion`, `assim`, `garrisonDmg`, `pop` (`elite`, `rakyat`, `lokal`), `sabotage` |
+| `armies[a]` | `faction`, `prov`, `general` (`name`, `stars`, `traits`, `rec`, `loyal`, `amb`, `plot`), `units` (`t`, `men`, `xp`), `moves`, `from` |
+| `sieges[p]` | Kota yang sedang dikepung, lihat "Pengepungan" |
 | `wars`, `alliances`, `trade`, `vassals`, `truces`, `tributeMing` | Hubungan. Pasangan memakai kunci `a\|b` dari `pairKey()`; `vassals` berisi vassal ke tuannya |
+| `naps`, `access`, `payments`, `resDeals`, `cool` | Pakta non-agresi, akses militer (`pemberi>pemakai`), emas per giliran, sewa sumber daya, dan jeda |
+| `agents[id]`, `nextAgentId` | Agen di peta |
 | `log`, `popups`, `offers`, `fired` | Catatan, dialog menunggu, tawaran, dan peristiwa yang sudah terjadi |
 | `victory`, `defeated`, `stats`, `rev` | Akhir permainan, statistik, dan nomor revisi untuk cache aturan |
+
+## Pengepungan: `game/src/data/siege.js` dan `core/siege.js`
+
+| Data | Isi |
+| --- | --- |
+| `SIEGE` | Pangan, laju eskalasi, atrisi, poin kerja per giliran |
+| `STAGES`, `GEAR` | Empat tahap dan empat alat kepung: harga, batas, nama, keterangan |
+| `FORTS`, `FORT_OF`, `LEVEL_HP` | Sifat tiap benteng, benteng tiap budaya, HP per tingkat tembok |
+| `WALL_GAIN`, `WALL_LOSS`, `AUTO` | Nilai tembok untuk hasil otomatis dan perkiraan AI |
+| `AI_SIEGE` | Ambang kekuatan AI untuk menyerbu, mengepung, dan pergi |
+| `ASSAULT`, `BURNT_LOSS` | Angka penyerbuan: pendobrak, panjat, menara, minyak, api, titik rebut |
+
+State kampanye menyimpan satu entri per kota terkepung. Simpanan lama tanpa `sieges` diisi `{}`.
+
+```js
+s.sieges[pid] = { by: 'ming', since: 4, meter: 1.3, food: 2.5, maxFood: 5,
+  gear: { ladder: 1, ram: 0, tower: 0, sap: 0 }, build: 'ram', work: 3, sallied: 6 }
+```
+
+Pertempuran dari `battleAt()` membawa `siege: { stage, gear, hungry }`. Pertempuran terbuka di sekitar kota terkepung (`fieldAtSiege()`) membawa `sally` atau `relief`, dan `rear` untuk pasukan yang datang dari belakang pengepung.
+
+Di medan, `T.parts` berisi ruas tembok, gerbang, dan menara: `{ kind, x0, y0, x1, y1, nx, ny, tier, hp, max, down, open, stair }`. `T.wallSegs` diturunkan dari situ oleh `refreshWalls()` dan tidak diubah langsung. `S.siege` berisi titik rebut, hitungan pusat, dan sel api.
+
+## Populasi: `game/src/data/population.js`
+
+Angkanya adalah orang yang bisa dipanggil berperang, satu skala dengan ukuran unit.
+
+| Isi | Arti |
+| --- | --- |
+| `POP` | Tiga kelas: ikon, nama, keterangan |
+| `CAP` | Batas per kelas: `base`, `level` per tingkat kota, `bld` per tingkat bangunan, `capital`, dan pengali `foreign` |
+| `GROW` | Bagian dari batas yang pulih tiap giliran |
+| `POP_RULES` | Isi awal, sisa setelah direbut, awak gajah dan meriam, kerugian pajak, kelaparan, isi ulang di luar negeri |
+
+Kelas sebuah unit ditentukan `classOf(def)` di `core/population.js`: punya `region` berarti `lokal`, tier 3 berarti `elite`, selain itu `rakyat`.
+
+## Diplomasi: `game/src/data/diplomacy.js`
+
+Kesepakatan adalah satu objek. Nilainya dihitung `dealValue(s, d)` dari sisi `to`, dan diterima bila `score >= 0`.
+
+```js
+{ from: 'majapahit', to: 'ayutthaya', items: [{ k: 'trade' }, { k: 'gold', by: 'majapahit', n: 300 }, { k: 'prov', by: 'ayutthaya', p: 'nakhon' }] }
+```
+
+| Isi | Arti |
+| --- | --- |
+| `ITEMS` | Jenis butir: `both` = ditandatangani kedua pihak, `promise` = janji yang bergantung pada Keandalan, `amount` = langkah tombol emas, `max` |
+| `DEAL` | Lama perjanjian, nilai emas, provinsi, sumber daya, syarat vassal, dan pengaman terhadap eksploitasi |
+| `TRUST` | Keandalan: awal, pemulihan, hukuman, dan nama tingkatnya |
+| `AI_DIPLO`, `AI_PEACE`, `COALITION` | Kebiasaan tiap kepribadian, kegelisahan setelah lama damai, dan koalisi |
+
+## Politik internal: `game/src/data/politics.js`
+
+| Isi | Arti |
+| --- | --- |
+| `LOYAL` | Setiap sebab yang menaikkan atau menurunkan Loyalitas |
+| `PLOT`, `SECEDE` | Ambang persekongkolan, peringatan, peluang, dan ukuran pemisahan |
+| `ACTS`, `AI_COURT` | Hadiah, gelar, pemecatan, dan kapan AI memakainya |
+| `HEART` | Loyalitas dan Ambisi awal tokoh sejarah tertentu |
+| `governorNames(wilayah)` | Nama rekaan gubernur menurut wilayah asal |
+
+```js
+s.factions.ming.governors.cnselatan = { name: 'Luo Zhiyuan', loyal: 61, amb: 44, traits: ['g_just'], rec: {}, since: 0 }
+```
+
+`plot` berisi giliran mulainya persekongkolan, atau `null`.
+
+## Agen: `game/src/data/agents.js`
+
+| Isi | Arti |
+| --- | --- |
+| `AGENTS` | Empat jenis: biaya, biaya rawat, dan `quota` (`base`, satu lagi tiap `per` tingkat bangunan `bld`, satu lagi per `tech`, `max`) |
+| `ACTIONS` | Aksi: `kind`, `where` (`own`, `foreign`, `any`), peluang dasar `base`, jeda `cool`, dan akibatnya |
+| `AGENT_RULES` | Jangkauan, pengalaman, sebab yang menggeser peluang, dan risiko tertangkap |
+
+```js
+s.agents.g7 = { id: 'g7', faction: 'majapahit', kind: 'duta', name: 'Dang Cempaka', prov: 'ayutthaya', skill: 1, xp: 2, moves: 3, acted: 14 }
+```
 
 ## Validasi
 
@@ -135,8 +253,8 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | --- | --- |
 | `node tests/sim/test_traits.mjs` | Semua faksi punya trait, semua efek dipakai kode |
 | `node tests/sim/test_i18n.mjs` dan `node scripts/check-i18n.mjs` | Kedua bahasa terisi, tidak ada id mati di tabel terjemahan |
+| `node tests/sim/test_movement.mjs` | Wheeling, balik kanan, lewat gerbang, kiting, dan data perisai |
+| `node tests/sim/test_combat.mjs` | Rumus tempur lawan hitungan tangan, angka tempur semua unit, dan adegan uji (bracing, longgar, perisai, garis tembak, amuk, moral, doktrin) |
+| `node tests/sim/test_siege.mjs` | Pangan, eskalasi, alat, menyerah, bantuan, simpanan; benteng, panjat, minyak, titik rebut, api, penyerbuan AI |
+| `node tests/sim/test_statecraft.mjs` | Populasi, Deal Value, Keandalan, uji eksploitasi emas, istana, pemisahan, agen, kuota AI, simpan-muat tiap giliran |
 | `npm run check:headless` | State bolak-balik lewat JSON tanpa berubah |
-
-## Rencana yang belum ada
-
-Skema untuk populasi berkelas dan empat agen di peta (Tahap 5) belum ditetapkan. Tambahkan di sini dalam PR yang membuatnya, beserta migrasi simpanannya.

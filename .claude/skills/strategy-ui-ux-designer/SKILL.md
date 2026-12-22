@@ -20,13 +20,13 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 - `game/src/ui/mapview.js`: `provinceFill()` untuk warna mode peta. Tombol modenya ada di `build()` pada `campaign.js`.
 - `game/src/ui/modal.js`: `modal()`, `confirmBox()`, `toast()`. `game/src/ui/icons.js`: `uiIcon()`, `iconSVG()`. `game/src/ui/traitsui.js`: blok trait.
 - `game/src/ui/settings.js`: `openSettings()`. `game/src/core/util.js`: `el()`, `fmt()`, `sign()`.
-- `game/src/battle/view.js`: `build()`, `buildCards()`, `updateHud()`, `drawBanner()`.
+- `game/src/battle/view.js`: `build()`, `buildCards()`, `updateHud()`. Panji: `drawStandard()` di `game/src/ui/heraldry.js`.
 - GDD "Antarmuka", "Peta kampanye".
 
 ## Keadaan sekarang (v0.4)
 
-- Mode peta: Politik, Diplomasi, Mandala, Ketertiban, Medan & sumber, Kepercayaan, Wilayah pasukan. **Populasi belum ada.**
-- Diplomasi satu faksi per tampilan, dengan alasan di atribut `title`. **Quick Deal belum ada.**
+- Mode peta: Politik, Diplomasi, Mandala, Ketertiban, Medan & sumber, Kepercayaan, Wilayah pasukan, Populasi, Loyalitas.
+- Diplomasi (`ui/diplomacy-ui.js`): Kesepakatan Cepat, daftar negeri, dan meja perundingan dengan rincian nilai.
 - Pengaturan hanya bahasa dan suara. **Skala UI, palet buta warna, dan pengaturan tombol belum ada.** Bingkai belum berbeda per budaya.
 
 ## Langkah Kerja Wajib

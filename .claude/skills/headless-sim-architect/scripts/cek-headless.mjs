@@ -13,7 +13,6 @@ const salah = [];
 const BOLEH = {
   'core/util.js': /export function el\(|createElement|createTextNode|instanceof Node|rng = Math\.random/, // el() dipakai ui/, shuffle() menerima rng
   'core/state.js': /opts\.seed \?\?/,                                             // seed awal kampanye baru
-  'battle/terrain.js': /createElement\('canvas'\)/,                               // renderTerrain() milik tampilan
 };
 const TERLARANG = /\b(?:document|window|localStorage|sessionStorage|navigator|requestAnimationFrame|OffscreenCanvas|Image|Math\.random|Date\.now|performance\.now|new Date)\b/;
 
@@ -24,7 +23,7 @@ while (antre.length) {
   const src = fs.readFileSync(path.join(JS, f), 'utf8');
   for (const m of src.matchAll(/(?:import|export)\s[^'"]*?from\s*['"](\.[^'"]+)['"]|import\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]/g)) {
     const t = path.posix.join(path.posix.dirname(f), m[1] || m[2] || m[3]);
-    if (/^ui\/|^battle\/(view|sprites)\.js$|^(main|audio|storage)\.js$/.test(t)) salah.push(`${f} mengimpor lapisan tampilan ${t}`);
+    if (/^ui\/|^battle\/(view|scene|sprites|sprite-cache|terrainart|townart)\.js$|^(main|audio|storage)\.js$/.test(t)) salah.push(`${f} mengimpor lapisan tampilan ${t}`);
     else antre.push(t);
   }
   // 2. API browser dan sumber acak/waktu

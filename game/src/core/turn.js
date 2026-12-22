@@ -7,6 +7,10 @@ import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
 import { aiTurn, fight } from './ai.js';
+import { siegeTurn } from './siege.js';
+import { growPop } from './population.js';
+import { politicsTurn } from './politics.js';
+import { agentsTurn } from './agents.js';
 import { runEvents, spawnRebels } from './events.js';
 import { yearOf } from './state.js';
 import { updateFigures, realmCount } from './figures.js';
@@ -86,7 +90,8 @@ export function worldUpdate(s) {
   // provinces
   for (const pid of PROV_IDS) {
     const P = s.provinces[pid]; const f = P.owner; const fs = s.factions[f];
-    if (P.build) {
+    const shut = R.siegeOf(s, pid);
+    if (P.build && !shut) {
       P.build.turns--;
       if (P.build.turns <= 0) {
         P.buildings[P.build.type] = P.build.level;
@@ -95,7 +100,7 @@ export function worldUpdate(s) {
       }
     }
     // growth
-    if (P.level < 5) {
+    if (P.level < 5 && !shut) {
       P.growth += R.provinceGrowth(s, pid);
       if (P.growth >= R.growthNeeded(P.level)) {
         P.growth = 0; P.level++;
@@ -129,6 +134,8 @@ export function worldUpdate(s) {
     if (!Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, f, a.faction))) P.garrisonDmg = Math.max(0, P.garrisonDmg - 0.25);
     void fs;
   }
+  growPop(s);
+  siegeTurn(s);
   // rebel-held provinces slowly fall back to the nearest neighbour lord when rebels have no army
   for (const pid of PROV_IDS) {
     const P = s.provinces[pid];
@@ -150,6 +157,9 @@ export function worldUpdate(s) {
       if (o === s.player) s.popups.push({ title: Msg("Vassal Membelot"), text: Msg("{0} menganggap Wibawa kita terlalu lemah dan memutus ikatan vassal.", { fac: v }), kind: 'bad' });
     }
   }
+  D.dealsTurn(s);
+  politicsTurn(s);
+  agentsTurn(s);
   // truces expire
   for (const k in s.truces) if (s.truces[k] <= turn) delete s.truces[k];
   D.decayMemories(s);
@@ -192,12 +202,13 @@ function checkVictory(s) {
 export function resolveOffer(s, offer, accept) {
   const p = s.player;
   if (!s.factions[offer.from]?.alive) return;
-  if (offer.type === 'peace') { if (accept) D.makePeace(s, p, offer.from); }
+  if (offer.type === 'deal') { if (accept && offer.deal.items.every(it => !D.blocked(s, offer.deal, it))) D.signDeal(s, offer.deal); }
+  else if (offer.type === 'peace') { if (accept) D.makePeace(s, p, offer.from); }
   else if (offer.type === 'trade') { if (accept) D.formTrade(s, p, offer.from); }
   else if (offer.type === 'alliance') { if (accept) D.formAlliance(s, p, offer.from); }
   else if (offer.type === 'callToArms') {
     if (accept) D.declareWar(s, p, offer.against, { noCascade: true });
-    else { D.breakAlliance(s, p, offer.from); }
+    else D.refuseCall(s, p, offer.from);
   }
   if (!accept && offer.type !== 'callToArms') {
     s.factions[offer.from].mem[p] ||= {};
@@ -210,6 +221,8 @@ export function offerText(s, o) {
   if (o.type === 'peace') return { title: T("Tawaran Damai dari {0}", n), text: T("{0} menawarkan perdamaian. Jika diterima, berlaku gencatan senjata 5 tahun (10 giliran).", n) };
   if (o.type === 'trade') return { title: T("Tawaran Dagang dari {0}", n), text: T("{0} ingin membuka perjanjian dagang. Kedua pihak mendapat emas tiap giliran dan berbagi akses sumber daya strategis.", n) };
   if (o.type === 'alliance') return { title: T("Tawaran Persekutuan dari {0}", n), text: T("{0} mengajak bersekutu.", n) };
+  if (o.type === 'deal') return { title: T("Tawaran dari {0}", n), text: T("{0} mengajukan kesepakatan.", n) };
+  if (o.type === 'callToArms' && o.attack) return { title: T("Seruan Perang dari {0}", n), text: T("Sekutu kita, {0}, menyerang {1} dan meminta kita ikut. Menolak berarti memutus persekutuan dan menurunkan Keandalan.", n, FACTIONS[o.against].name) };
   if (o.type === 'callToArms') return { title: T("Seruan Perang dari {0}", n), text: T("{0} menyerang sekutu kita, {1}. Menolak berarti memutus persekutuan.", FACTIONS[o.against].name, n) };
   return { title: T("Tawaran"), text: '' };
 }

@@ -1,20 +1,24 @@
 // Real-time battle simulation (no DOM). Units are blocks of soldiers with morale, fatigue and facing.
 import { T } from '../i18n/index.js';
-import { UNITS, RANGED, MOUNTED } from '../data/units.js';
+import { UNITS, RANGED, MOUNTED, LARGE } from '../data/units.js';
+import { FORMATIONS, MORALE, TIRE, DOCTRINES } from '../data/combat.js';
+import * as CM from './combat-math.js';
+import { setForm, formOf, shapeUnit, canMode, updateDoctrine, deployDoctrine, docBonus, docReload } from './formations.js';
+import { updateMorale, amokStart } from './morale.js';
 import * as TR from './terrain.js';
+import { initSiege, updateSiege, resolveShots, siegeMove, orderPart, wayIn, spark, burntShare, gearCover } from './siege.js';
 import { makeRng, clamp } from '../core/util.js';
+import { advance, aboutFace, angDiff, turnTo } from './steering.js';
+import { BattleAI, pickDoctrine, autoModes } from './ai.js';
+export { BattleAI };
 import { factionMods } from '../data/factions.js';
 import { GEN_TRAITS, addFx } from '../data/traits.js';
 
 export const DT = 0.05;
-const K_MELEE = 0.05, K_RANGED = 0.2;
 const SPACING = { foot: [6, 6], horse: [9, 11], ele: [22, 26], gun: [28, 24] };
-const TURN_RATE = { foot: 2.2, horse: 2.8, ele: 1.5, gun: 0.9 };
-const ACCEL = { foot: 28, horse: 40, ele: 18, gun: 12 };
 const TAU = Math.PI * 2;
-const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 
-let UID = 1;
+const cross = (x0, y0, x1, y1, [a, b, c, d]) => { const s = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px); return s(x0, y0, x1, y1, a, b) * s(x0, y0, x1, y1, c, d) < 0 && s(a, b, c, d, x0, y0) * s(a, b, c, d, x1, y1) < 0; };
 export class BattleSim {
   constructor(setup) {
     this.T = setup.T;
@@ -32,7 +36,9 @@ export class BattleSim {
       if (sd.traits?.includes('army')) sd.fx.mor = (sd.fx.mor || 0) + 6;
     }
     for (const sd of this.sides) for (const u of sd.units) this.addUnit(sd.index, u);
+    for (const sd of this.sides) { sd.culture = this.units.find(u => u.side === sd.index && u.isGen)?.def.culture || this.units.find(u => u.side === sd.index)?.def.culture; if (!sd.isPlayer) sd.doctrine = pickDoctrine(this, sd.index); }
     for (const sd of this.sides) this.autoDeploy(sd.index);
+    this.siege = null; if (this.T.town) initSiege(this, setup.siege);
     for (const sd of this.sides) if (!sd.isPlayer) sd.aiCtl = new BattleAI(this, sd.index);
   }
 
@@ -50,31 +56,40 @@ export class BattleSim {
     const atkFx = (fx.atk || 0) + (infantry ? fx.infAtk || 0 : 0) + (mounted ? fx.cavAtk || 0 : 0) + (src.general ? fx.bodyguard || 0 : 0) + (vsRebels ? fx.rebelAtk || 0 : 0);
     const accFx = 1 + (fx.acc || 0) + (def.cls === 'gun' ? fx.gunAcc || 0 : 0) + (def.cls === 'harcher' ? fx.harcherAcc || 0 : 0);
     const u = {
-      id: UID++, side, def, cls: def.cls, mount, src, isGen: !!src.general, name: src.general ? `${def.name} (${src.genName || T("Panglima")})` : def.name,
-      men, startMen: men, maxMen: def.men, xp: src.xp || 0, stars: src.stars || 0,
+      id: this.units.length + 1, side, def, cls: def.cls, mount, src, isGen: !!src.general, name: src.general ? `${def.name} (${src.genName || T("Panglima")})` : def.name,
+      men, startMen: men, maxMen: def.men, xp: src.xp || 0, stars: src.stars || 0, engagedAt: 0,
       atk: def.atk + (src.xp || 0) * 3 + atkFx, defn: def.def + (src.xp || 0) * 3 + (fx.def || 0), arm, mor,
       chg: def.chg + (mounted ? fx.chg || 0 : 0), accMul: accFx, dmgMul: def.cls === 'art' || def.cls === 'rocket' ? 1 + (fx.siegeDmg || 0) : 1,
       x: 0, y: 0, a: side === 0 ? -Math.PI / 2 : Math.PI / 2, files: 1, ranks: 1, sx, sy,
       path: [], destA: null, run: false, order: null, fireAtWill: true,
-      state: 'ready', morale: mor, shock: 0, recentLoss: 0, fatigue: 0, engaged: [], meleeTarget: null,
-      ammo: def.ammo || 0, reload: 1 + this.rng() * 2, rangedTarget: null, chargeT: 0, speedNow: 0, wasEngaged: false,
-      routCount: 0, rallyTimer: 0, panicT: 0, killAcc: 0, hpAcc: 0, inTown: false, kills: 0,
+      state: 'ready', morale: mor, shock: 0, recentLoss: 0, fatigue: 0, engaged: [], meleeTarget: null, breakT: 0, repathT: 0, dealt: 0, taken: 0, flankedT: 0, rearT: 0, // morale.js
+      base: [sx, sy], form: 'line', formT: 0, skirmish: !!sd.isPlayer && !!def.range && mount !== 'gun', guard: false, stillT: 0, wear: 0, down: 0, swing: 0, chargePow: 0,
+      ammo: def.ammo || 0, reload: 1 + this.rng() * 2, rangedTarget: null, chargeT: 99, speedNow: 0, wasEngaged: false,
+      routCount: 0, rallyTimer: 0, panicT: 0, inTown: false, kills: 0,
       soldiers: [], slotMap: [], reflowT: 0, selected: false, aiHold: false, lastHitT: -99, px: 0, py: 0, pa: 0,
     };
     if (def.cls === 'rocket' || def.cls === 'art') u.guns = Math.max(1, Math.ceil(men / (def.crewPer || 8)));
     this.setFiles(u, def.files || 20);
-    for (let i = 0; i < u.men; i++) u.soldiers.push({ x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, alive: true, slot: i, jx: (this.rng() - 0.5) * sx * 0.3, jy: (this.rng() - 0.5) * sy * 0.3, ph: this.rng() * 6, h: u.a, wp: this.rng() * 6, lunge: 0, tempo: 3.5 + this.rng() * 2.5 });
+    for (let i = 0; i < u.men; i++) u.soldiers.push({ x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, alive: true, hp: def.hp, slot: i, jx: (this.rng() - 0.5) * sx * 0.3, jy: (this.rng() - 0.5) * sy * 0.3, ph: this.rng() * 6, h: u.a, wp: this.rng() * 6, lunge: 0, tempo: 3.5 + this.rng() * 2.5 });
     this.assignSlots(u);
     this.units.push(u);
     return u;
   }
 
-  setFiles(u, files) {
-    const n = u.mount === 'gun' ? (u.guns || 1) : u.men;
+  // The frontage the commander wants; refile() may narrow it for a while at a gate or ford.
+  setFiles(u, files) { this.refile(u, files); u.wantFiles = u.files; }
+  refile(u, files) {
+    const old = u.files, n = u.mount === 'gun' ? (u.guns || 1) : u.men;
     u.files = clamp(Math.round(files), 1, Math.max(1, n));
     u.ranks = Math.max(1, Math.ceil(n / u.files));
     u.w = u.files * u.sx; u.d = u.ranks * u.sy;
-    if (u.soldiers.length) this.assignSlots(u);
+    if (!u.soldiers.length || u.mount === 'gun') return;
+    if (old === u.files) { this.assignSlots(u); shapeUnit(u); return; }
+    // every man keeps his place from left to right: the old files are poured into the new ones
+    const alive = u.soldiers.filter(s => s.alive).sort((a, b) => a.slot % old - b.slot % old || a.slot - b.slot), F = u.files, rem = alive.length - (u.ranks - 1) * F;
+    u.slotMap = new Array(u.ranks * F).fill(null); let i = 0;
+    for (let c = 0; c < F; c++) for (let r = 0, m = c < rem ? u.ranks : u.ranks - 1; r < m; r++) { const s = alive[i++]; s.slot = r * F + c; u.slotMap[s.slot] = s; }
+    shapeUnit(u);
   }
   // Soldiers keep a stable place in the block; the dead are replaced by the man behind them.
   assignSlots(u) {
@@ -103,9 +118,10 @@ export class BattleSim {
       if (old < R * F) holes.push(old);
     }
     map.length = R * F;
-    u.ranks = R; u.d = R * u.sy;
+    u.ranks = R; u.d = R * u.sy; if (u.form !== 'line') shapeUnit(u);
   }
   slotPos(u, j) {
+    if (u.shape && j * 2 < u.shape.length) { const f = u.shape[j * 2], l = u.shape[j * 2 + 1], c = Math.cos(u.a), s = Math.sin(u.a); return [u.x + c * f - s * l, u.y + s * f + c * l]; }
     const file = j % u.files, rank = Math.floor(j / u.files);
     const ox = (file - (u.files - 1) / 2) * u.sx, oy = (rank - (u.ranks - 1) / 2) * u.sy;
     const fx = Math.cos(u.a), fy = Math.sin(u.a);
@@ -138,15 +154,16 @@ export class BattleSim {
     return side === 0 ? { x0: 120, y0: TR.BH - 430, x1: TR.BW - 120, y1: TR.BH - 70 } : { x0: 120, y0: 70, x1: TR.BW - 120, y1: 430 };
   }
   autoDeploy(side) {
-    const us = this.units.filter(u => u.side === side);
+    const us = this.units.filter(u => u.side === side && !u.src.rear);
     const z = this.deployZone(side);
     const facing = side === 0 ? -Math.PI / 2 : Math.PI / 2;
     const fwd = side === 0 ? -1 : 1; // world y direction toward enemy
     const cx = (z.x0 + z.x1) / 2;
     const cy = side === 1 && this.T.town ? this.T.town.y + this.T.town.h - 110 : (side === 0 ? TR.BH - 230 : 230);
-    const rows = { ranged: [], melee: [], cav: [], back: [], gen: [] };
+    const rows = { ranged: [], melee: [], cav: [], back: [], gen: [], guns: [] };
     for (const u of us) {
       if (u.isGen) rows.gen.push(u);
+      else if (u.cls === 'art' && u.def.arc === 'flat') rows.guns.push(u); // cannon need a clear line: at both ends of the foot
       else if (u.cls === 'art' || u.cls === 'rocket') rows.back.push(u);
       else if (MOUNTED.has(u.cls)) rows.cav.push(u);
       else if (RANGED.has(u.cls)) rows.ranged.push(u);
@@ -161,7 +178,7 @@ export class BattleSim {
       for (const u of all) { u.x = x + u.w / 2; u.y = cy + yOff * -fwd; u.a = facing; x += u.w + gap; }
     };
     const cavL = rows.cav.filter((_, i) => i % 2 === 0), cavR = rows.cav.filter((_, i) => i % 2 === 1);
-    place(rows.melee, 0, cavL, cavR);
+    place(rows.melee, 0, [...cavL, ...rows.guns.filter((_, i) => i % 2 === 0)], [...rows.guns.filter((_, i) => i % 2 === 1), ...cavR]);
     place(rows.ranged, -48);
     if (!rows.melee.length && rows.cav.length && !rows.ranged.length) place(rows.cav, 0);
     place(rows.back, 62);
@@ -171,7 +188,19 @@ export class BattleSim {
       u.inTown = TR.insideTown(this.T, u.x, u.y);
       this.snapSoldiers(u);
     }
+    deployDoctrine(this, side); this.deployRear();
   }
+  // A garrison that joins the battle comes from behind the besiegers, from both corners, wherever there is room.
+  deployRear() {
+    const done = this.units.filter(u => !u.src.rear), rear = this.units.filter(u => u.src.rear); let n = 0;
+    for (const u of rear) {
+      const r = Math.max(u.w, u.d) / 2 + 8;
+      for (let k = 0; k < 160; k++) { const l = (n + k) % 2 ? 1 : -1, i = k >> 1, x = TR.BW / 2 + l * (TR.BW / 2 - r - 20 - Math.floor(i / 10) * 100), y = r + 10 + (i % 10) * 62; if (k < 159 && done.some(o => Math.abs(o.x - x) < r + (o.src.rear ? Math.max(o.w, o.d) : o.w) / 2 && Math.abs(o.y - y) < r + (o.src.rear ? Math.max(o.w, o.d) : o.d) / 2)) continue; u.x = x; u.y = y; u.a = l > 0 ? Math.PI * 0.75 : Math.PI * 0.25; break; }
+      n++; done.push(u); u.inTown = false; this.snapSoldiers(u);
+    }
+  }
+  // The doctrine is chosen before the battle; the army lines up in its shape at once.
+  setDoctrine(side, key) { if (this.phase !== 'deploy' || (key && !DOCTRINES[key]?.cultures.includes(this.sides[side].culture))) return false; this.sides[side].doctrine = key || null; this.autoDeploy(side); return true; }
   begin() {
     this.phase = 'battle'; this.say(T("Pertempuran dimulai!")); this.ev({ t: 'begin' });
     // a feared commander shakes the enemy before contact
@@ -183,24 +212,33 @@ export class BattleSim {
     if (!this.alive(u) || u.state !== 'ready') return;
     x = clamp(x, 20, TR.BW - 20); y = clamp(y, 20, TR.BH - 20);
     if (this.phase === 'deploy') {
+      if (u.src.rear) return; // they are on the far side of the enemy
       const z = this.deployZone(u.side);
       u.x = clamp(x, z.x0 + u.w / 2, z.x1 - u.w / 2); u.y = clamp(y, z.y0 + u.d / 2, z.y1 - u.d / 2);
       if (a !== null) u.a = a; this.snapSoldiers(u); return;
     }
+    if (FORMATIONS[u.form].still) setForm(this, u, 'line'); // a square cannot march: it opens first
+    u.kite = 0; u.back = null;
     // riders may break off a melee to reposition (the infantry cannot)
     u.order = { type: 'move', disengage: u.engaged.length > 0 && u.mount === 'horse' };
-    u.path = TR.planPath(this.T, u.x, u.y, x, y);
+    u.path = TR.planPath(this.T, u.x, u.y, x, y, u.side === 1);
     u.destA = a;
     if (run !== undefined) u.run = run;
   }
   orderAttack(u, target, run = undefined) {
     if (!this.alive(u) || u.state !== 'ready' || !this.alive(target)) return;
     if (this.phase === 'deploy') return;
+    if (FORMATIONS[u.form].still) setForm(this, u, 'line');
+    u.kite = 0; u.back = null;
     u.order = { type: 'attack', target };
     u.path = []; u.repathT = 0; u.destA = null;
     if (run !== undefined) u.run = run;
   }
-  orderHalt(u) { u.order = null; u.path = []; u.destA = null; }
+  // Attack a wall, gate or tower: storming, breaking or bombarding, whatever the unit is able to do.
+  orderPart(u, part, run) { return orderPart(this, u, part, run); }
+  orderForm(u, f) { return this.alive(u) && setForm(this, u, f); }
+  orderMode(u, m, on) { if (!canMode(u, m)) return false; u[m] = !!on; return true; }
+  orderHalt(u) { u.order = null; u.path = []; u.destA = null; u.kite = 0; u.back = null; }
   alive(u) { return u && u.state !== 'gone' && u.men > 0; }
   active(u) { return u.state === 'ready' && u.men > 0; }
   say(text, side = null) { this.messages.push({ t: this.time, text, side }); if (this.messages.length > 30) this.messages.shift(); }
@@ -213,13 +251,15 @@ export class BattleSim {
       u.px = u.x; u.py = u.y; u.pa = u.a;
       for (const s of u.soldiers) if (s.alive) { s.px = s.x; s.py = s.y; }
     }
-    for (const sd of this.sides) sd.aiCtl?.update(DT);
+    for (const sd of this.sides) { sd.aiCtl?.update(DT); updateDoctrine(this, sd.index, DT); }
+    autoModes(this, DT);
     this.contacts();
     for (const u of this.units) if (u.state !== 'gone') this.moveUnit(u);
     this.melee();
     this.ranged();
     this.resolvePending();
-    this.morale();
+    if (this.siege) { resolveShots(this); updateSiege(this); }
+    updateMorale(this);
     for (const u of this.units) this.updateSoldiers(u);
     this.checkEnd();
   }
@@ -240,50 +280,59 @@ export class BattleSim {
   }
   contacts() {
     const us = this.units;
-    for (const u of us) { u.wasEngaged = u.engaged.length > 0; u.engaged = []; }
+    for (const u of us) { u.wasEngaged = u.engaged.length > 0; u.lastFoes = u.engaged; u.engaged = []; }
     for (let i = 0; i < us.length; i++) {
       const a = us[i]; if (a.state === 'gone' || a.state === 'shattered' && a.men <= 0) continue;
       for (let j = i + 1; j < us.length; j++) {
         const b = us[j]; if (b.side === a.side || b.state === 'gone') continue;
         const r = (Math.max(a.w, a.d) + Math.max(b.w, b.d)) / 2 + 8;
         if (Math.abs(a.x - b.x) > r || Math.abs(a.y - b.y) > r) continue;
-        if (this.overlap(a, b)) { a.engaged.push(b); b.engaged.push(a); }
+        if (this.siege && !a.climb && !b.climb && this.T.wallSegs.some(w => cross(a.x, a.y, b.x, b.y, w))) continue; // a wall between them
+        if (this.overlap(a, b, a.lastFoes.includes(b) && !(a.path.length && a.order?.type === 'move') && !(b.path.length && b.order?.type === 'move') ? 9 : 3)) { // a fight that has begun does not flicker while the blocks turn
+          a.engaged.push(b); b.engaged.push(a); }
       }
     }
     // charges on first contact
     for (const u of us) {
-      if (!this.active(u) || !u.engaged.length || u.wasEngaged) continue;
+      if (!u.engaged.length || u.wasEngaged) continue; u.engagedAt = this.time; if (!this.active(u)) continue;
       const tgt = u.engaged.reduce((best, e) => !best || this.d2(u, e) < this.d2(u, best) ? e : best, null);
       this.ev({ t: 'clash', x: (u.x + tgt.x) / 2, y: (u.y + tgt.y) / 2, side: u.side, mount: u.mount });
-      const runSpd = u.def.spd;
-      if (u.chg >= 10 && u.speedNow > runSpd * 0.6) this.charge(u, tgt);
+      if (u.chg + docBonus(this, u, 'chg') >= 10 && u.speedNow > u.def.spd * 0.6) this.charge(u, tgt);
     }
   }
   d2(a, b) { return (a.x - b.x) ** 2 + (a.y - b.y) ** 2; }
-  blocked(x0, y0, x1, y1) {
-    return TR.isBlocked(this.T, x1, y1) && !TR.isBlocked(this.T, x0, y0);
+  blocked(x0, y0, x1, y1, u) {
+    const own = u?.side === 1; return TR.isBlocked(this.T, x1, y1, own) && !TR.isBlocked(this.T, x0, y0, own);
   }
   facingSide(target, attacker) {
-    const fx = Math.cos(target.a), fy = Math.sin(target.a);
-    const dx = attacker.x - target.x, dy = attacker.y - target.y; const L = Math.hypot(dx, dy) || 1;
-    const c = (fx * dx + fy * dy) / L;
-    return c > 0.42 ? 'front' : c < -0.42 ? 'rear' : 'flank';
+    // measured between the outlines of both blocks: a wide line that is struck near its end is still struck in front
+    const fx = Math.cos(target.a), fy = Math.sin(target.a), dx = attacker.x - target.x, dy = attacker.y - target.y, f = fx * dx + fy * dy, l = -fy * dx + fx * dy;
+    const c = attacker.w ? Math.abs(Math.cos(attacker.a - target.a)) : 0, s = attacker.w ? Math.sqrt(1 - c * c) : 0, w = attacker.w || 0, d = attacker.d || 0;
+    if (Math.abs(f) - target.d / 2 - (d * c + w * s) / 2 >= Math.abs(l) - target.w / 2 - (w * c + d * s) / 2) return f >= 0 ? 'front' : 'rear';
+    return 'flank';
+  }
+  sideOf(t, u) { return formOf(t).around ? 'front' : this.facingSide(t, u); }
+  armorOf(u) { return u.arm * (1 - u.wear) * CM.fatigueOf(u.fatigue).arm; }
+  // How firmly spears (or a square) stand against a charge from u right now; 0 when they are moving or hit elsewhere.
+  braceAgainst(t, u) {
+    if (t.state !== 'ready' || this.sideOf(t, u) !== 'front' || t.engaged.some(e => e !== u && e.engagedAt < this.time - 2)) return 0;
+    return CM.braceOf(t.cls === 'spear' || t.form === 'square', t.stillT, formOf(t).brace || 1, t.ranks);
   }
   charge(u, t) {
-    const side = this.facingSide(t, u);
-    const braced = t.cls === 'spear' && side === 'front' && t.state === 'ready' && (MOUNTED.has(u.cls) || u.cls === 'ele' || u.cls === 'gen');
-    let mult = braced ? 0.2 : side === 'rear' ? 1.5 : side === 'flank' ? 1.25 : 1;
-    if (TR.inForest(this.T, t.x, t.y) || TR.inMarsh(this.T, t.x, t.y)) mult *= 0.5;
-    if (t.inTown && !u.inTown) mult *= 0.6;
-    u.chargeT = 3.5;
-    const armRed = clamp(t.arm / 100 * (1 - u.def.ap), 0, 0.85) * 0.7;
-    const front = u.mount === 'ele' ? u.men * 6 : Math.min(u.men, u.files * 1.5);
-    const impact = front * u.chg / 100 * 0.32 * (1 - armRed) * mult;
-    this.inflict(t, impact, u);
-    t.shock += u.chg / 5 * mult;
-    if (braced) { this.inflict(u, u.men * 0.06 * (u.mount === 'ele' ? 0.3 : 1) * 4, t); u.shock += 8; }
-    if (u.side === 0 || u.side === 1) this.effects.push({ kind: 'dust', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, t: this.time, r: 30 });
-    this.ev({ t: 'charge', x: u.x, y: u.y, side: u.side, mount: u.mount, braced });
+    const side = this.sideOf(t, u), brace = this.braceAgainst(t, u), big = LARGE.has(u.mount), rough = TR.inForest(this.T, t.x, t.y) || TR.inMarsh(this.T, t.x, t.y);
+    let pow = CM.fatigueOf(u.fatigue).chg * (formOf(u).chg || 1) * (formOf(t).chgIn || 1); if (rough) pow *= 0.4; if (t.inTown && !u.inTown) pow *= 0.6;
+    const hitPow = pow * (brace ? Math.max(0, 1 - brace * 0.8) : 1), chg = u.chg + docBonus(this, u, 'chg');
+    u.chargeT = 0; u.chargePow = brace ? (big ? 0 : pow * 0.4) : pow; // spears that stand ready take the whole bonus from riders
+    const p = CM.knockdown(u.def.mass, Math.min(1, u.speedNow / u.def.spd), t.def.mass, t.ranks, brace), front = u.mount === 'ele' ? u.men * 3 : Math.min(u.men, u.files * (u.mount === 'horse' ? 1.7 : 1)), arm = this.armorOf(t);
+    let fell = 0; for (let i = 0; i < front; i++) if (this.rng() < p) { fell++; this.strike(t, (u.def.dmg + chg * 1.4) * hitPow, u.def.ap, Math.min(0.6, u.def.leth * 3.5) * hitPow, arm, u, true); }
+    t.down = Math.min(0.8, t.down + fell / Math.max(6, t.files * 1.5));
+    t.shock += chg / 5 * hitPow * (side === 'rear' ? 1.8 : side === 'flank' ? 1.3 : 1);
+    if (brace && big) { // reflected: the riders run onto the points
+      const dmg = t.def.dmg + (t.def.vsLarge || 0) + chg * CM.reflect(brace) * 1.4, a = this.armorOf(u), n = u.mount === 'ele' ? t.files * 0.7 : front; for (let i = 0; i < n; i++) if (this.rng() < 0.42 * Math.min(1.5, brace)) this.strike(u, dmg, t.def.ap, t.def.leth * 6, a, t, true);
+      u.shock += 8 * brace;
+    }
+    this.effects.push({ kind: 'dust', x: (u.x + t.x) / 2, y: (u.y + t.y) / 2, t: this.time, r: 30 });
+    this.ev({ t: 'charge', x: u.x, y: u.y, side: u.side, mount: u.mount, braced: brace > 0 });
   }
 
   // ---------- movement ----------
@@ -291,23 +340,33 @@ export class BattleSim {
     const def = u.def;
     if (u.state === 'routing' || u.state === 'shattered') { this.flee(u); return; }
     if (u.panicT > 0) { this.amok(u); return; }
+    if (u.formT > 0) u.formT -= DT; u.down = Math.max(0, u.down - DT / 3.5); u.chargeT += DT;
+    u.stillT = u.path.length || u.speedNow > 4 ? 0 : u.stillT + DT;
+    const load = 0.8 + u.arm / 125, form = FORMATIONS[u.form], hot = this.T.type === 'gurun' ? TIRE.desert : 1, tire = v => { u.fatigue = clamp(u.fatigue + v * DT, 0, 1); }; if (form.run === false) u.run = false;
+    if (form.still) u.path = [];
+    if (u.climb || u.order?.part) { if (siegeMove(this, u)) return; }
     // attack order: chase target
     if (u.order?.type === 'attack') {
       const t = u.order.target;
       if (!this.alive(t) || t.state === 'gone' || (t.state !== 'ready' && t.state !== 'routing')) { u.order = null; u.path = []; }
       else {
         const dist = Math.sqrt(this.d2(u, t));
+        if (this.siege && u.side === 0 && u.mount !== 'gun' && !(RANGED.has(u.cls) && u.ammo > 0) && !u.engaged.length && (u.wayT = (u.wayT || 0) - DT) <= 0) { // the target stands behind walls: open a way first
+          u.wayT = 0.7; if (!TR.connected(this.T, u.x, u.y, t.x, t.y)) { const p = wayIn(this, u, t.x, t.y); if (p && orderPart(this, u, p)) { u.order.then = t; return; } }
+        }
         if (RANGED.has(u.cls) && def.range && u.ammo > 0) {
-          if (dist < this.rangeOf(u) * 0.95) u.path = [];
-          else if ((u.repathT -= DT) <= 0) { u.repathT = 0.6; u.path = TR.planPath(this.T, u.x, u.y, t.x, t.y); }
-        } else if (!u.engaged.includes(t) && (u.repathT -= DT) <= 0) {
+          if (dist < this.rangeOf(u) * 0.95 && this.clearShot(u, t)) u.path = [];
+          else if (u.mount === 'gun' && dist < this.rangeOf(u) * 0.95) u.path = []; // cannon wait for a clear line instead of rolling into the melee
+          else if ((u.repathT -= DT) <= 0) { u.repathT = 0.6; u.path = TR.planPath(this.T, u.x, u.y, t.x, t.y, u.side === 1); }
+        } else if (!u.engaged.includes(t) && dist < 170 && u.fatigue < 0.9 && !u.engaged.length && form.run !== false && !this.sides[u.side].aiCtl) u.run = true; // the last stretch of an attack is always a charge
+        if (!(RANGED.has(u.cls) && def.range && u.ammo > 0) && !u.engaged.includes(t) && (u.repathT -= DT) <= 0) {
           u.repathT = 0.4;
           let tx = t.x, ty = t.y;
           if (MOUNTED.has(u.cls) && dist > 140) { // cavalry swings toward the flank/rear
             const side = this.facingSide(t, u);
             if (side === 'front' && t.engaged.length) { tx = t.x - Math.cos(t.a) * (t.d / 2 + 50); ty = t.y - Math.sin(t.a) * (t.d / 2 + 50); }
           }
-          u.path = TR.planPath(this.T, u.x, u.y, tx, ty);
+          u.path = TR.planPath(this.T, u.x, u.y, tx, ty, u.side === 1);
         }
       }
     }
@@ -316,61 +375,36 @@ export class BattleSim {
       const t = u.meleeTarget || u.engaged[0];
       const want = Math.atan2(t.y - u.y, t.x - u.x);
       if (!(u.order?.type === 'move' && u.order.disengage)) {
-        u.a += clamp(angDiff(u.a, want), -0.4 * DT, 0.4 * DT);
-        u.speedNow = 0; u.fatigue = Math.min(1, u.fatigue + 0.012 * DT);
+        u.a += clamp(angDiff(u.a, want), -0.3 * DT, 0.3 * DT);
+        u.speedNow = 0; tire(TIRE.fight * load * hot);
         return;
       }
     }
     if (!u.path.length) {
       u.speedNow *= 0.8;
-      if (u.destA !== null) { const d = angDiff(u.a, u.destA); u.a += clamp(d, -TURN_RATE[u.mount] * DT, TURN_RATE[u.mount] * DT); if (Math.abs(d) < 0.02) u.destA = null; }
+      if (u.aboutT > 0) u.aboutT -= DT;
+      else if (u.destA !== null) { if (Math.abs(angDiff(u.a, u.destA)) > 2.15) aboutFace(this, u); else if (Math.abs(turnTo(u, u.destA, DT)) < 0.02) u.destA = null; }
       // ranged: turn toward target
-      if (u.rangedTarget && RANGED.has(u.cls)) { const want = Math.atan2(u.rangedTarget.y - u.y, u.rangedTarget.x - u.x); u.a += clamp(angDiff(u.a, want), -TURN_RATE[u.mount] * DT, TURN_RATE[u.mount] * DT); }
-      u.fatigue = Math.max(0, u.fatigue - 0.01 * DT);
+      if (u.rangedTarget && RANGED.has(u.cls)) { const want = Math.atan2(u.rangedTarget.y - u.y, u.rangedTarget.x - u.x); turnTo(u, want, DT); }
+      tire(u.rangedTarget ? TIRE.shoot : TIRE.rest);
       if (u.order?.type === 'move') u.order = null;
       return;
     }
-    const [wx, wy] = u.path[0];
-    const dx = wx - u.x, dy = wy - u.y, dist = Math.hypot(dx, dy);
-    if (dist < 5) { u.path.shift(); if (!u.path.length && u.order?.type === 'move') u.order = null; return; }
-    const want = Math.atan2(dy, dx);
-    const da = angDiff(u.a, want);
-    u.a += clamp(da, -TURN_RATE[u.mount] * DT, TURN_RATE[u.mount] * DT);
-    const turnSlow = Math.abs(da) > 1.0 ? 0.25 : 1 - Math.abs(da) * 0.4;
-    let spd = (u.run ? def.spd : def.spd * 0.55) * (1 - 0.35 * u.fatigue) * TR.speedMul(this.T, u.x, u.y, u.mount) * turnSlow;
-    const acc = ACCEL[u.mount];
-    if (u.order?.type !== 'attack') { // ease in to the final position
-      const fin = u.path[u.path.length - 1];
-      const rem = u.path.length === 1 ? dist : Math.hypot(fin[0] - u.x, fin[1] - u.y) + 0.0;
-      spd = Math.min(spd, Math.max(10, Math.sqrt(3 * acc * rem)));
-    }
-    u.speedNow += clamp(spd - u.speedNow, -acc * 2.5 * DT, acc * DT);
-    const step = Math.min(dist, Math.max(4, u.speedNow) * DT);
-    let nx = u.x + Math.cos(want) * step, ny = u.y + Math.sin(want) * step;
-    if (this.blocked(u.x, u.y, nx, ny)) {
-      if (!this.blocked(u.x, u.y, nx, u.y)) ny = u.y; else if (!this.blocked(u.x, u.y, u.x, ny)) nx = u.x;
-    }
-    if (this.blocked(u.x, u.y, nx, ny)) {
-      const fin = u.path[u.path.length - 1];
-      u.stuck = (u.stuck || 0) + 1;
-      u.path = TR.planPath(this.T, u.x, u.y, fin[0], fin[1]);
-      if (u.stuck > 40) { u.path = []; u.stuck = 0; }
-      u.speedNow = 0; return;
-    }
-    u.stuck = 0;
-    // avoid walking through enemies (contact handled by engagement), soft-avoid friends
-    u.x = nx; u.y = ny;
+    advance(this, u, DT);
     u.inTown = TR.insideTown(this.T, u.x, u.y);
-    if (u.run) u.fatigue = Math.min(1, u.fatigue + (u.mount === 'horse' ? 0.008 : 0.013) * DT);
-    else u.fatigue = Math.max(0, u.fatigue - 0.004 * DT);
+    if (u.run) tire((u.mount === 'horse' ? TIRE.ride : TIRE.run) * load * hot * (TR.inMarsh(this.T, u.x, u.y) ? TIRE.mud : 1) * (TR.elevation(this.T, u.x + Math.cos(u.a) * 20, u.y + Math.sin(u.a) * 20) > TR.elevation(this.T, u.x, u.y) + 0.02 ? TIRE.climb : 1));
+    else tire(TIRE.walk);
     for (const o of this.units) {
       if (o === u || o.side !== u.side || o.state !== 'ready' || o.path.length) continue;
       const r = Math.min(u.w, u.d, o.w, o.d) * 0.5 + 6;
       const ddx = u.x - o.x, ddy = u.y - o.y, dd = Math.hypot(ddx, ddy);
-      if (dd < r && dd > 0.1) { const px = u.x + ddx / dd * 0.6, py = u.y + ddy / dd * 0.6; if (!this.blocked(u.x, u.y, px, py)) { u.x = px; u.y = py; } }
+      if (dd < r && dd > 0.1) { const px = u.x + ddx / dd * 0.6, py = u.y + ddy / dd * 0.6; if (!this.blocked(u.x, u.y, px, py, u)) { u.x = px; u.y = py; } }
     }
   }
   flee(u) {
+    if (u.escape) { // around a wall, a river or rocks: follow the way out to its end
+      u.path = u.escape; u.run = true; advance(this, u, DT); u.escape = u.path.length ? u.path : null; u.path = []; if (u.x < 10 || u.x > TR.BW - 10 || u.y < 10 || u.y > TR.BH - 10) this.leave(u); return;
+    }
     // run away from the nearest enemies toward the own map edge
     let ex = 0, ey = 0, n = 0;
     for (const e of this.units) if (e.side !== u.side && this.active(e) && this.d2(u, e) < 400 * 400) { ex += e.x; ey += e.y; n++; }
@@ -378,80 +412,87 @@ export class BattleSim {
     if (n) { dx = u.x - ex / n; dy = u.y - ey / n; } else { dx = 0; dy = u.side === 0 ? 1 : -1; }
     dy += (u.side === 0 ? 1 : -1) * 0.8 * Math.hypot(dx, dy);
     const L = Math.hypot(dx, dy) || 1; dx /= L; dy /= L;
-    const want = Math.atan2(dy, dx); u.a += clamp(angDiff(u.a, want), -3 * DT, 3 * DT);
+    const want = Math.atan2(dy, dx); if (Math.abs(angDiff(u.a, want)) > 2.15) aboutFace(this, u); u.a += clamp(angDiff(u.a, want), -3 * DT, 3 * DT);
     const spd = u.def.spd * 1.05 * TR.speedMul(this.T, u.x, u.y, u.mount) * (u.engaged.length ? 0.5 : 1);
     let nx = u.x + Math.cos(u.a) * spd * DT, ny = u.y + Math.sin(u.a) * spd * DT;
-    if (this.blocked(u.x, u.y, nx, ny)) {
-      // slide along the obstacle toward the nearest ford or gate
-      const way = TR.planPath(this.T, u.x, u.y, u.x, u.side === 0 ? TR.BH : 0)[0];
-      const wx = way[0] - u.x, wy = way[1] - u.y, wl = Math.hypot(wx, wy) || 1;
-      nx = u.x + wx / wl * spd * DT; ny = u.y + wy / wl * spd * DT;
-      if (this.blocked(u.x, u.y, nx, ny)) { nx = u.x; ny = u.y; }
+    if (this.blocked(u.x, u.y, nx, ny, u)) {
+      u.escape = TR.planPath(this.T, u.x, u.y, u.x, u.side === 0 ? TR.BH - 8 : 8, u.side === 1); nx = u.x; ny = u.y;
     }
     u.x = nx; u.y = ny; u.speedNow = spd;
-    if (u.x < 5 || u.x > TR.BW - 5 || u.y < 5 || u.y > TR.BH - 5) { u.state = 'gone'; u.escaped = true; u.selected = false; this.say(T("{0} melarikan diri dari medan perang.", u.name), u.side); }
+    if (u.x < 5 || u.x > TR.BW - 5 || u.y < 5 || u.y > TR.BH - 5) this.leave(u);
   }
+  leave(u) { u.state = 'gone'; u.escaped = true; u.selected = false; this.say(T("{0} melarikan diri dari medan perang.", u.name), u.side); }
   amok(u) {
     u.panicT -= DT;
     if (!u.amokA || this.rng() < 0.02) u.amokA = this.rng() * TAU;
     u.a += clamp(angDiff(u.a, u.amokA), -2 * DT, 2 * DT);
     const spd = u.def.spd;
     const nx = u.x + Math.cos(u.a) * spd * DT, ny = u.y + Math.sin(u.a) * spd * DT;
-    if (nx < 30 || nx > TR.BW - 30 || ny < 30 || ny > TR.BH - 30 || this.blocked(u.x, u.y, nx, ny)) u.amokA += Math.PI;
+    if (nx < 30 || nx > TR.BW - 30 || ny < 30 || ny > TR.BH - 30 || this.blocked(u.x, u.y, nx, ny, u)) u.amokA += Math.PI;
     else { u.x = nx; u.y = ny; }
     // trample anyone nearby, friend or foe
     for (const o of this.units) {
       if (o === u || o.state === 'gone') continue;
-      if (this.d2(u, o) < (Math.max(o.w, o.d) / 2 + 16) ** 2) { this.inflict(o, 0.9 * u.men * DT * 2, u); o.shock += 4 * DT; }
+      if (this.d2(u, o) < (Math.max(o.w, o.d) / 2 + 16) ** 2) { u.swing += u.men * DT * 1.6; const a = this.armorOf(o); while (u.swing >= 1) { u.swing--; this.strike(o, u.def.dmg, u.def.ap, u.def.leth, a, u, true); } o.shock += 4 * DT; }
     }
     if (u.panicT <= 0) { u.shock = 0; }
   }
 
   // ---------- combat ----------
+  // One blow or missile that found its mark: wounds or kills one man. front: the victim stands in the front ranks.
+  strike(t, dmg, ap, leth, armor, src, front) {
+    if (t.state === 'gone' || t.men <= 0) return false;
+    const map = t.mount === 'gun' ? t.soldiers : t.slotMap, n = map.length, reach = front && t.mount !== 'gun' ? Math.min(n, t.files * 2) : n; let j = -1;
+    for (let k = 0; k < 6 && j < 0; k++) { const r = this.rng(), c = Math.floor((front ? r * r : r) * reach); if (map[c]?.alive) j = c; }
+    if (j < 0) j = map.findIndex(x => x?.alive); if (j < 0) return false;
+    const s = map[j], d = CM.damage(dmg, ap, armor, this.rng());
+    t.wear = Math.min(CM.WEAR_MAX, t.wear + CM.wear(dmg, t.men * (t.mount === 'ele' ? 12 : 1)));
+    if (this.rng() >= CM.lethality(leth, armor, t.mount) && (s.hp -= d) > 0) return false;
+    this.fell(t, j, src); return true;
+  }
   melee() {
     for (const u of this.units) {
-      if (!u.engaged.length || u.state === 'gone') continue;
-      if (u.state !== 'ready') continue; // routing units don't fight back
+      if (!u.engaged.length || u.state !== 'ready' || u.panicT > 0) continue; // routing units don't fight back
       let t = u.order?.type === 'attack' && u.engaged.includes(u.order.target) ? u.order.target : null;
       if (!t) t = u.engaged.reduce((b, e) => !b || this.d2(u, e) < this.d2(u, b) ? e : b, null);
-      u.meleeTarget = t;
-      const side = this.facingSide(t, u);
-      let atk = u.atk + u.stars * 2 + (u.chargeT > 0 ? u.chg * 0.45 * (u.chargeT / 3.5) : 0) - u.fatigue * 8;
-      if (u.def.antiCav && (MOUNTED.has(t.cls) || t.cls === 'gen' && t.mount === 'horse' || t.cls === 'ele')) atk += u.def.antiCav;
-      let def = t.defn - t.fatigue * 10 + (t.state === 'routing' || t.state === 'shattered' ? -30 : 0);
-      if (t.inTown && !u.inTown) def += (8 + 4 * (this.T.town?.level || 0)) * (1 + (this.sides[t.side].fx.wallHp || 0)) * (1 - 0.5 * (this.sides[u.side].fx.siegeDmg || 0));
-      if (TR.inForest(this.T, u.x, u.y)) atk += this.sides[u.side].fx.forestAtk || 0;
-      const eu = TR.elevation(this.T, u.x, u.y), et = TR.elevation(this.T, t.x, t.y);
-      atk += clamp((eu - et) * 14, -8, 8);
-      const hit = clamp(0.4 + (atk - def) / 100, 0.08, 0.92);
-      const armRed = clamp(t.arm / 100 * (1 - u.def.ap), 0, 0.85) * 0.75;
-      const flankMul = side === 'rear' ? 1.8 : side === 'flank' ? 1.4 : 1;
-      let front = u.mount === 'ele' ? u.men * (u.def.kill || 6) : u.mount === 'gun' ? u.men * 0.5 : Math.min(u.men, u.files * 1.6);
-      if (u.mount === 'horse') front = Math.min(u.men, u.files * 1.2) * 1.1;
-      if (t.state === 'routing' || t.state === 'shattered') front *= 1.6;
-      const kills = front * K_MELEE * hit * (1 - armRed) * flankMul * DT;
-      this.inflict(t, kills, u);
-      if (side !== 'front') t.flankedT = 1.0;
-      u.chargeT = Math.max(0, u.chargeT - DT);
+      u.meleeTarget = t; if (t.state === 'gone') continue;
+      const m = this.meleeOdds(u, t), run = t.state !== 'ready';
+      if (m.side !== 'front') { t.flankedT = 1; if (m.side === 'rear') t.rearT = 1; }
+      let front = u.mount === 'ele' ? u.men * u.def.sweep : u.mount === 'gun' ? u.men * 0.4 : Math.min(u.men, u.files * (u.mount === 'horse' ? 1.3 : 1.5)); if (run) front *= 0.9;
+      u.swing += front * (1 - u.down) * DT / u.def.every;
+      while (u.swing >= 1) { u.swing--; if (this.rng() < m.hit) this.strike(t, m.dmg, u.def.ap, u.def.leth, m.arm, u, true); }
     }
   }
-  rangeOf(u) { return (u.def.range || 0) * (this.fog ? 0.7 : 1) * (1 + clamp(TR.elevation(this.T, u.x, u.y) * 0.15, 0, 0.18)); }
+  // Everything that decides a melee between u and t now. The tooltip shows the same numbers.
+  meleeOdds(u, t) {
+    const side = this.sideOf(t, u), Fu = CM.fatigueOf(u.fatigue), Ft = CM.fatigueOf(t.fatigue), fu = formOf(u), ft = formOf(t), fxu = this.sides[u.side].fx, run = t.state !== 'ready';
+    const charge = (u.chg + docBonus(this, u, 'chg')) * u.chargePow * CM.chargeLeft(u.chargeT), plus = LARGE.has(t.mount) ? u.def.vsLarge || 0 : u.def.vsInf || 0;
+    let atk = (u.atk + u.stars * 2) * Fu.atk + (fu.atk || 0) + docBonus(this, u, 'atk') + charge + plus;
+    if (TR.inForest(this.T, u.x, u.y)) atk += fxu.forestAtk || 0; if (u.climb) atk -= 8;
+    atk += clamp((TR.elevation(this.T, u.x, u.y) - TR.elevation(this.T, t.x, t.y)) * 14, -8, 8);
+    let def = run ? 0 : (t.climb ? 0.7 : 1) * (t.defn * Ft.def + (side === 'front' ? ft.def || 0 : Math.min(0, ft.def || 0)) + docBonus(this, t, 'def')) * (1 - t.down * 0.5);
+    const Q = this.siege; if (Q && t.side === 1 && t.inTown && u.inTown && !run && Q.centre.own === 1) def += Q.streets; // the defenders know every street and yard
+    if (t.inTown && !u.inTown) def += (8 + 4 * (this.T.town?.level || 0)) * (1 + (this.sides[t.side].fx.wallHp || 0)) * (1 - 0.5 * (fxu.siegeDmg || 0));
+    return { side, charge, plus, atk, def, hit: CM.hitChance(atk, def, run ? 'rear' : side), dmg: u.def.dmg + plus + charge, arm: this.armorOf(t) };
+  }
+  rangeOf(u) { return (u.def.range || 0) * (this.fog ? 0.7 : 1) * (this.rain && !u.def.fire ? 0.85 : 1) * (1 + clamp(TR.elevation(this.T, u.x, u.y) * 0.15, 0, 0.18)); }
   ranged() {
     for (const u of this.units) {
       if (!this.active(u) || !u.def.range || u.ammo <= 0 || u.panicT > 0) { u.rangedTarget = null; continue; }
       if (u.engaged.length) { u.rangedTarget = null; continue; }
       const moving = u.path.length > 0;
       if (moving && u.cls !== 'harcher') { u.rangedTarget = null; continue; }
-      const R = this.rangeOf(u);
+      const R = this.rangeOf(u), flat = u.def.arc === 'flat'; u.noSight = false;
       let t = null;
       if (u.order?.type === 'attack' && this.alive(u.order.target) && u.order.target.state !== 'gone') t = u.order.target;
       if (t && this.d2(u, t) > R * R) t = null;
+      if (t && !this.clearShot(u, t)) { t = null; u.noSight = true; }
       if (!t && u.fireAtWill) {
         let bd = R * R;
         for (const e of this.units) {
           if (e.side === u.side || e.state === 'gone' || e.state === 'shattered') continue;
           if (e.engaged.some(x => x.side === u.side) && u.cls !== 'art') continue; // avoid hitting friends in melee
-          const d = this.d2(u, e); if (d < bd) { bd = d; t = e; }
+          const d = this.d2(u, e); if (d < bd) { if (flat && !this.clearShot(u, e)) { u.noSight = true; continue; } bd = d; t = e; }
         }
       }
       u.rangedTarget = t;
@@ -460,35 +501,47 @@ export class BattleSim {
       if (u.cls !== 'harcher' && Math.abs(angDiff(u.a, want)) > 1.0) continue; // horse archers shoot in any direction
       u.reload -= DT;
       if (u.reload > 0) continue;
-      u.reload = u.def.reload * (0.9 + this.rng() * 0.2);
+      u.reload = u.def.reload * CM.fatigueOf(u.fatigue).rel * docReload(this, u) * (0.9 + this.rng() * 0.2); u.noSight = false;
       this.fire(u, t);
     }
+  }
+  // Guns and cannon shoot flat: no hill, wall or friend may stand between. Bows and rockets arc over everything.
+  clearShot(u, t) {
+    if (u.def.arc !== 'flat') return true;
+    if (u.sightOf === t && this.time - u.sightT < 0.5) return u.sight;
+    u.sightOf = t; u.sightT = this.time; const dx = t.x - u.x, dy = t.y - u.y, L = Math.hypot(dx, dy) || 1, h0 = TR.elevation(this.T, u.x, u.y) + 0.06, h1 = TR.elevation(this.T, t.x, t.y) + 0.06; let ok = true;
+    for (let i = 1; i < 10 && ok; i++) { const k = i / 10; if (TR.elevation(this.T, u.x + dx * k, u.y + dy * k) > h0 + (h1 - h0) * k + 0.05) ok = false; }
+    if (ok && u.def.cls !== 'art') for (const w of this.T.wallSegs) if (cross(u.x, u.y, t.x, t.y, w)) { ok = false; break; } // cannon may batter the wall itself
+    for (const o of this.units) { // friends in the line of fire, unless the guns stand clearly above them
+      if (!ok) break; if (o === u || o === t || o.side !== u.side || o.state === 'gone') continue;
+      const ox = o.x - u.x, oy = o.y - u.y, along = (ox * dx + oy * dy) / L; if (along < u.d / 2 || along > L - t.d / 2) continue;
+      const c = Math.abs(Math.cos(o.a) * dx + Math.sin(o.a) * dy) / L, half = (o.w * c + o.d * (1 - c)) / 2; if (Math.abs(ox * dy - oy * dx) / L < half + Math.min(u.w, 60) * 0.15 && h0 + (h1 - h0) * along / L < TR.elevation(this.T, o.x, o.y) + 0.22) ok = false;
+    }
+    return u.sight = ok;
+  }
+  // Chance per shot, spread and number of shots for a volley of u at t. The tooltip shows the same numbers.
+  shotOdds(u, t) {
+    const def = u.def, dist = Math.sqrt(this.d2(u, t)), rise = TR.elevation(this.T, u.x, u.y) - TR.elevation(this.T, t.x, t.y), flat = def.arc === 'flat';
+    const r = CM.spread(def.calA, def.calD, def.acc * 100 * u.accMul * (u.cls === 'harcher' && u.path.length ? 0.75 : 1), dist);
+    const turned = Math.abs(Math.cos(Math.atan2(u.y - t.y, u.x - t.x) - t.a)), w = t.w * turned + t.d * (1 - turned), d = t.d * turned + t.w * (1 - turned);
+    let p = CM.shotChance(r, w, d, t.sx * (t.loose || 1) ** 0.4, t.sy * (t.loose || 1) ** 0.4, CM.BODY[t.mount], flat) * (formOf(t).arrows || 1) * (t.mount === 'gun' ? 1 : t.men / Math.max(1, t.files * t.ranks));
+    if (TR.inForest(this.T, t.x, t.y)) p *= 0.7;
+    if (t.mount === 'horse' && t.speedNow > 15) p *= 1 - 0.4 * Math.min(1, t.speedNow / 55); // riders on the move are hard to hit
+    else if (t.path.length) p *= 0.88;
+    if (t.inTown && !u.inTown) p *= 0.72; if (t.gear) p *= gearCover(t);
+    p *= 1 + clamp(rise * 0.3, -0.2, 0.25);
+    const block = def.cls !== 'art' && def.cls !== 'rocket' && t.def.shield && !(t.state !== 'ready') && this.sideOf(t, u) === 'front' ? Math.min(0.85, t.def.shield + (formOf(t).block || 0)) : 0;
+    return { p: Math.min(0.95, p), r, block, dist, shots: def.cls === 'art' ? Math.ceil(u.men / (def.crewPer || 8)) : def.cls === 'rocket' ? Math.round(def.shots * u.men / Math.max(1, u.maxMen)) : u.men };
   }
   fire(u, t) {
     const def = u.def;
     if (def.rainFail && this.rain && this.rng() < def.rainFail) { u.reload *= 0.6; if (this.rng() < 0.3) this.say(T("Mesiu {0} basah oleh hujan.", u.name), u.side); return; }
     u.ammo--;
-    const dist = Math.sqrt(this.d2(u, t));
-    const R = this.rangeOf(u);
-    let acc = def.acc * u.accMul * (1 - 0.45 * dist / R) * (u.cls === 'harcher' && u.path.length ? 0.8 : 1);
-    if (TR.inForest(this.T, t.x, t.y)) acc *= 0.6;
-    if (t.mount === 'horse' && t.speedNow > 15) acc *= 1 - 0.35 * Math.min(1, t.speedNow / 55); // riders on the move are hard to hit
-    if (t.path.length) acc *= 0.85;
-    if (this.rain && !def.fire) acc *= 0.85;
-    acc *= 1 + clamp((TR.elevation(this.T, u.x, u.y) - TR.elevation(this.T, t.x, t.y)) * 0.3, -0.2, 0.25);
-    if (t.inTown && !u.inTown) acc *= 0.75;
-    let shooters = u.men;
-    if (def.cls === 'art') shooters = Math.ceil(u.men / (def.crewPer || 8));
-    if (def.cls === 'rocket') shooters = def.shots * u.men / Math.max(1, u.maxMen);
-    const armRed = clamp(t.arm / 100 * (1 - (def.rap || 0)), 0, 0.85) * 0.8;
-    const sideHit = this.facingSide(t, u);
-    const shield = t.def.shield && sideHit === 'front' ? t.def.shield : 0;
-    let kills = shooters * acc * K_RANGED * (def.rdmg || 1) * u.dmgMul * (1 - armRed) * (1 - shield);
-    if (t.mount === 'ele') kills *= 0.8;
-    kills *= 0.7 + this.rng() * 0.6;
+    const o = this.shotOdds(u, t), dist = o.dist, shooters = o.shots;
+    const mate = t.engaged.find(x => x.side === u.side && x.state !== 'gone'); // shots into a melee also strike friends
     const speed = def.cls === 'gun' ? 900 : def.cls === 'art' ? 520 : def.cls === 'rocket' ? 300 : 380;
     const flight = dist / speed;
-    this.pending.push({ at: this.time + flight, target: t, kills, shock: def.shock || 0, fire: !!def.fire, src: u, splash: def.splash, kind: def.cls });
+    this.pending.push({ at: this.time + flight, target: t, mate, shots: o.shots, p: o.p, block: o.block, shock: def.shock || 0, fire: !!def.fire, src: u, splash: def.splash, kind: def.cls });
     this.ev({ t: 'volley', cls: def.cls, x: u.x, y: u.y, side: u.side, flight });
     // visuals
     const nVis = def.cls === 'art' ? shooters : def.cls === 'rocket' ? 24 : Math.min(26, Math.ceil(u.men / 4));
@@ -509,46 +562,26 @@ export class BattleSim {
     for (const p of this.pending) {
       if (p.at > now) { keep.push(p); continue; }
       const t = p.target; if (!t || t.state === 'gone') continue;
-      this.inflict(t, p.kills, p.src);
-      t.shock += p.shock;
+      const d = p.src.def, arm = this.armorOf(t), dmg = d.mdmg * (d.rdmg || 1) * p.src.dmgMul; let hits = 0; const mate = p.mate && p.mate.state !== 'gone' ? p.mate : null;
+      for (let i = 0; i < p.shots; i++) if (this.rng() < p.p && !(p.block && this.rng() < p.block)) { hits++; for (let k = 0; k < (d.bodies || 1); k++) this.strike(t, dmg, d.rap || 0, d.mleth, arm, p.src, false); } else if (mate && this.rng() < p.p * 0.35) this.strike(mate, dmg, d.rap || 0, d.mleth, this.armorOf(mate), null, false);
+      t.shock += p.shock * Math.min(1, 0.3 + hits / 12); if (p.fire && t.inTown && p.kind !== 'gun') spark(this, t.x, t.y, 0.3);
       this.ev({ t: 'impact', cls: p.kind, x: t.x, y: t.y, side: t.side });
-      if (p.fire && t.mount === 'ele' && t.state === 'ready' && this.rng() < 0.12 + p.shock * 0.02) { t.panicT = 7 + this.rng() * 5; this.say(T("{0} panik dan mengamuk!", t.name), t.side); this.ev({ t: 'elephant', x: t.x, y: t.y }); }
+      // elephants fear fire and explosions, also beside them
+      if (p.fire) for (const e of this.units) if (e.mount === 'ele' && e.state === 'ready' && e.panicT <= 0 && (e === t || (p.splash && this.d2(e, t) < 70 * 70)) && this.rng() < (e === t ? 0.12 + p.shock * 0.02 : 0.06) + e.shock * 0.004) amokStart(this, e);
       if (p.splash) { this.effects.push({ kind: 'blast', x: t.x + (this.rng() - 0.5) * t.w * 0.6, y: t.y + (this.rng() - 0.5) * t.d * 0.6, t: now, r: 22 }); }
     }
     this.pending = keep;
     this.projectiles = this.projectiles.filter(p => p.t1 > now - 0.05);
     this.effects = this.effects.filter(e => now - e.t < (e.kind === 'smoke' ? 5 : 1.2));
   }
-  inflict(t, kills, src) {
-    if (kills <= 0 || t.state === 'gone') return;
-    let n;
-    if (t.mount === 'ele' || (t.isGen && t.mount === 'ele')) {
-      t.hpAcc += kills / (t.def.hp || 12);
-      n = Math.floor(t.hpAcc); t.hpAcc -= n;
-    } else { t.killAcc += kills; n = Math.floor(t.killAcc); t.killAcc -= n; }
-    if (n <= 0) return;
-    n = Math.min(n, t.men);
-    t.men -= n; t.recentLoss += n / Math.max(1, t.startMen); t.lastHitT = this.time;
-    if (src) src.kills += n;
-    // remove soldiers, preferring the front ranks
-    let removed = 0;
-    const kill = s => { s.alive = false; removed++; this.corpses.push({ x: s.x, y: s.y, mount: t.mount, side: t.side, a: s.h, vx: s.vx, vy: s.vy, t: this.time }); };
-    if (t.mount === 'gun') {
-      const alive = []; for (let i = 0; i < t.soldiers.length; i++) if (t.soldiers[i].alive) alive.push(i);
-      while (removed < n && alive.length) { const pick = Math.floor(this.rng() * alive.length); kill(t.soldiers[alive[pick]]); alive.splice(pick, 1); }
-    } else {
-      const map = t.slotMap, F = t.files;
-      while (removed < n) {
-        let j = -1;
-        for (let tries = 0; tries < 6 && j < 0; tries++) { const c = Math.floor(this.rng() ** 2 * Math.min(map.length, F * 2)); if (map[c]) j = c; }
-        if (j < 0) j = map.findIndex(x => x);
-        if (j < 0) break;
-        kill(map[j]); map[j] = null;
-        let hole = j; // the man behind steps forward, and so on down the file
-        while (hole + F < map.length && map[hole + F]) { const b = map[hole + F]; map[hole] = b; b.slot = hole; map[hole + F] = null; hole += F; }
-      }
-    }
-    if (t.mount === 'gun') t.guns = Math.max(1, Math.ceil(t.men / (t.def.crewPer || 8)));
+  // Removes one man (or elephant) at place j of the unit's list; the man behind steps forward.
+  fell(t, j, src) {
+    const gun = t.mount === 'gun', map = gun ? t.soldiers : t.slotMap, s = map[j], F = t.files, worth = t.mount === 'ele' ? 8 : 1;
+    s.alive = false; t.men--; t.recentLoss += 1 / Math.max(1, t.startMen); t.lastHitT = this.time; t.taken += worth;
+    if (src) { src.kills++; src.dealt += worth; }
+    this.corpses.push({ x: s.x, y: s.y, unit: t.id, mount: t.mount, side: t.side, a: s.h, vx: s.vx, vy: s.vy, t: this.time });
+    if (gun) t.guns = Math.max(1, Math.ceil(t.men / (t.def.crewPer || 8)));
+    else { map[j] = null; let hole = j; while (hole + F < map.length && map[hole + F]) { const b = map[hole + F]; map[hole] = b; b.slot = hole; map[hole + F] = null; hole += F; } }
     t.reflowT = 0.6;
     if (t.men <= 0) {
       t.state = 'gone'; t.selected = false;
@@ -564,52 +597,12 @@ export class BattleSim {
     for (const u of this.units) if (u.side === g.side && u.state === 'ready') u.shock += 14;
   }
 
-  // ---------- morale ----------
-  morale() {
-    const gens = this.sides.map(sd => this.units.find(u => u.side === sd.index && u.isGen && u.state === 'ready'));
-    for (const u of this.units) {
-      if (u.state === 'gone') continue;
-      u.recentLoss = Math.max(0, u.recentLoss - u.recentLoss * 0.12 * DT * 2);
-      u.shock = Math.max(0, u.shock - 3 * DT);
-      u.flankedT = Math.max(0, (u.flankedT || 0) - DT);
-      let m = u.mor + 6 + u.stars * 2 + (u.isGen ? 20 : 0);
-      const g = gens[u.side]; const fx = this.sides[u.side].fx;
-      const aura = 300 * (1 + (fx.genAura || 0));
-      if (g && g !== u && this.d2(u, g) < aura * aura) m += 10;
-      if (!g && this.sides[u.side].genDead) m -= 8;
-      m += clamp(TR.elevation(this.T, u.x, u.y) * 6, 0, 6);
-      if (u.inTown && u.side === 1) m += 8 + (fx.defendMor || 0);
-      if (this.T.coastal) m += fx.coastMor || 0;
-      m -= (1 - u.men / Math.max(1, u.startMen)) * 50;
-      m -= u.recentLoss * 85;
-      m -= u.shock;
-      m -= u.fatigue * 14;
-      if (u.flankedT > 0) m -= 14;
-      let routNear = 0;
-      for (const o of this.units) if (o !== u && o.side === u.side && (o.state === 'routing' || o.state === 'shattered') && this.d2(u, o) < 260 * 260) routNear++;
-      m -= Math.min(18, routNear * 5);
-      if (u.engaged.some(e => e.state === 'routing' || e.state === 'shattered')) m += 8;
-      if (fx.forestMor && (TR.inForest(this.T, u.x, u.y) || TR.elevation(this.T, u.x, u.y) > 0.3)) m += fx.forestMor;
-      u.morale = m;
-      if (u.state === 'ready') {
-        if (u.mount === 'ele' && m < 12 && u.panicT <= 0 && this.rng() < 0.01) { u.panicT = 6 + this.rng() * 4; this.say(T("{0} panik dan mengamuk!", u.name), u.side); this.ev({ t: 'elephant', x: u.x, y: u.y }); }
-        if (m < 0 || u.men < u.startMen * 0.12) this.rout(u);
-      } else if (u.state === 'routing') {
-        const near = this.units.some(e => e.side !== u.side && this.active(e) && this.d2(u, e) < 180 * 180);
-        if (near) u.rallyTimer = 0; else u.rallyTimer += DT * Math.max(0.3, 1 + (fx.rally || 0));
-        const rallyBonus = (g && this.d2(u, g) < aura * aura ? 15 : 0) + 20 * (fx.rally || 0);
-        if (u.rallyTimer > 7 && m + 30 + rallyBonus > 12 && u.men >= u.startMen * 0.15) {
-          u.state = 'ready'; u.routCount++; u.mor -= 8; u.shock = 0; u.recentLoss = 0; u.path = []; u.order = null; u.rallyTimer = 0;
-          this.say(T("{0} berhasil dihimpun kembali.", u.name), u.side);
-        }
-      }
-    }
-  }
   rout(u) {
     this.ev({ t: 'rout', x: u.x, y: u.y, side: u.side });
-    if (u.routCount >= 2 || u.men < u.startMen * 0.12) { u.state = 'shattered'; this.say(T("{0} bubar!", u.name), u.side); }
+    if (u.routCount >= MORALE.maxRouts || u.men < u.startMen * 0.2) { u.state = 'shattered'; this.say(T("{0} bubar!", u.name), u.side); }
     else { u.state = 'routing'; this.say(T("{0} kabur!", u.name), u.side); }
-    u.order = null; u.path = []; u.panicT = 0; u.selected = u.selected && false; u.rallyTimer = 0;
+    if (u.climb) { if (u.climb.t > u.climb.secs / 2) { u.x = u.climb.x1; u.y = u.climb.y1; } else { u.x = u.climb.x0; u.y = u.climb.y0; } u.climb = null; } u.gear = null;
+    u.order = null; u.path = []; u.panicT = 0; u.breakT = 0; u.escape = null; if (u.form !== 'line') { u.form = 'line'; u.formT = 0; [u.sx, u.sy] = u.base; this.setFiles(u, u.def.files || 20); } u.selected = u.selected && false; u.rallyTimer = 0;
   }
 
   // ---------- soldiers (visual positions) ----------
@@ -619,10 +612,10 @@ export class BattleSim {
     const gun = u.mount === 'gun';
     if (u.reflowT <= 0 && u.reflowT > -DT * 1.5 && u.men > 0) {
       if (gun) { u.ranks = Math.max(1, Math.ceil(u.guns / u.files)); u.d = u.ranks * u.sy; }
-      else if (u.men < u.files) this.setFiles(u, u.men);
+      else if (u.men < u.files) this.refile(u, u.men);
       else this.compactSlots(u);
     }
-    const routing = u.state !== 'ready';
+    const routing = u.state !== 'ready', own = u.side === 1;
     const fighting = u.engaged.length > 0 && !routing;
     const uvx = (u.x - u.px) / DT, uvy = (u.y - u.py) / DT;
     const fx = Math.cos(u.a), fy = Math.sin(u.a);
@@ -631,12 +624,15 @@ export class BattleSim {
     let faceA = u.a;
     if (fighting && u.meleeTarget) faceA = Math.atan2(u.meleeTarget.y - u.y, u.meleeTarget.x - u.x);
     else if (u.rangedTarget && !u.path.length) faceA = Math.atan2(u.rangedTarget.y - u.y, u.rangedTarget.x - u.x);
-    let i = 0;
+    // among trees and in mud the ranks open up
+    const rough = !fighting && (TR.inForest(this.T, u.x, u.y) || TR.inMarsh(this.T, u.x, u.y)) ? 3.2 : 1; u.loose = (u.loose || 1) + (rough - (u.loose || 1)) * DT;
+    let i = 0; const hf = (u.files - 1) / 2, hr = (u.ranks - 1) / 2;
     for (const s of u.soldiers) {
       if (!s.alive) continue;
-      let tx, ty;
+      let tx, ty, out = faceA;
       if (gun) { const g = Math.floor(i / (u.def.crewPer || 8)) % (u.guns || 1); [tx, ty] = this.slot(u, g); const ang = (i % 8) / 8 * TAU + 0.3; tx += Math.cos(ang) * 9; ty += Math.sin(ang) * 7; }
-      else { [tx, ty] = this.slotPos(u, s.slot); tx += s.jx; ty += s.jy; }
+      else if (u.shape && s.slot * 2 < u.shape.length) { const f = u.shape[s.slot * 2], l = u.shape[s.slot * 2 + 1]; tx = u.x + fx * f - fy * l + s.jx; ty = u.y + fy * f + fx * l + s.jy; if (u.form === 'square' && !fighting) out = Math.atan2(fy * f + fx * l, fx * f - fy * l); }
+      else { const j = s.slot, rank = (j / u.files) | 0, ox = (j - rank * u.files - hf) * u.sx, oy = (rank - hr) * u.sy; tx = u.x - fy * ox - fx * oy + s.jx * u.loose; ty = u.y + fx * ox - fy * oy + s.jy * u.loose; } // slotPos() without its array
       if (routing) { s.ph += DT * 2.2; tx += Math.sin(s.ph * 1.7 + i) * 16; ty += Math.cos(s.ph * 1.3 + i * 0.7) * 16; s.lunge = 0; }
       else if (fighting && !gun && s.slot < u.files * 2) {
         // front ranks press forward and strike in their own rhythm
@@ -650,11 +646,15 @@ export class BattleSim {
       }
       // spring toward the slot, carried along by the unit's own motion
       let dvx = uvx + (tx - s.x) * gain, dvy = uvy + (ty - s.y) * gain;
-      const dl = Math.hypot(dvx, dvy); if (dl > maxV) { dvx *= maxV / dl; dvy *= maxV / dl; }
+      const dl = Math.sqrt(dvx * dvx + dvy * dvy); if (dl > maxV) { dvx *= maxV / dl; dvy *= maxV / dl; }
       s.vx += (dvx - s.vx) * resp; s.vy += (dvy - s.vy) * resp;
-      s.x += s.vx * DT; s.y += s.vy * DT;
-      const sp = Math.hypot(s.vx, s.vy);
-      const wantH = sp > 10 && !fighting ? Math.atan2(s.vy, s.vx) : faceA;
+      let nx = s.x + s.vx * DT, ny = s.y + s.vy * DT;
+      if (!u.climb && TR.isBlocked(this.T, nx, ny, own) && !TR.isBlocked(this.T, s.x, s.y, own) && Math.abs(tx - s.x) + Math.abs(ty - s.y) < 150) { // slide along walls and water; a man left far behind catches up
+        if (!TR.isBlocked(this.T, nx, s.y, own)) { ny = s.y; s.vx += Math.sign(s.vx) * 6; } else if (!TR.isBlocked(this.T, s.x, ny, own)) { nx = s.x; s.vy += Math.sign(s.vy) * 6; } else { nx = s.x; ny = s.y; }
+      }
+      s.x = nx; s.y = ny;
+      const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
+      const wantH = sp > 10 && !fighting ? Math.atan2(s.vy, s.vx) : out;
       s.h += clamp(angDiff(s.h, wantH), -5 * DT, 5 * DT);
       s.wp += sp * DT * 0.5;
       i++;
@@ -681,7 +681,7 @@ export class BattleSim {
 
   result() {
     // map back to campaign: per side list of { army, idx, general, menLeft }
-    const out = { winner: this.winner === 0 ? 'att' : 'def', att: [], def: [], genDead: { att: this.sides[0].genDead, def: this.sides[1].genDead } };
+    const out = { winner: this.winner === 0 ? 'att' : 'def', att: [], def: [], genDead: { att: this.sides[0].genDead, def: this.sides[1].genDead }, burnt: burntShare(this) };
     for (const u of this.units) {
       const key = u.side === 0 ? 'att' : 'def';
       let men = u.men;
@@ -694,178 +694,5 @@ export class BattleSim {
   stats(side) {
     const us = this.units.filter(u => u.side === side);
     return { men: us.reduce((t, u) => t + (u.state !== 'gone' || u.escaped ? u.men : 0), 0), start: us.reduce((t, u) => t + u.startMen, 0), kills: us.reduce((t, u) => t + u.kills, 0), ready: us.filter(u => u.state === 'ready').length, total: us.length };
-  }
-}
-
-// ---------------- battle AI ----------------
-export class BattleAI {
-  constructor(sim, side) { this.sim = sim; this.side = side; this.t = 0; this.mode = null; this.started = sim.time; }
-  update(dt) {
-    this.t -= dt; if (this.t > 0) return; this.t = 0.7;
-    const S = this.sim;
-    const my = S.units.filter(u => u.side === this.side && S.active(u));
-    const en = S.units.filter(u => u.side !== this.side && S.active(u));
-    if (!my.length || !en.length) return;
-    const centroid = list => { let x = 0, y = 0; for (const u of list) { x += u.x; y += u.y; } return [x / list.length, y / list.length]; };
-    const [ecx, ecy] = centroid(en), [mcx, mcy] = centroid(my);
-    const power = list => list.reduce((t, u) => t + u.men * (u.def.cost / u.maxMen), 0);
-    const rangedPow = list => list.filter(u => RANGED.has(u.cls)).reduce((t, u) => t + u.men * (u.def.cost / u.maxMen), 0);
-    if (!this.mode) {
-      const defender = this.side === 1;
-      this.mode = defender && (S.T.town || rangedPow(my) > rangedPow(en) * 1.2 || power(my) < power(en) * 0.8) ? 'defend' : 'attack';
-    }
-    const minDist = Math.min(...my.map(u => Math.min(...en.map(e => Math.sqrt(S.d2(u, e))))));
-    if (this.mode === 'defend' && (S.time - this.started > (S.T.town ? 260 : 150) || (rangedPow(en) > rangedPow(my) * 1.3 && minDist < 320) || my.every(u => !RANGED.has(u.cls) || u.ammo <= 0) && S.time - this.started > 60)) this.mode = 'attack';
-    const nearest = (u, list, pred = () => true) => { let b = null, bd = 1e18; for (const e of list) { if (!pred(e)) continue; const d = S.d2(u, e); if (d < bd) { bd = d; b = e; } } return b; };
-    const allEn = S.units.filter(u => u.side !== this.side && (u.state === 'ready' || u.state === 'routing'));
-    const routingShare = 1 - en.length / Math.max(1, S.units.filter(u => u.side !== this.side && u.state !== 'gone').length);
-    const meleeLine = my.filter(u => !RANGED.has(u.cls) && !MOUNTED.has(u.cls) && !u.isGen);
-    const anyFight = S.units.some(u => u.engaged.length);
-    if (anyFight) this.lastFight = S.time;
-    if (S.time - (this.lastFight ?? this.started) > 45 && this.mode === 'defend') this.mode = 'attack';
-    const alone = my.every(u => u.isGen);
-    // horse archers with arrows left fight a skirmish first
-    const horseArmy = my.filter(u => MOUNTED.has(u.cls)).length >= my.length * 0.7 && en.some(e => e.cls === 'spear' && e.state === 'ready' && e.morale > 15);
-    const skirmishPhase = my.filter(u => u.cls === 'harcher' && u.ammo > 3).length >= 2 && my.filter(u => u.cls === 'harcher').length >= my.length * 0.3;
-    if (S.time - (this.lastFight ?? this.started) > 70) this.mode = 'attack';
-    for (const u of my) {
-      if (u.panicT > 0) continue;
-      if (u.engaged.length && !(u.cls === 'harcher' && u.engaged.some(e => e.state === 'ready'))) continue;
-      const near = nearest(u, en); if (!near) continue;
-      const dist = Math.sqrt(S.d2(u, near));
-      const toward = (t, run) => { if (u.order?.type !== 'attack' || u.order.target !== t) S.orderAttack(u, t, run); else u.run = run; };
-      const moveTo = (x, y, run) => { if (!u.path.length || Math.hypot(u.path[u.path.length - 1][0] - x, u.path[u.path.length - 1][1] - y) > 40) S.orderMove(u, x, y, null, run); };
-      if (u.isGen && horseArmy && !alone) {
-        // a khan leads from behind his riders: stay out of reach and keep the aura over the archers
-        const threat = nearest(u, en, e => !RANGED.has(e.cls) || e.cls === 'harcher');
-        if (threat && S.d2(u, threat) < 230 * 230) { const ax = u.x - threat.x, ay = u.y - threat.y, L = Math.hypot(ax, ay) || 1; moveTo(clamp(u.x + ax / L * 220, 60, TR.BW - 60), clamp(u.y + ay / L * 220, 60, TR.BH - 60), true); continue; }
-        const hs = my.filter(h => h.cls === 'harcher'); const [hx, hy] = centroid(hs.length ? hs : my);
-        const dx = hx - ecx, dy = hy - ecy, L = Math.hypot(dx, dy) || 1;
-        moveTo(clamp(hx + dx / L * 120, 60, TR.BW - 60), clamp(hy + dy / L * 120, 60, TR.BH - 60), false);
-        continue;
-      }
-      if (u.isGen) {
-        if (alone && en.reduce((t, e) => t + e.men, 0) > 90 && !u.engaged.length) { S.say(T("Panglima {0} meninggalkan medan perang.", S.sides[u.side].name), u.side); u.routCount = 2; S.rout(u); continue; }
-        if (alone || (this.mode === 'attack' && S.time - (this.lastFight ?? this.started) > 60)) { toward(nearest(u, allEn) || near, true); continue; }
-        const fleeing = nearest(u, allEn, e => e.state === 'routing' && !e.engaged.length);
-        if (routingShare > 0.5 && fleeing && S.d2(u, fleeing) < 400 * 400) { toward(fleeing, true); continue; }
-        const enemyCavNear = en.some(e => MOUNTED.has(e.cls) && S.d2(u, e) < 140 * 140);
-        if (enemyCavNear) { toward(near, true); continue; }
-        const base = meleeLine.length ? centroid(meleeLine) : [mcx, mcy];
-        const dx = base[0] - ecx, dy = base[1] - ecy, L = Math.hypot(dx, dy) || 1;
-        moveTo(base[0] + dx / L * 130, base[1] + dy / L * 130, false);
-        continue;
-      }
-      if (u.cls === 'harcher') { this.skirmish(u, en, near, dist, moveTo, toward); continue; }
-      if (RANGED.has(u.cls) && u.ammo > 0) {
-        const meleeNear = nearest(u, en, e => !RANGED.has(e.cls));
-        if (meleeNear && S.d2(u, meleeNear) < 75 * 75 && u.cls !== 'art') { const dx = u.x - meleeNear.x, dy = u.y - meleeNear.y, L = Math.hypot(dx, dy) || 1; moveTo(u.x + dx / L * 110, u.y + dy / L * 110, true); continue; }
-        if (dist > S.rangeOf(u) * 0.92) {
-          if (this.mode === 'attack' || (dist < S.rangeOf(u) + 160 && !S.T.town)) toward(near, false);
-        } else if (u.path.length && u.order?.type !== 'attack') S.orderHalt(u);
-        continue;
-      }
-      if (RANGED.has(u.cls)) { // out of ammo: join melee
-        if (this.mode === 'attack') toward(near, dist < 200);
-        continue;
-      }
-      if (MOUNTED.has(u.cls) || u.cls === 'ele') {
-        // horse-archer armies: the shock cavalry guards the skirmishers and waits for the enemy to waver
-        if ((skirmishPhase || horseArmy) && u.cls !== 'ele') {
-          const covered = e => en.some(x => (x.cls === 'spear' || x.cls === 'sword') && x.state === 'ready' && x !== e && S.d2(x, e) < 200 * 200);
-          const raider = nearest(u, en, e => (MOUNTED.has(e.cls) || e.cls === 'gen') && !covered(e) && my.some(h => h.cls === 'harcher' && S.d2(h, e) < 260 * 260));
-          const shaken = nearest(u, en, e => e.state === 'ready' && (e.cls === 'spear' ? e.morale < 10 : (e.morale < 22 || e.engaged.length > 0 || e.men < e.startMen * 0.45)));
-          const soft0 = nearest(u, en, e => RANGED.has(e.cls) && e.cls !== 'harcher' && !covered(e));
-          const tgt = raider && S.d2(u, raider) < 500 * 500 ? raider : shaken || (soft0 && S.d2(u, soft0) < 450 * 450 ? soft0 : null);
-          if (tgt) { toward(tgt, true); continue; }
-          const hs = my.filter(h => h.cls === 'harcher'); const [hx, hy] = centroid(hs.length ? hs : my);
-          const dx = hx - ecx, dy = hy - ecy, L = Math.hypot(dx, dy) || 1;
-          moveTo(clamp(hx + dx / L * 170, 60, TR.BW - 60), clamp(hy + dy / L * 170, 60, TR.BH - 60), false);
-          continue;
-        }
-        // prefer exposed ranged units, then flanking engaged enemies
-        const soft = nearest(u, en, e => (RANGED.has(e.cls) || e.cls === 'art') && !en.some(x => !RANGED.has(x.cls) && x !== e && S.d2(x, e) < 90 * 90));
-        const busy = nearest(u, en, e => e.engaged.length > 0 && e.cls !== 'spear');
-        let target = u.cls === 'ele' ? near : (soft && S.d2(u, soft) < 700 * 700 ? soft : busy || null);
-        if (!target && (this.mode === 'attack' || dist < 260)) target = nearest(u, en, e => e.cls !== 'spear') || near;
-        if (target && (this.mode === 'attack' || dist < 300 || target.engaged.length)) toward(target, true);
-        continue;
-      }
-      // melee infantry
-      if (this.mode === 'defend' && dist > 210) { if (u.path.length && u.order?.type === 'attack') S.orderHalt(u); continue; }
-      toward(near, dist < 230);
-    }
-  }
-
-  // Horse archers: keep shooting range, wheel away from anything that can catch them, and circle the flanks.
-  skirmish(u, en, near, dist, moveTo, toward) {
-    const S = this.sim; const R = S.rangeOf(u);
-    const danger = e => {
-      if (RANGED.has(e.cls) && e.cls !== 'harcher') return 0;
-      if (e.cls === 'harcher') return 80;
-      const fast = e.mount === 'horse' || e.cls === 'ele';
-      const chasing = e.order?.type === 'attack' && e.order.target === u;
-      return (fast ? 170 : 165) + (chasing ? 40 : 0);
-    };
-    let worst = null, worstGap = 0;
-    for (const e of en) { const d = danger(e); if (!d) continue; const gap = d - Math.sqrt(S.d2(u, e)); if (gap > worstGap) { worstGap = gap; worst = e; } }
-    const inField = (x, y) => clamp(x, 50, TR.BW - 50) === x && clamp(y, 50, TR.BH - 50) === y;
-    if (worst) {
-      // flee at an angle so the riders can still loose arrows over the shoulder
-      const ax = u.x - worst.x, ay = u.y - worst.y, L = Math.hypot(ax, ay) || 1;
-      const nx = ax / L, ny = ay / L;
-      let best = null, bestScore = -1e9;
-      for (const sgn of [1, -1]) for (const mix of [0.55, 0.85]) {
-        const px = -ny * sgn, py = nx * sgn;
-        const tx = u.x + (nx * mix + px * (1 - mix * 0.4)) * 200, ty = u.y + (ny * mix + py * (1 - mix * 0.4)) * 200;
-        let score = 0;
-        for (const e of en) if (danger(e)) score += Math.min(260, Math.sqrt((e.x - tx) ** 2 + (e.y - ty) ** 2));
-        if (!inField(tx, ty)) score -= 5000;
-        if (score > bestScore) { bestScore = score; best = [tx, ty]; }
-      }
-      moveTo(clamp(best[0], 50, TR.BW - 50), clamp(best[1], 50, TR.BH - 50), true);
-      return;
-    }
-    if (u.ammo <= 0) {
-      // out of arrows: ride down stragglers and loose archers, otherwise stay behind the lines
-      const prey = this.preyOf(u, en);
-      if (prey) toward(prey, true);
-      else if (this.mode === 'attack' && S.time - (this.lastFight ?? this.started) > 40) toward(near, true);
-      return;
-    }
-    // pick a target we can shoot from a spot that enemy missiles cannot reach, the nearest first
-    const shooters = en.filter(e => RANGED.has(e.cls) && e.ammo > 0);
-    const spot = (e, k) => {
-      const ax = u.x - e.x, ay = u.y - e.y, L = Math.hypot(ax, ay) || 1;
-      const side = ((u.id % 2) ? 1 : -1) * 0.35;
-      const vx = ax / L - ay / L * side, vy = ay / L + ax / L * side, V = Math.hypot(vx, vy);
-      return [clamp(e.x + vx / V * R * k, 50, TR.BW - 50), clamp(e.y + vy / V * R * k, 50, TR.BH - 50)];
-    };
-    let tgt = null, tb = 1e18, tspot = null;
-    for (const e of en) {
-      if (e.cls === 'harcher') continue;
-      const p = spot(e, 0.9);
-      let exposed = 0;
-      for (const r of shooters) { const rr = S.rangeOf(r); if ((r.x - p[0]) ** 2 + (r.y - p[1]) ** 2 < rr * rr) exposed += r.men * (r.def.rdmg || 1); }
-      const score = Math.hypot(u.x - p[0], u.y - p[1]) * (e.mount === 'horse' ? 1.8 : 1) + exposed * 3;
-      if (score < tb) { tb = score; tgt = e; tspot = p; }
-    }
-    if (!tgt) { tgt = near; tspot = spot(near, 0.9); }
-    const d = Math.sqrt(S.d2(u, tgt));
-    if (d > R * 0.97 || d < R * 0.6 || Math.hypot(u.x - tspot[0], u.y - tspot[1]) > R * 0.5) {
-      moveTo(tspot[0], tspot[1], d > R * 1.6);
-    } else {
-      u.order = { type: 'attack', target: tgt };
-      if (u.path.length) u.path = [];
-    }
-  }
-  preyOf(u, en) {
-    const S = this.sim; let b = null, bd = 600 * 600;
-    for (const e of en) {
-      const soft = e.state === 'routing' || (RANGED.has(e.cls) && e.cls !== 'harcher' && !en.some(x => !RANGED.has(x.cls) && x !== e && S.d2(x, e) < 100 * 100)) || (e.engaged.length && e.cls !== 'spear');
-      if (!soft) continue;
-      const d = S.d2(u, e); if (d < bd) { bd = d; b = e; }
-    }
-    return b;
   }
 }

@@ -233,11 +233,22 @@ export function helpContent() {
   <h3>Realm and commander traits</h3>
   <p>Every realm, great or small, has its own trait with bonuses and drawbacks (Kingdom screen, K): Majapahit's junk fleets and cetbang, Mongol nomads who ride further across the steppe, Vijayanagara's fortress cities and diamond mines. Commanders carry traits too: great figures have a signature talent (Zheng He's Treasure Fleet, Lê Lợi's jungle ambushes), every other general is born with one that suits his culture, and all of them earn new ones from their record — City Taker after three stormed cities, Forest Tiger after three wins in the jungle, or Coward after too many defeats. Click an army to see them.</p>
   <h3>The Mandala system</h3>
-  <p>Power weakens with distance from the capital. Provinces in the <b>Outer</b> ring suffer high corruption and low order. Far-off realms are better made <b>vassals</b> (Diplomacy → Demand vassalage), paying 25% tribute every turn.</p>
+  <p>Power weakens with distance from the capital. Provinces in the <b>Outer</b> ring suffer high corruption and low order. Realms far from your capital are better made <b>vassals</b> (Diplomacy → Quick Deal → Submit as vassal), paying 25% tribute every turn. They must be neighbours, much weaker, and impressed by your Prestige.</p>
   <h3>Public order</h3>
   <p>Low order for 3 turns sparks rebellion. Raise it with places of worship, garrisons, low taxes and the Law Code technology. Over time the people's culture and faith blend with their ruler's.</p>
+  <h3>Population</h3>
+  <p>Every province has three classes of people. <b>Commoners</b> fill militia and tier 1–2 units and pay taxes, <b>Nobles</b> fill tier 3 units and grow very slowly, <b>Locals</b> fill the regional troops of their own land. Recruiting and refilling an army takes real people away, so a realm that bleeds every season runs dry. The <b>Population</b> map mode shows who lives where.</p>
+  <h3>Bargaining</h3>
+  <p>Diplomacy (Q) shows the <b>Deal Value</b> of every offer with all its causes: the other side signs at 0 or more. Combine gold, provinces, resources, pacts, alliances and access on the bargaining table, or sign with one click in <b>Quick Deal</b>. <b>Reliability</b> falls when you break your word and makes every later promise worth less.</p>
+  <h3>Loyalty and ambition</h3>
+  <p>Commanders and the governors of far regions have loyalty and ambition (Kingdom screen, K). When ambitious people become disloyal you are warned at least 2 turns before they can rise. Give a gift, grant a title, or dismiss them. If a commander rebels, discontented governors may join at once. Commanders take their armies with them; governors take their regions and may bring a fallen realm back to life.</p>
+  <h3>Agents and fog of war</h3>
+  <p>Foreign armies are only visible near your own lands, armies, friends and agents. Hire agents in the <b>Agents</b> tab of your province: <b>Spies</b> open gates, poison granaries and kill commanders, <b>Envoys</b> improve relations or turn subjects, <b>Religious Teachers</b> calm the people and spread their teaching, <b>Merchants</b> earn gold in the cities of trade partners. Buildings and technology set how many you may keep.</p>
   <h3>Monsoons</h3>
   <p>The west monsoon carries ships east, the east monsoon carries them west: sailing with the wind reaches further. The west monsoon also brings rain, soaking gunpowder and spreading disease in the forests among foreign troops.</p>
+  <h3>Sieges</h3>
+  <p>Attack a walled city and choose <b>Besiege the city</b> to surround it over several turns. Its granaries run down, siege works (ladders, a ram, a siege tower, sapping) are built outside, and the escalation meter climbs from hunger to cracked walls to a burning city. A harbour that is not blockaded keeps feeding it. The besieged can sally out, and a relief army fights the besiegers together with the garrison.</p>
+  <p>In the assault, <b>right-click</b> a gate or a stretch of wall to break, climb or bombard it. Taking a gate opens it for your riders and stops the hot oil. Hold the <b>city centre</b> for two minutes and the city falls. Fire spreads from house to house with the wind; rain holds it back. Stone cities need engines, terraced castles can be climbed without ladders, moated towns can only be reached over their gate bridges until a wall comes down, and an ordu defends itself in the open field.</p>
   <h3>Sound and narrator</h3>
   <p>Set music, effects and narrator volume in <b>Settings</b>, where you can also switch the language. The narrator uses the voices of Windows/Edge; online Edge voices need an internet connection.</p>
   <h3>Real-time battles</h3>
@@ -246,7 +257,11 @@ export function helpContent() {
     <li><b>Right-click</b> the ground to move, an enemy to attack. Double right-click to run.</li>
     <li><b>Drag with the right button</b> to form a line; units face forward from the line.</li>
     <li><b>Space</b> pause, <b>1–3</b> speed, <b>R</b> run/walk, <b>H</b> halt, <b>F</b> fire at will. Camera: WASD, screen edge, middle button, or click the minimap.</li>
-    <li>Spears stop cavalry from the front. Cavalry excel at hitting flanks and rear. Elephants smash lines but can panic at gunfire.</li>
+    <li>Spears that stand still for a moment take the whole charge bonus from riders in front and turn part of it against them. Hit them in the flank or rear, where a unit keeps only 60% or 25% of its defence. A charge bonus fades over 13 seconds, so pull riders back and charge again.</li>
+    <li>Shields stop missiles from the front only. Bows shoot over your own men; handguns and cannon need a clear line. Fire and explosions can drive elephants amok.</li>
+    <li><b>Formations:</b> <b>T</b> shield or spear wall, <b>L</b> loose order against missiles, <b>B</b> wedge for riders, <b>K</b> hollow square without flanks. <b>J</b> skirmish mode falls back on its own, <b>G</b> guard mode does not pursue.</li>
+    <li><b>Army doctrines</b> are chosen before the battle. The bonus grows while your units stand in the shape listed on the left of the screen.</li>
+    <li>Hover over a unit to see its fatigue, remaining armour, chance to hit, and everything that raises or lowers its morale.</li>
     <li>Morale decides everything: attacks on the flank or rear, the death of the general and fleeing comrades all lower it. A general nearby raises it.</li>
   </ul>
   </div>`;
@@ -270,11 +285,22 @@ const HELP_ID = `
   <h3>Ciri kerajaan dan sifat panglima</h3>
   <p>Setiap kerajaan, besar maupun kecil, punya ciri sendiri berupa bonus dan kelemahan (layar Kerajaan, K): armada jung dan cetbang Majapahit, pengembara Mongol yang berkuda lebih jauh di stepa, kota benteng dan tambang berlian Vijayanagara. Panglima juga punya sifat: tokoh besar memiliki keahlian khas (Armada Harta Zheng He, penyergapan rimba Lê Lợi), panglima lain lahir dengan sifat yang sesuai budayanya, dan semuanya bisa memperoleh sifat baru dari riwayatnya — Penakluk Kota setelah merebut tiga kota, Harimau Hutan setelah tiga kemenangan di hutan, atau Pengecut setelah terlalu sering kalah. Klik pasukan untuk melihatnya.</p>
   <h3>Sistem Mandala</h3>
-  <p>Kekuasaan melemah makin jauh dari ibu kota. Provinsi di lingkar <b>Luar</b> menderita korupsi tinggi dan ketertiban rendah. Kerajaan jauh lebih baik dijadikan <b>vassal</b> (Diplomasi → Tuntut menjadi vassal) yang membayar upeti 25% tiap giliran.</p>
+  <p>Kekuasaan melemah makin jauh dari ibu kota. Provinsi di lingkar <b>Luar</b> menderita korupsi tinggi dan ketertiban rendah. Kerajaan yang jauh dari ibu kotamu lebih baik dijadikan <b>vassal</b> (Diplomasi → Kesepakatan Cepat → Tunduk sebagai vassal) yang membayar upeti 25% tiap giliran. Mereka harus bertetangga denganmu, jauh lebih lemah, dan terkesan oleh Wibawamu.</p>
   <h3>Ketertiban</h3>
   <p>Ketertiban rendah selama 3 giliran memicu pemberontakan. Naikkan dengan tempat ibadah, pasukan yang berjaga, pajak rendah, dan teknologi Kitab Hukum. Budaya dan kepercayaan penduduk perlahan membaur dengan penguasa.</p>
+  <h3>Populasi</h3>
+  <p>Setiap provinsi dihuni tiga kelas. <b>Rakyat</b> mengisi milisi dan unit tingkat 1–2 serta membayar pajak, <b>Bangsawan</b> mengisi unit tingkat 3 dan tumbuh sangat lambat, <b>Lokal</b> mengisi pasukan khas tanahnya sendiri. Merekrut dan mengisi ulang pasukan benar-benar mengurangi penduduk, jadi kerajaan yang terus berperang akan kehabisan orang. Mode peta <b>Populasi</b> menunjukkan sebarannya.</p>
+  <h3>Berunding</h3>
+  <p>Diplomasi (Q) menampilkan <b>Nilai Kesepakatan</b> setiap tawaran beserta semua sebabnya: pihak lain setuju jika nilainya 0 atau lebih. Gabungkan emas, provinsi, sumber daya, pakta, aliansi, dan akses di meja runding, atau tanda tangani dengan sekali klik di <b>Kesepakatan Cepat</b>. <b>Keandalan</b> turun jika kamu ingkar janji, dan membuat semua janji berikutnya dinilai lebih rendah.</p>
+  <h3>Loyalitas dan ambisi</h3>
+  <p>Panglima dan gubernur wilayah jauh punya loyalitas dan ambisi (layar Kerajaan, K). Jika orang yang ambisius menjadi tidak setia, kamu diperingatkan sedikitnya 2 giliran sebelum ia bisa memberontak. Beri hadiah, anugerahi gelar, atau copot dia. Jika seorang panglima memberontak, gubernur yang tidak puas bisa langsung ikut. Panglima membawa pasukannya; gubernur membawa wilayahnya dan bisa menghidupkan lagi kerajaan yang sudah runtuh.</p>
+  <h3>Agen dan kabut perang</h3>
+  <p>Pasukan asing hanya terlihat di dekat wilayah, pasukan, sahabat, dan agenmu. Sewa agen di tab <b>Agen</b> pada provinsimu: <b>Telik Sandi</b> membuka gerbang, meracuni lumbung, dan membunuh panglima, <b>Duta</b> mempererat hubungan atau menghasut bawahan, <b>Pemuka Agama</b> menenangkan rakyat dan menyebarkan ajarannya, <b>Saudagar</b> mencari emas di kota mitra dagang. Jumlahnya ditentukan bangunan dan teknologi.</p>
   <h3>Musim monsun</h3>
   <p>Musim Barat mendorong kapal ke timur, Musim Timur ke barat: berlayar searah angin menjangkau lebih jauh. Musim Barat juga membawa hujan yang membuat mesiu basah dan penyakit di hutan bagi pasukan asing.</p>
+  <h3>Pengepungan</h3>
+  <p>Serang kota bertembok lalu pilih <b>Kepung kota</b> untuk mengurungnya selama beberapa giliran. Lumbungnya menipis, alat kepung (tangga, pendobrak, menara kepung, terowongan) dibuat di luar, dan meter eskalasi naik dari kelaparan, tembok retak, sampai kota terbakar. Pelabuhan yang tidak diblokade terus mengirim pangan. Pihak yang dikepung bisa keluar menyerang, dan pasukan bantuan melawan pengepung bersama garnisun.</p>
+  <p>Saat menyerbu, <b>klik kanan</b> gerbang atau ruas tembok untuk mendobrak, memanjat, atau membombardirnya. Gerbang yang direbut terbuka bagi kavaleri dan menghentikan minyak panas. Pertahankan <b>pusat kota</b> selama dua menit maka kota jatuh. Api menjalar dari rumah ke rumah mengikuti angin; hujan menahannya. Kota batu butuh alat kepung, kastel berteras bisa dipanjat tanpa tangga, kota berparit hanya bisa dicapai lewat jembatan gerbang sampai temboknya runtuh, dan ordu bertahan di lapangan terbuka.</p>
   <h3>Suara dan narator</h3>
   <p>Atur volume musik, efek, dan narator di <b>Pengaturan</b>, tempat kamu juga bisa mengganti bahasa. Narator memakai suara bahasa Indonesia milik Windows/Edge: sambungkan internet untuk suara daring Microsoft Edge, atau pasang paket ucapan bahasa Indonesia di Windows.</p>
   <h3>Pertempuran real-time</h3>
@@ -283,7 +309,11 @@ const HELP_ID = `
     <li><b>Klik kanan</b> tanah: bergerak. Klik kanan musuh: menyerang. Klik kanan dua kali: berlari.</li>
     <li><b>Tarik klik kanan</b>: bentuk barisan sepanjang garis; unit menghadap ke depan garis.</li>
     <li><b>Spasi</b> jeda, <b>1–3</b> kecepatan, <b>R</b> lari/jalan, <b>H</b> berhenti, <b>F</b> tembak bebas. Kamera: WASD, tepi layar, tombol tengah, atau klik peta kecil.</li>
-    <li>Tombak menahan kavaleri dari depan. Kavaleri unggul menyerang sayap dan belakang. Gajah menghancurkan barisan tetapi bisa panik oleh mesiu.</li>
+    <li>Tombak yang sudah diam sejenak menghapus seluruh bonus terjangan penunggang dari depan dan memantulkan sebagian ke mereka. Serang dari samping atau belakang: di sana pertahanan unit tinggal 60% atau 25%. Bonus terjangan habis dalam 13 detik, jadi tarik kavaleri mundur lalu terjang lagi.</li>
+    <li>Perisai hanya menahan proyektil dari depan. Panah melengkung melewati kawan; senapan dan meriam butuh garis tembak yang bersih. Api dan ledakan bisa membuat gajah mengamuk.</li>
+    <li><b>Formasi:</b> <b>T</b> dinding perisai atau tombak, <b>L</b> barisan longgar menghadapi panah, <b>B</b> baji untuk kavaleri, <b>K</b> kotak berongga tanpa sisi lemah. <b>J</b> jaga jarak mundur sendiri, <b>G</b> jaga posisi tidak mengejar.</li>
+    <li><b>Taktik pasukan</b> dipilih sebelum pertempuran. Bonusnya tumbuh selama unit berdiri dalam bentuk yang tertulis di kiri layar.</li>
+    <li>Arahkan kursor ke unit untuk melihat kelelahan, sisa zirah, peluang kena, dan semua yang menaikkan atau menurunkan moralnya.</li>
     <li>Moral menentukan segalanya: serangan dari samping/belakang, gugurnya panglima, dan kawan yang kabur menurunkan moral. Panglima di dekat pasukan menaikkan moral.</li>
   </ul>
   </div>`;

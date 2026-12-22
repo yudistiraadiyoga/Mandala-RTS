@@ -28,6 +28,12 @@ export const FX = {
   horseUpkeep: { pct: 1, bad: 1, id: 'Gaji pasukan berkuda {0}', en: 'Mounted unit upkeep {0}' },
   upkeep:      { pct: 1, bad: 1, id: 'Gaji pasukan {0}', en: 'Army upkeep {0}' },
   diplo:       { id: 'Hubungan {0} dalam perundingan', en: 'Relations {0} in negotiations' },
+  // ---- court politics ----
+  loyal:       { id: 'Loyalitas {0}', en: 'Loyalty {0}' },
+  amb:         { bad: 1, id: 'Ambisi {0}', en: 'Ambition {0}' },
+  govOrder:    { id: 'Ketertiban {0} di wilayahnya', en: 'Public order {0} in the governed region' },
+  govIncome:   { pct: 1, id: 'Pendapatan {0} di wilayahnya', en: 'Income {0} in the governed region' },
+  govGrowth:   { id: 'Pertumbuhan kota {0} di wilayahnya', en: 'City growth {0} in the governed region' },
   // ---- campaign movement & defence ----
   seaRange:    { id: 'Jangkauan pelayaran {0}', en: 'Sailing range {0}' },
   moves:       { id: 'Langkah pasukan {0}', en: 'Army moves {0}' },
@@ -78,7 +84,8 @@ export function addFx(into, fx) { for (const k in fx || {}) into[k] = (into[k] |
 
 // ---------- commander traits ----------
 // kind: 'basic' (the classic talents of historical figures), 'sig' (signature of one figure),
-// 'born' (procedural commanders get one, by culture), 'earned' (won or lost through his record).
+// 'born' (procedural commanders get one, by culture), 'earned' (won or lost through his record),
+// 'gov' and 'govEarned' (governors of a region, see core/politics.js).
 const tr = (kind, id, en, fx, extra = {}) => ({ kind, name: { id: id[0], en: en[0] }, desc: { id: id[1] || '', en: en[1] || '' }, fx, ...extra });
 export const GEN_TRAITS = {
   // basic talents
@@ -93,22 +100,26 @@ export const GEN_TRAITS = {
   // signatures of great historical commanders
   sig_zhenghe: tr('sig', ['Armada Harta', 'Memimpin armada terbesar di dunia; pelabuhan asing tunduk karena kagum.'], ['Treasure Fleet', 'Commands the greatest fleet on earth; foreign ports bow in awe.'], { seaRange: 3, tradeIncome: 0.15, wibawa: 1, coastMor: 6 }),
   sig_radengajah: tr('sig', ['Pemenggal Wirabhumi', 'Prajuritnya menyerbu tanpa ampun, terlebih melawan pemberontak.'], ['Slayer of Wirabhumi', 'His men strike without mercy, above all against rebels.'], { atk: 6, infAtk: 4, rebelAtk: 10 }),
-  sig_hangtuah: tr('sig', ['Laksamana Melaka', 'Pendekar yang tak terkalahkan di pesisir; pengawalnya bertarung seperti harimau.'], ['Admiral of Melaka', 'Unbeaten on the coasts; his bodyguard fights like tigers.'], { seaRange: 2, coastMor: 10, bodyguard: 12 }),
+  sig_hangtuah: tr('sig', ['Laksamana Melaka', 'Konon tak terkalahkan di pesisir; pengawalnya bertarung seperti harimau.'], ['Admiral of Melaka', 'Said to be unbeaten on the coasts; his bodyguard fights like tigers.'], { seaRange: 2, coastMor: 10, bodyguard: 12, loyal: 15 }),
   sig_leloi: tr('sig', ['Pemberontak Lam Sơn', 'Menyergap dari hutan dan bangkit lagi setelah setiap kekalahan.'], ['Rebel of Lam Sơn', 'Ambushes from the forest and rises again after every defeat.'], { forestAtk: 8, forestMor: 10, rally: 0.5 }),
   sig_minyekyawswa: tr('sig', ['Pangeran Ava yang Ditakuti', 'Terjangan kavalerinya mematahkan nyali musuh sebelum bentrok.'], ['Dread Prince of Ava', 'His cavalry charge breaks the enemy\'s nerve before contact.'], { chg: 16, cavAtk: 4, terror: 8 }),
   sig_zhangfu: tr('sig', ['Penakluk Đại Việt', 'Pengepungan teratur dan infanteri yang menghantam tembok.'], ['Conqueror of Đại Việt', 'Methodical sieges and infantry that hammers the walls.'], { siegeDmg: 0.3, infAtk: 5, atk: 2 }),
-  sig_yuqian: tr('sig', ['Penyelamat Beijing', 'Tak pernah menyerahkan kota; pasukannya bertahan sampai orang terakhir.'], ['Saviour of Beijing', 'Never yields a city; his troops hold to the last man.'], { defendMor: 14, def: 6, rally: 0.3 }),
+  sig_yuqian: tr('sig', ['Penyelamat Beijing', 'Tak pernah menyerahkan kota; pasukannya bertahan sampai orang terakhir.'], ['Saviour of Beijing', 'Never yields a city; his troops hold to the last man.'], { defendMor: 14, def: 6, rally: 0.3, loyal: 15 }),
   sig_sejongs: tr('sig', ['Penjaga Enam Benteng', 'Benteng di perbatasan utara tak tertembus.'], ['Warden of the Six Garrisons', 'The northern frontier forts cannot be breached.'], { def: 8, defendMor: 8, acc: 0.1 }),
-  sig_arughtai: tr('sig', ['Taishi Asud', 'Kavaleri stepa yang tak kenal lelah.'], ['Taishi of the Asud', 'Tireless steppe horsemen.'], { harcherAcc: 0.15, chg: 8, moves: 1 }),
+  sig_arughtai: tr('sig', ['Taishi Asud', 'Kavaleri stepa yang tak kenal lelah.'], ['Taishi of the Asud', 'Tireless steppe horsemen.'], { harcherAcc: 0.15, chg: 8, moves: 1, amb: 15 }),
   sig_mandukhai: tr('sig', ['Ratu Bijak', 'Menyatukan suku-suku dan memimpin di garis depan.'], ['The Wise Queen', 'Unites the tribes and leads from the front.'], { mor: 12, rally: 0.4, genAura: 0.4 }),
   sig_yijongmu: tr('sig', ['Ekspedisi Tsushima', 'Pemburu wakō di laut dan pesisir.'], ['Tsushima Expedition', 'Hunter of the wakō at sea and on the coasts.'], { seaRange: 2, coastMor: 8, acc: 0.1 }),
   sig_samphraya: tr('sig', ['Penakluk Angkor', 'Gajah-gajahnya meruntuhkan gerbang kota.'], ['Conqueror of Angkor', 'His elephants batter down city gates.'], { eleMor: 12, siegeDmg: 0.2, atk: 3 }),
   sig_khalilsultan: tr('sig', ['Pewaris Samarkand', 'Kavaleri berat Timuriyah di bawah panji cucu Timur.'], ['Heir of Samarkand', 'Timurid heavy horse under the banner of Timur\'s grandson.'], { chg: 10, cavAtk: 4, wibawa: 1 }),
   sig_lakkanna: tr('sig', ['Penakluk Lanka', 'Memimpin armada Vijayanagara menyeberang ke Lanka.'], ['Conqueror of Lanka', 'Led the Vijayanagara fleet across to Lanka.'], { seaRange: 2, coastMor: 6, gemIncome: 0.15 }),
-  sig_mitsusuke: tr('sig', ['Pedang Akamatsu', 'Samurai berkuda yang menyerbu tanpa ragu.'], ['Blade of the Akamatsu', 'Mounted samurai who charge without hesitation.'], { chg: 10, mor: 6 }),
+  sig_mitsusuke: tr('sig', ['Pedang Akamatsu', 'Samurai berkuda yang menyerbu tanpa ragu.'], ['Blade of the Akamatsu', 'Mounted samurai who charge without hesitation.'], { chg: 10, mor: 6, amb: 15 }),
   sig_hhtrung: tr('sig', ['Ahli Senjata Api Hồ', 'Merancang meriam dan senapan yang kelak ditiru Ming.'], ['Hồ Firearms Master', 'Designed the guns the Ming would later copy.'], { gunAcc: 0.25, siegeDmg: 0.2 }),
   sig_kertawijaya: tr('sig', ['Bhre Tumapel', 'Pangeran yang menjaga jantung Jawa.'], ['Bhre Tumapel', 'The prince who guards the heart of Java.'], { def: 6, defendMor: 8, order: 1 }),
   sig_wangyangming: tr('sig', ['Filsuf Perang', 'Kesatuan pengetahuan dan tindakan: pasukannya tak goyah.'], ['Philosopher-General', 'Unity of knowledge and action: his troops never waver.'], { mor: 8, rally: 0.4, rebelAtk: 8 }),
+
+  sig_saluva: tr('sig', ['Pendiri Wangsa Saluva', 'Penguasa Chandragiri yang merebut takhta ketika kerajaan melemah.'], ['Founder of the Saluva House', 'The lord of Chandragiri who took the throne as the kingdom weakened.'], { defendMor: 6, mor: 6, amb: 20 }),
+  sig_narasa: tr('sig', ['Wali Takhta', 'Memerintah atas nama raja yang masih muda, dan enggan melepaskannya.'], ['Regent of the Throne', 'Rules in the name of a young king, and will not let go.'], { atk: 4, order: 1, amb: 20 }),
+  sig_yusufadil: tr('sig', ['Penguasa Bijapur', 'Gubernur yang kelak mendirikan kesultanannya sendiri.'], ['Lord of Bijapur', 'The governor who would found a sultanate of his own.'], { chg: 8, cavAtk: 3, amb: 20 }),
 
   // born traits (procedural commanders get one according to their culture)
   b_tide: tr('born', ['Anak Laut', 'Tumbuh di atas perahu; berani di pesisir.'], ['Child of the Sea', 'Raised on boats; bold on the coasts.'], { seaRange: 1, coastMor: 6 }),
@@ -138,7 +149,22 @@ export const GEN_TRAITS = {
   e_steadfast: tr('earned', ['Pantang Menyerah', 'Bertahan dalam tiga pengepungan.'], ['Steadfast', 'Held out through three sieges.'], { defendMor: 10, def: 2 }, { need: { holds: 3 } }),
   e_coward: tr('earned', ['Pengecut', 'Sering kalah dan mundur dari medan perang.'], ['Coward', 'Often beaten and fleeing the field.'], { mor: -8, rally: -0.3 }, { need: { losses: 3 }, bad: true }),
   e_reckless: tr('earned', ['Gegabah', 'Kehilangan sebagian besar pasukannya demi kemenangan.'], ['Reckless', 'Lost most of his army for a victory.'], { atk: 3, def: -5 }, { need: { pyrrhic: 2 }, bad: true }),
+  // earned at court: rec.calm counts loyal turns, rec.plots the plots he was bought out of
+  e_trusted: tr('earned', ['Orang Kepercayaan', 'Dua belas giliran setia tanpa cela.'], ['Trusted Confidant', 'Twelve turns of spotless loyalty.'], { loyal: 10, mor: 3 }, { need: { calm: 12 } }),
+  e_schemer: tr('earned', ['Penyusun Siasat', 'Pernah bersekongkol dan dibujuk kembali. Ia tahu harganya.'], ['Schemer', 'Once plotted and was bought back. Knows the price of loyalty.'], { amb: 12, terror: 3 }, { need: { plots: 1 }, bad: true }),
+
+  // governors: one trait from the start, others with time in office
+  g_just: tr('gov', ['Hakim yang Adil', 'Rakyat percaya pada putusannya.'], ['Just Judge', 'The people trust these rulings.'], { govOrder: 2, loyal: 5 }),
+  g_builder: tr('gov', ['Pembangun', 'Membuka jalan, bendungan, dan pasar.'], ['Builder', 'Opens roads, dams and markets.'], { govGrowth: 1, govIncome: 0.05 }),
+  g_steward: tr('gov', ['Bendahara Cermat', 'Tidak ada sekeping emas yang tercecer.'], ['Careful Steward', 'Not one coin goes astray.'], { govIncome: 0.12 }),
+  g_greedy: tr('gov', ['Tamak', 'Sebagian pajak berhenti di gudangnya.'], ['Greedy', 'Part of the taxes ends in a private store.'], { govIncome: -0.12, amb: 10 }),
+  g_proud: tr('gov', ['Darah Biru', 'Merasa keluarganya lebih tua daripada takhta.'], ['Old Blood', 'Belongs to a house that thinks itself older than the throne.'], { govOrder: 1, amb: 15 }),
+  g_harsh: tr('gov', ['Bertangan Besi', 'Tertib karena takut.'], ['Iron Hand', 'Orderly out of fear.'], { govOrder: 1, govGrowth: -1 }),
+  ge_rooted: tr('govEarned', ['Mengakar', 'Dua puluh giliran memerintah. Orang lebih mengenal dia daripada rajanya.'], ['Deep Roots', 'Twenty turns in office. Better known to the people than their king.'], { govOrder: 2, amb: 15 }, { need: { years: 20 } }),
+  ge_trusted: tr('govEarned', ['Tangan Kanan Istana', 'Dua belas giliran setia tanpa cela.'], ['Right Hand of the Court', 'Twelve turns of spotless loyalty.'], { loyal: 12, govIncome: 0.04 }, { need: { calm: 12 } }),
+  ge_schemer: tr('govEarned', ['Penyusun Siasat', 'Pernah bersekongkol dan dibujuk kembali.'], ['Schemer', 'Once plotted and was bought back.'], { amb: 12 }, { need: { plots: 1 }, bad: true }),
 };
+export const GOV_TRAITS = Object.keys(GEN_TRAITS).filter(k => GEN_TRAITS[k].kind === 'gov');
 // Signature traits of named historical commanders.
 export const FIG_SIGNATURE = {
   zhenghe: 'sig_zhenghe', radengajah: 'sig_radengajah', hangtuah: 'sig_hangtuah', leloi: 'sig_leloi',
@@ -146,6 +172,7 @@ export const FIG_SIGNATURE = {
   arughtai: 'sig_arughtai', mandukhai: 'sig_mandukhai', yijongmu: 'sig_yijongmu', samphraya: 'sig_samphraya',
   khalilsultan: 'sig_khalilsultan', lakkanna: 'sig_lakkanna', mitsusuke: 'sig_mitsusuke', honguyentrung: 'sig_hhtrung',
   kertawijaya: 'sig_kertawijaya', wangyangming: 'sig_wangyangming',
+  saluvanarasimha: 'sig_saluva', narasanayaka: 'sig_narasa', yusufadil: 'sig_yusufadil',
 };
 // Born traits a procedural commander may get, by culture.
 export const BORN_BY_CULTURE = {

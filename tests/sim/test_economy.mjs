@@ -12,7 +12,8 @@ const turns = +(process.argv[2] || 160);
 for (const [player, seed] of [['vijayanagara', 12345], ['ming', 777]]) {
   const s = newGame(player, { seed }); runEvents(s);
   const hooks = { battle: async b => autoResolve(s, b) };
-  while (s.turn < turns && !s.defeated) { s.popups = []; s.offers = []; await aiTurn(s, player, hooks); await endTurn(s, hooks); }
+  // if the realm of the player falls, the world goes on without a player
+  while (s.turn < turns) { s.popups = []; s.offers = []; await aiTurn(s, s.player, hooks); await endTurn(s, hooks); if (!s.factions[s.player].alive) s.player = 'rebels'; s.defeated = false; }
   const alive = Object.keys(s.factions).filter(f => f !== 'rebels' && s.factions[f].alive);
   let worst = { x: 0 }, broke = 0;
   for (const f of alive) {

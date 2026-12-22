@@ -24,15 +24,16 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 
 ## Keadaan sekarang (v0.4)
 
-- Menyerang kota selesai dalam satu giliran; tidak ada state pengepungan.
-- Tembok tidak bisa ditembus dan tidak punya HP. Penyerang masuk lewat tiga gerbang yang selalu terbuka. Bonus kota hanya tambahan pertahanan di `melee()`.
+- Sudah ada sejak Tahap 4: `core/siege.js` (pangan, eskalasi, alat, menyerah, keluar menyerang), `battle/siege.js` (HP ruas, panjat, minyak, menara, titik rebut, api), dan `battle/siege-ai.js`. Semua angkanya di `data/siege.js`.
+- `s.sieges[pid]` menyimpan pengepungan, `T.parts` menyimpan ruas benteng. `wallPower()` dan `wallWorth()` menilai tembok untuk AI dan hasil otomatis; cocokkan ulang `WALL_GAIN` setelah mengubah HP tembok.
+- Tes: `node tests/sim/test_siege.mjs`.
 - Tidak ada kapal: `seaRange()` dan `monsoonBonus()` hanya mengatur jarak pasukan menyeberang.
 
 ## Langkah Kerja Wajib
 
 ### Pengepungan
 
-1. Mulai dari kampanye. Tambah state `s.sieges[pid] = { by, since, supply, stage, works }` beserta migrasinya (lihat `headless-sim-architect`).
+1. Mulai dari kampanye. State ada di `s.sieges[pid]`; field baru diisi di `deserialize()` (lihat `headless-sim-architect`).
 2. Majukan pengepungan di `worldUpdate()` dengan tiga tahap dari riset §5.1: kelaparan dan atrisi garnisun; retakan tembok; menara rusak dan kebakaran. Kota pesisir tanpa blokade kehabisan pangan lebih lambat.
 3. Teruskan hasilnya lewat `battleAt()` ke `terrainOpts` dan `BattleSim`: daftar segmen retak, menara rusak, api awal, alat kepung.
 4. Beri HP pada segmen tembok dan gerbang. Saat runtuh, hapus dari `wallSegs` dan panggil ulang `buildGrid()` **sekali**, lalu suruh unit menghitung jalur baru.

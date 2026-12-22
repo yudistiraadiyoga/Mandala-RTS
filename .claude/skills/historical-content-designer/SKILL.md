@@ -40,7 +40,7 @@ Konten yang berdasar, berupa data, setara untuk semua budaya, dan membuka jalan 
 4. Tulis sebagai data sesuai skema. Efek baru di `FX` hanya bila tidak ada yang cocok, dan harus dibaca kode.
 5. Peristiwa: `when` dari keadaan, dua jalan keluar yang masuk akal, dan tetap benar bila faksi terkait sudah hilang atau dimainkan pemain.
 6. Unit AOR: stat lewat `tier()`, selisih kecil dari unit inti, dan terikat ke wilayah asalnya. Istilah asli jadi nama; artinya di keterangan.
-7. Agen peta (Tahap 5, belum ada di kode): tulis nama, gelar, dan peran per budaya, misalnya telik sandi Majapahit atau Jinyiwei Ming. Aturan, kuota, dan peluangnya milik `diplomacy-politics-espionage`.
+7. Agen peta (`game/src/data/agents.js`): tulis nama, gelar, dan peran per budaya, misalnya telik sandi Majapahit atau Jinyiwei Ming. Aturan, kuota, dan peluangnya milik `diplomacy-politics-espionage`.
 8. Tulis kedua bahasa sekaligus. Periksa ejaan dan tanda baca nama (Đại Việt, Kyōto, Esen Taishi).
 9. Jalankan `npm test`, lalu kampanye pada faksi terkait: `node tests/sim/sim_campaign.mjs <faksi> 160`.
 

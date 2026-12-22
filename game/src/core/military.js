@@ -6,9 +6,15 @@ import { FIG } from '../data/figures.js';
 import * as R from './rules.js';
 import { createArmy, generalName, maxMoves, addMem } from './state.js';
 import { makeRng, clamp } from './util.js';
+import { siegeOf, stageOf, wallWorth } from './siege.js';
+import { BURNT_LOSS, AUTO } from '../data/siege.js';
+import { matchup } from '../battle/combat-math.js';
 import { figureFalls, realmCount } from './figures.js';
 import { newGeneral, generalFx, generalTraits, battleFx, recordBattle } from './generals.js';
 import { GEN_TRAITS } from '../data/traits.js';
+import { gateOpen } from './agents.js';
+import { levy, sendHome, refill } from './population.js';
+import { CLASSES, POP_RULES } from '../data/population.js';
 import { T, L, M, REFS } from '../i18n/index.js';
 REFS.trait = v => L(GEN_TRAITS[v.trait]?.name);
 
@@ -17,12 +23,13 @@ REFS.trait = v => L(GEN_TRAITS[v.trait]?.name);
 export function reachable(s, army) {
   const f = army.faction; const out = {};
   if (army.moves <= 0) return out;
+  const sg = siegeOf(s, army.prov); if (sg && sg.by !== f && R.atWar(s, f, sg.by)) return out; // shut in: only a sally opens the way
   // nomad realms: mostly mounted armies cross steppe and desert at half cost
   const horse = army.units.filter(u => UNITS[u.t]?.mount === 'horse').length;
   const stride = R.fmod(f, 'steppeStride') && army.units.length && horse / army.units.length >= 0.6;
   const enterCost = pid => {
     const o = s.provinces[pid].owner;
-    if (o === f || R.friendly(s, f, o)) return stride && (PROV[pid].terrain === 'stepa' || PROV[pid].terrain === 'gurun') ? 0.5 : 1;
+    if (o === f || R.canPass(s, f, o)) return stride && (PROV[pid].terrain === 'stepa' || PROV[pid].terrain === 'gurun') ? 0.5 : 1;
     return 'stop';
   };
   // land BFS with move points
@@ -39,7 +46,7 @@ export function reachable(s, army) {
       if (c === 'stop') { if (mv < 0.5) continue; left = 0; } else { if (mv < c) continue; left = mv - c; }
       if (best[n] !== undefined && best[n] >= left) continue;
       best[n] = left;
-      out[n] = { left, path: [...path, n], route: [...path, n], sea: false, hostile: o !== f && !R.friendly(s, f, o) };
+      out[n] = { left, path: [...path, n], route: [...path, n], sea: false, hostile: o !== f && !R.canPass(s, f, o) };
       if (left > 0) q.push([n, left, [...path, n]]);
     }
   }
@@ -60,11 +67,11 @@ export function reachable(s, army) {
         const landPath = st === army.prov ? [army.prov] : out[st].path;
         if (canEnter(s, f, n) && (!out[n] || out[n].sea) && (!out[n] || out[n].route.length > path.length + 1)) {
           const o = s.provinces[n].owner;
-          out[n] = { left: R.hasTech(s, f, 'armada') ? 1 : 0, path: [...landPath, n], route: [...landPath, ...path.slice(1), n], sea: true, hostile: o !== f && !R.friendly(s, f, o) };
+          out[n] = { left: R.hasTech(s, f, 'armada') ? 1 : 0, path: [...landPath, n], route: [...landPath, ...path.slice(1), n], sea: true, hostile: o !== f && !R.canPass(s, f, o) };
         }
         // ships may pass by any coast, but only continue sailing from non-hostile coasts
         const o2 = s.provinces[n].owner;
-        if (o2 === f || R.friendly(s, f, o2) || !hasEnemyArmy(s, f, n)) sq.push([nd, n, [...path, n]]);
+        if (o2 === f || R.canPass(s, f, o2) || !hasEnemyArmy(s, f, n)) sq.push([nd, n, [...path, n]]);
       }
     }
   }
@@ -75,19 +82,19 @@ function hasEnemyArmy(s, f, pid) { return Object.values(s.armies).some(a => a.pr
 function stopsHere(s, army, pid) {
   // entering hostile territory or a province with enemies ends movement
   const o = s.provinces[pid].owner;
-  if (o !== army.faction && !R.friendly(s, army.faction, o)) return true;
+  if (o !== army.faction && !R.canPass(s, army.faction, o)) return true;
   return hasEnemyArmy(s, army.faction, pid);
 }
 export function canEnter(s, f, pid) {
   if (PROV[pid].wild) return false;
   const o = s.provinces[pid].owner;
-  if (o === f || R.friendly(s, f, o) || R.atWar(s, f, o)) return true;
+  if (o === f || R.canPass(s, f, o) || R.atWar(s, f, o)) return true;
   return false; // peace: no military access
 }
 // Is entering this province possible after declaring war? (for UI prompts)
 export function needsWarToEnter(s, f, pid) {
   const o = s.provinces[pid].owner;
-  return !PROV[pid].wild && o !== f && !R.friendly(s, f, o) && !R.atWar(s, f, o) ? o : null;
+  return !PROV[pid].wild && o !== f && !R.canPass(s, f, o) && !R.atWar(s, f, o) ? o : null;
 }
 
 // Move an army to a reachable destination. Returns { battle } when a fight blocks the way.
@@ -125,7 +132,9 @@ export function stepMove(s, army, path) {
 // Build a battle description if moving into pid triggers a fight.
 export function battleAt(s, army, pid) {
   const f = army.faction; const o = s.provinces[pid].owner;
-  const enemies = Object.values(s.armies).filter(a => a.prov === pid && R.atWar(s, f, a.faction));
+  // a siege by another enemy: he stands outside the walls and has to be beaten first
+  const sg = siegeOf(s, pid), rising = f === 'rebels'; if (sg && !rising && sg.by !== f && R.atWar(s, f, sg.by)) return fieldAtSiege(s, pid, f, [army.id], false);
+  const enemies = Object.values(s.armies).filter(a => a.prov === pid && R.atWar(s, f, a.faction) && !(rising && a.faction === sg?.by));
   const hostileOwner = o !== f && R.atWar(s, f, o);
   let garrison = [];
   if (hostileOwner && o !== 'rebels') garrison = R.garrisonUnits(s, pid);
@@ -139,8 +148,23 @@ export function battleAt(s, army, pid) {
   const culture = FACTIONS[o]?.culture || P.culture, religion = (FACTIONS[o]?.culture ? FACTIONS[o].religion : null) || P.religion;
   return {
     pid, terrain: PROV[pid].terrain, walls, season: s.turn % 2 === 0 ? 'timur' : 'barat', culture, religion, coastal: !!PROV[pid].coastal,
-    attacker: { faction: f, armies: [army.id] },
+    siege: hostileOwner && garrison.length ? (sg ? { stage: stageOf(sg), gear: sg.by === f ? { ...sg.gear } : {}, hungry: sg.food <= 0, open: gateOpen(s, pid, f) } : { stage: 0, gear: {}, hungry: false, open: gateOpen(s, pid, f) }) : null,
+    attacker: { faction: f, armies: [army.id, ...Object.values(s.armies).filter(a => a !== army && a.prov === pid && a.faction === f).map(a => a.id)] },
     defender: { faction: defFaction, armies: defArmies.map(a => a.id), garrison: garrison.length ? o : null },
+  };
+}
+
+// The open battle around a besieged city: a relieving army, a sally of the besieged, or both at once. The garrison joins when the
+// city belongs to the attacker or his friend; it and the armies inside strike from behind (b.rear).
+export function fieldAtSiege(s, pid, f, lead, sally) {
+  const sg = siegeOf(s, pid), P = s.provinces[pid], o = P.owner, ours = R.friendly(s, f, o);
+  const inside = ours ? Object.values(s.armies).filter(a => a.prov === pid && a.faction !== sg.by && !lead.includes(a.id) && R.friendly(s, a.faction, o) && R.atWar(s, a.faction, sg.by)).map(a => a.id) : [];
+  const garrison = ours && R.garrisonUnits(s, pid).length ? o : null;
+  return {
+    pid, terrain: PROV[pid].terrain, walls: 0, season: s.turn % 2 === 0 ? 'timur' : 'barat', culture: P.culture, religion: P.religion, coastal: !!PROV[pid].coastal, siege: null,
+    [sally ? 'sally' : 'relief']: true, rear: sally ? [] : [...inside, ...(garrison ? ['garrison'] : [])],
+    attacker: { faction: f, armies: [...lead, ...inside], garrison },
+    defender: { faction: sg.by, armies: Object.values(s.armies).filter(a => a.prov === pid && a.faction === sg.by).sort((a, b) => R.armyPower(b) - R.armyPower(a)).map(a => a.id), garrison: null },
   };
 }
 
@@ -155,6 +179,7 @@ export function battleSides(s, b) {
       a.units.forEach((u, i) => units.push({ ...u, army: aid, idx: i, faction: a.faction }));
     }
     if (desc.garrison) R.garrisonUnits(s, b.pid).forEach((u, i) => units.push({ ...u, army: 'garrison', idx: i, faction: desc.garrison }));
+    if (b.rear?.length && desc === b.attacker) for (const u of units) if (b.rear.includes(u.army)) u.rear = true;
     // cap 21 (general + 20)
     return units.slice(0, 21);
   };
@@ -167,10 +192,15 @@ export function autoResolve(s, b, rngSeed) {
   const sides = battleSides(s, b);
   const pw = list => list.reduce((t, u) => t + R.unitPower(u), 0);
   let pa = pw(sides.att), pd = pw(sides.def);
+  // which weapons meet which bodies: the averages of the battle formulas, within limits so that numbers still count most
+  const types = list => list.filter(u => UNITS[u.t]).map(u => ({ d: UNITS[u.t], men: u.men }));
+  if (sides.att.length && sides.def.length) pa *= clamp(Math.sqrt(matchup(types(sides.att), types(sides.def))), 0.75, 1.33);
   // modifiers
   const TX = b.terrain;
   const defGen = sides.def.find(u => u.general)?.genFx || {};
-  pd *= 1 + 0.25 * b.walls * (1 + R.fmod(b.defender.faction, 'wallHp') + (defGen.wallHp || 0));
+  pd *= R.wallPower(b.walls, b.culture, wallWorth(b.siege), R.fmod(b.defender.faction, 'wallHp') + (defGen.wallHp || 0));
+  if (b.siege?.hungry) pd *= AUTO.hungry;
+  if (b.rear?.length) pa *= AUTO.rear; // caught between two fires
   // realm and commander effects: each point of morale, attack or defence is worth about 1% of power
   const fxPow = (list, f, defending) => {
     const fx = battleFx(f, null); const g = list.find(u => u.general)?.genFx || {};
@@ -233,11 +263,11 @@ export function applyBattle(s, b, res) {
     }
   }
   // garrison damage
-  const gRes = res.def.filter(r => r.army === 'garrison');
+  const gRes = [...res.def, ...res.att].filter(r => r.army === 'garrison');
   if (gRes.length) {
     const g = R.garrisonUnits(s, b.pid);
     const before = g.reduce((t, u) => t + UNITS[u.t].men, 0) || 1;
-    const after = gRes.reduce((t, r) => t + r.menLeft, 0);
+    const fought = new Set(gRes.map(r => r.idx)), after = gRes.reduce((t, r) => t + r.menLeft, 0) + g.reduce((t, u, i) => t + (fought.has(i) ? 0 : u.men), 0); // units beyond the size of the field sat it out
     s.provinces[b.pid].garrisonDmg = clamp(1 - after / before, 0, 1);
   }
   // remove dead units; handle generals
@@ -288,8 +318,9 @@ export function applyBattle(s, b, res) {
   for (const aid of loserArmies) {
     const a = s.armies[aid]; if (!a) continue;
     if (!a.units.length) { log.push(T("Pasukan {0} hancur.", a.general.name)); delete s.armies[aid]; continue; }
-    if (!attWon) { a.moves = 0; a.pendingPath = null; continue; } // attacker stays where it was
+    if (!attWon && (a.prov !== b.pid || R.friendly(s, a.faction, s.provinces[b.pid].owner) || a.faction === 'rebels')) { a.moves = 0; a.pendingPath = null; continue; } // attacker stays where it was; a beaten storming party falls back
     const dest = retreatTarget(s, a);
+    if (!dest && !attWon && siegeOf(s, b.pid)?.by === a.faction) { a.moves = 0; a.pendingPath = null; continue; } // nowhere to go: back to the siege lines
     if (dest) { a.prov = dest; a.moves = 0; log.push(T("Sisa pasukan {0} mundur ke {1}.", a.general.name, PROV[dest].name)); }
     else { log.push(T("Pasukan {0} terkepung dan menyerah.", a.general.name)); delete s.armies[aid]; }
   }
@@ -298,19 +329,22 @@ export function applyBattle(s, b, res) {
 
   // attacker advances / captures
   let captured = false;
-  const att = s.armies[b.attacker.armies[0]];
+  const att = b.attacker.armies.map(id => s.armies[id]).find(a => a);
   if (attWon && att) {
     const stillEnemies = Object.values(s.armies).some(a => a.prov === b.pid && R.atWar(s, attF, a.faction));
     if (!stillEnemies) {
       att.from = att.prov; att.prov = b.pid; att.moves = 0;
       const o = s.provinces[b.pid].owner;
-      if (o !== attF && R.atWar(s, attF, o)) {
-        const gLeft = R.garrisonUnits(s, b.pid).length;
-        void gLeft; captureProvince(s, b.pid, attF); captured = true;
-      }
+      if (o !== attF && R.atWar(s, attF, o) && (b.defender.garrison || !R.garrisonUnits(s, b.pid).length)) { captureProvince(s, b.pid, attF); captured = true; }
     }
   }
-  if (att) { att.moves = 0; att.pendingPath = null; }
+  for (const id of b.attacker.armies) { const a = s.armies[id]; if (a) { a.moves = 0; a.pendingPath = null; } }
+  if (b.sally && s.sieges[b.pid]) s.sieges[b.pid].sallied = s.turn;
+  // fires leave their mark: the largest building besides the seat of government loses a level
+  if ((res.burnt || 0) > BURNT_LOSS) {
+    const B = s.provinces[b.pid].buildings, k = Object.keys(B).filter(k => k !== 'pemerintahan' && k !== 'tembok' && B[k] > 0).sort((x, y) => B[y] - B[x])[0];
+    if (k) { B[k]--; log.push(T('Kebakaran merusak {0}.', R.buildingName(k, b.pid, s))); }
+  }
   R.touch(s);
   return { log, captured, winner: winF, loser: loseF };
 }
@@ -331,12 +365,15 @@ export function captureProvince(s, pid, newOwner) {
   const P = s.provinces[pid]; const old = P.owner;
   if (old === newOwner) return;
   if (newOwner === 'rebels') { P.prevOwner = old; P.rebelTurns = 0; }
+  delete s.sieges[pid];
+  if (old !== 'rebels' && newOwner !== 'rebels') for (const k of CLASSES) P.pop[k] = Math.round(P.pop[k] * POP_RULES.conquest);
   P.owner = newOwner; P.recent = 6; P.unrest = 0; P.garrisonDmg = 0.6; P.build = null; P.orderMods = [];
   if (P.buildings.tembok) P.buildings.tembok = Math.max(0, P.buildings.tembok - 1);
   if (newOwner === s.player) s.stats.captured++;
   const of = s.factions[old];
   if (of) {
     of.wibawa = clamp(of.wibawa - (PROV[pid].capital ? 8 : 3), 0, 100);
+    if (of.capital === pid) of.lostCapital = s.turn;
     addMem(s, old, newOwner, 'rebut', "Merebut wilayah kami", -25);
   }
   if (s.factions[newOwner]) {
@@ -363,12 +400,15 @@ export function checkDestroyed(s, f) {
   if (R.ownedProvinces(s, f).length) return;
   // armies without land: disband
   for (const a of R.factionArmies(s, f)) delete s.armies[a.id];
-  fs.alive = false;
+  fs.alive = false; fs.governors = {};
   for (const k of Object.keys(s.wars)) if (k.split('|').includes(f)) delete s.wars[k];
   for (const k of Object.keys(s.alliances)) if (k.split('|').includes(f)) delete s.alliances[k];
   for (const k of Object.keys(s.trade)) if (k.split('|').includes(f)) delete s.trade[k];
   delete s.vassals[f]; for (const v in s.vassals) if (s.vassals[v] === f) delete s.vassals[v];
   delete s.tributeMing[f];
+  for (const k of Object.keys(s.naps)) if (k.split('|').includes(f)) delete s.naps[k];
+  for (const k of Object.keys(s.access)) if (k.split('>').includes(f)) delete s.access[k];
+  s.payments = s.payments.filter(p => p.from !== f && p.to !== f); s.resDeals = s.resDeals.filter(p => p.from !== f && p.to !== f);
   s.log.push({ turn: s.turn, msg: M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });
   if (f === s.player) s.defeated = true;
   R.touch(s);
@@ -386,20 +426,24 @@ export function recruit(s, pid, unitId) {
     army.moves = 0;
   }
   s.factions[f].gold -= opt.cost;
+  levy(s, pid, opt.d, opt.d.men);
   army.units.push({ t: unitId, men: opt.d.men, xp: 0 });
   R.touch(s);
   return { ok: true, army };
 }
 export function disband(s, armyId, idx) {
   const a = s.armies[armyId]; if (!a) return;
-  a.units.splice(idx, 1);
+  const [u] = a.units.splice(idx, 1); if (u) sendHome(s, a.prov, UNITS[u.t], u.men, a.faction);
   if (!a.units.length) delete s.armies[armyId];
   R.touch(s);
 }
+// A plotting commander does not hand his army over: he must be won back or dismissed first.
+export const mergeBlock = (a, b) => [a, b].some(x => x.general && x.general.plot != null) ? T("Panglima yang bersekongkol menolak bergabung") : '';
 export function mergeArmies(s, intoId, fromId) {
   const a = s.armies[intoId], b = s.armies[fromId];
   if (!a || !b || a.prov !== b.prov || a.faction !== b.faction) return false;
   const room = R.MAX_UNITS - a.units.length;
+  if (mergeBlock(a, b)) return false;
   const moved = b.units.splice(0, room);
   a.units.push(...moved);
   a.moves = Math.min(a.moves, b.moves);
@@ -423,13 +467,15 @@ export function upkeepArmies(s) {
   const season = s.turn % 2 === 0 ? 'timur' : 'barat';
   for (const a of Object.values(s.armies)) {
     const P = s.provinces[a.prov]; const TX = PROV[a.prov].terrain; const F = FACTIONS[a.faction];
-    const own = P.owner === a.faction || R.friendly(s, a.faction, P.owner);
+    const own = P.owner === a.faction || R.friendly(s, a.faction, P.owner), cut = own && siegeOf(s, a.prov); // no recruits reach a besieged city
     const replen = 1 + R.fmod(a.faction, 'replen') + (generalFx(a.general).replen || 0);
     for (const u of a.units) {
       const d = UNITS[u.t];
+      if (cut) continue;
       if (own) {
         let rate = 0.08 + 0.04 * (P.buildings.barak ? 1 : 0) + (P.owner === a.faction ? 0.03 * (P.buildings.pemerintahan || 0) : 0);
-        u.men = Math.min(d.men, Math.round(u.men + d.men * rate * replen));
+        const want = Math.min(d.men - u.men, Math.round(d.men * rate * replen));
+        if (want > 0) u.men += a.faction === 'rebels' ? want : refill(s, a.faction, a.prov, u, want); // replacements are real people
       } else {
         let loss = 0.02;
         if (season === 'barat' && (TX === 'hutan' || TX === 'rawa') && !['nusantara', 'tenggara'].includes(F.culture)) loss += 0.04;

@@ -272,7 +272,7 @@ export const FACTION_TRAITS = {
   vijayanagara: FT(['Kota Kemenangan', 'City of Victory'], { garrison: 0.3, wallHp: 0.4, defendMor: 8, gemIncome: 0.6 }, { seaRange: -1 }),
   bahmani: FT(['Kavaleri Afaqi', 'Afaqi Horse'], { mercCost: -0.25, cavAtk: 2 }, { order: -1 }),
   // event factions
-  demak: FT(['Semangat Wali Songo', 'Zeal of the Wali Songo'], { mor: 4, order: 1, portIncome: 0.15 }),
+  demak: FT(['Bandar Pesisir Demak', 'Ports of the Demak Coast'], { seaRange: 1, order: 1, portIncome: 0.15 }),
   mughal: FT(['Meriam & Tulughma', 'Guns & Tulughma'], { gunAcc: 0.2, siegeDmg: 0.2, chg: 6 }, { order: -1 }),
   hosokawa: FT(['Kapal Kangō', 'Kangō Ships'], { tradeIncome: 0.25, mor: 3 }),
   yamana: FT(['Tuan Sebelas Provinsi', 'Lord of Eleven Provinces'], { garrison: 0.2, mor: 3 }),

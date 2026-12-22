@@ -1,19 +1,20 @@
 # Rumus tempur: sekarang dan target
 
-Kolom "Sekarang" dibaca dari `game/src/battle/sim.js` v0.4. Kolom "Target" berasal dari `docs/design/GDD.md`, bagian "2. Kesehatan dan fatalitas", dengan rincian di `docs/design/total_war_mechanics_deep_dive.md` §2–4. Bila keduanya berbeda, GDD yang berlaku. Setelah sebuah baris selesai, perbarui kolom "Sekarang".
+Kolom "Sekarang" dibaca dari `game/src/battle/combat-math.js` dan `sim.js` setelah Tahap 3. Kolom "Target" berasal dari `docs/design/GDD.md`, bagian "2. Kesehatan dan fatalitas", dengan rincian di `docs/design/total_war_mechanics_deep_dive.md` §2–4. Bila keduanya berbeda, GDD yang berlaku. Setelah sebuah baris selesai, perbarui kolom "Sekarang".
 
 | Mekanik | Sekarang | Target | Tempat |
 | --- | --- | --- | --- |
-| Peluang kena | `clamp(0.4 + (atk − def)/100, 0.08, 0.92)` | `clamp(0.35 + (MA_eff − MD_eff)/100, 0.08, 0.90)` | `melee()` |
-| Samping / belakang | Pengali kerusakan 1,4 / 1,8; terjangan 1,25 / 1,5 | MD × 0,60 / MD × 0,25; hapus pengali kerusakan supaya tidak dihitung dua kali | `melee()`, `facingSide()` |
-| Zirah | Tetap: `clamp(arm/100·(1 − ap), 0, 0.85)·0.75` | `R = min(1, U(0.5·A, A)/100)`, `dmg = max(1, dasar·(1 − R)) + AP`, A dibatasi 200 | `melee()`, `fire()`, `resolvePending()` |
-| Lethality | Belum ada | Peluang tewas seketika per serangan dan proyektil; turun oleh zirah, tidak pernah 0 | `melee()`, `inflict()` |
-| Degradasi zirah | Belum ada | `u.armor` berjalan menyusut saat melee dan dihujani proyektil; jangan ubah `def.arm` | `addUnit()`, `inflict()` |
-| Bonus terjangan | `chg·0.45·(chargeT/3.5)`, habis dalam 3,5 detik | `CB·max(0, 1 − t/13)` | `charge()`, `melee()` |
-| Massa / menjatuhkan | Belum ada | Peluang jatuh dari selisih massa dan kecepatan | `charge()` |
-| Bracing | Tombak siap dari depan: pengali 0,2 dan pantulan | Bonus lawan jadi 0 dari depan, sebagian dipantulkan; syarat diam 2–3 detik | `charge()` |
-| Kelelahan | Kontinu 0..1 | 6 tingkat, tabel di bawah | `moveUnit()`, `melee()` |
-| Moral | Dihitung seketika tiap langkah | Rata-rata bergulir + shock + kabur berantai + amuk gajah | `morale()`, `rout()`, `amok()` |
+| Peluang kena | Sesuai target | `clamp(0.35 + (MA_eff − MD_eff)/100, 0.08, 0.90)` | `hitChance()`, `meleeOdds()` |
+| Samping / belakang | Sesuai target, tanpa pengali kerusakan | MD × 0,60 / MD × 0,25 | `SIDE_DEF`, `sideOf()` |
+| Zirah | Sesuai target | `R = min(1, U(0.5·A, A)/100)`, `dmg = max(1, dasar·(1 − R)) + AP`, A dibatasi 200 | `damage()` |
+| Lethality | `leth·max(0,25, 1/(1 + A/60))`, kuda ×0,75, gajah ×0,06 | Turun oleh zirah, tidak pernah 0 | `lethality()`, `strike()` |
+| Degradasi zirah | `u.wear` sampai 50% | `def.arm` tidak berubah | `wear()`, `armorOf()` |
+| Bonus terjangan | Sesuai target | `CB·max(0, 1 − t/13)` | `chargeLeft()`, `charge()` |
+| Massa / menjatuhkan | `0,16·(massa/massa lawan)·laju²/kedalaman`, dibagi `1 + 3·siap` | Dari massa dan kecepatan | `knockdown()` |
+| Bracing | Diam 2,5 detik; bonus penunggang 0; pantulan 45% × kekuatan siap | Syarat diam 2–3 detik | `braceOf()`, `braceAgainst()` |
+| Balistik | Sebaran kalibrasi, perisai 35%/55% dari depan, `arc` tinggi atau datar | Riset §2.4 | `spread()`, `shotOdds()`, `clearShot()` |
+| Kelelahan | 6 tingkat di `FATIGUE` | 6 tingkat, tabel di bawah | `fatigueOf()` |
+| Moral | Rata-rata bergulir dari daftar alasan, kabur berantai, dihimpun, bubar | Rata-rata bergulir + shock | `updateMorale()`, `moraleReasons()` |
 
 ## Kelelahan (riset §3.1)
 
@@ -42,5 +43,7 @@ Kolom "Sekarang" dibaca dari `game/src/battle/sim.js` v0.4. Kolom "Target" beras
 | Supit Urang | Jawa | Dua sayap menjorok ke depan, inti menahan |
 | Garuda Nglayang | Jawa | Inti kuat dengan panglima di tengah, sayap lebar |
 | Tulughma | Mongol, Timuriyah | Sayap kavaleri memutar ke belakang lawan |
+| Tembok Perisai & Busur Silang | Tiongkok, Korea | Penembak di belakang barisan rapat |
+| Serbuan Samurai & Yari | Jepang | Infanteri rapat menyerang serentak |
 
-Bonusnya hanya aktif bila posisi unit memenuhi bentuk, dan angkanya disimpan sebagai data, bukan di `sim.js`.
+Bonusnya hanya aktif bila posisi unit memenuhi bentuk. Angkanya ada di `game/src/data/combat.js`, penilaiannya di `updateDoctrine()`.

@@ -48,7 +48,7 @@ AI menilai pilihan dengan skor, bermain sesuai wataknya, tunduk pada aturan yang
 3. Tulis keputusan baru sebagai skor: `nilai × peluang berhasil − biaya − risiko`, dikalikan bobot kepribadian. Pilih yang tertinggi di atas ambang, dan "tidak berbuat apa-apa" ikut dinilai.
 4. Simpan bobot kepribadian dalam satu tabel data, bukan tersebar sebagai `if`.
 5. Hormati Mandala: untuk provinsi di lingkar luar, bandingkan pendapatan setelah korupsi dan ketertiban dengan upeti vassal. Bila vassal lebih baik, tawarkan vassal atau berhenti menaklukkan ke arah itu.
-6. Hormati populasi berkelas (Tahap 5, belum ada di kode): sebelum merekrut, AI memeriksa kelas yang dipakai unit itu. Ia menyisakan Bangsawan untuk pasukan elite, dan memakai Rakyat atau Lokal Taklukan selama Bangsawan belum pulih. Aturan populasinya milik `grand-strategy-economy`.
+6. Hormati populasi berkelas (`core/population.js`): sebelum merekrut, AI memeriksa kelas yang dipakai unit itu. Ia menyisakan Bangsawan untuk pasukan elite, dan memakai Rakyat atau Lokal Taklukan selama Bangsawan belum pulih. Aturan populasinya milik `grand-strategy-economy`.
 7. Cegah bola salju dengan reaksi dunia, bukan hukuman: tetangga yang terancam bersekutu, kerajaan yang terlalu luas menghadapi pemberontakan dan perang di dua sisi.
 8. Belanja kas mengikuti urutan: utang, pertahanan, bangunan, riset, pasukan, lalu `aiCourt()` untuk sisa di atas `treasuryCap()`.
 9. RNG per giliran sudah dibuat di `aiTurn()`; teruskan `rng` itu ke fungsi baru.

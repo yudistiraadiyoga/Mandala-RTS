@@ -44,6 +44,8 @@ export function openSettings({ inBattle = false } = {}) {
       inBattle ? el('p', { class: 'dim' }, T('Bahasa bisa diganti setelah pertempuran selesai.')) : el('p', { class: 'dim' }, T('Permainan dimuat ulang dengan bahasa baru; kampanye tersimpan otomatis.'))),
     el('div', { class: 'set-group' }, el('h4', {}, T("Volume")),
       slider('master', T("Utama")), slider('music', T("Musik")), slider('sfx', T("Efek suara")), slider('voice', T("Narator"))),
+    el('div', { class: 'set-group' }, el('h4', {}, T('Tampilan')),
+      toggle('shake', T('Guncangan layar'), T('Layar bergetar saat meriam meletus dan serbuan menghantam.'))),
     el('div', { class: 'set-group' }, el('h4', {}, T("Suara narator")),
       toggle('narrator', T('Narasi peristiwa'), T('Membacakan pengantar kerajaan, peristiwa, dan hasil pertempuran.')),
       toggle('unitVoice', T('Jawaban pasukan'), T('Pasukan menjawab saat dipilih dan diberi perintah.')),

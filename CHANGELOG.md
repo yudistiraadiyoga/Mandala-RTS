@@ -4,7 +4,84 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 ## Belum dirilis
 
-Tidak ada perubahan yang terasa oleh pemain. Simpanan lama tetap bisa dibuka.
+Simpanan lama tetap bisa dibuka.
+
+### Populasi, diplomasi, istana, dan agen (Tahap 5)
+
+- Setiap provinsi punya tiga kelas penduduk: Bangsawan, Rakyat, dan Penduduk Setempat. Merekrut dan mengisi ulang pasukan mengurangi kelas yang sesuai. Perang panjang menguras pajak. Mode peta baru: Populasi.
+- Meja perundingan dengan banyak butir: emas, emas per giliran, provinsi, sumber daya, dagang, pakta non-agresi, akses militer, aliansi pertahanan, aliansi militer, vassal, dan upeti ke Ming. Nilai dan alasannya tampil sebagai angka; kesepakatan diterima pada 0 atau lebih.
+- Kesepakatan Cepat: kesediaan semua kerajaan dalam satu tabel, satu klik untuk menandatangani.
+- Keandalan mencatat apakah sebuah kerajaan menepati janji.
+- Panglima dan gubernur wilayah punya Loyalitas dan Ambisi. Mereka bisa bersekongkol, memberontak, dan memisahkan wilayah. Hadiah, gelar, dan pemecatan mencegahnya. Mode peta baru: Loyalitas.
+- Empat agen di peta: Telik Sandi, Duta, Pemuka Agama, dan Saudagar, dengan sepuluh aksi dan kuota dari bangunan dan teknologi.
+- Kabut menyembunyikan pasukan dan agen asing yang jauh. AI tunduk pada kabut dan kuota yang sama.
+- Koalisi menyerang kerajaan yang menguasai 30 provinsi atau lebih.
+- Kerajaan lama bisa bangkit kembali saat wilayahnya memisahkan diri.
+- Bangunan dan lambang yang salah zaman diganti: Jepang kini memakai kediaman gubernur dan tembok tanah, bukan tenshu; Tibet punya kota batu dan stupa; kubah India tanpa menara; menara bata di masjid Jawa; lambang Joseon, Yamana, dan Ryūkyū.
+- Diperbaiki: menyimpan lalu memuat permainan tidak lagi mengubah jalannya kampanye.
+
+| Keseimbangan, 6 kampanye AI | Sebelum Tahap 5 | Sesudah |
+| --- | --- | --- |
+| Ming atau Majapahit runtuh sebelum giliran 100 | 0 dari 12 | 2 dari 12 |
+| Ayutthaya runtuh sebelum giliran 100 | 2 dari 6 | 3 dari 6 |
+| Lama satu giliran penuh AI, kampanye 300 giliran | tidak dicatat | sekitar 140 ms |
+
+### Pengepungan (Tahap 4)
+
+- Kota bertembok bisa dikepung selama beberapa giliran: lumbung menipis, garnisun menyusut, tembok retak, lalu kota terbakar. Kota yang kelaparan menyerah.
+- Pelabuhan terbuka memasok kota; blokade memutusnya.
+- Empat alat kepung: tangga, pendobrak, menara kepung, dan terowongan.
+- Garnisun bisa keluar menyerang, dan pasukan bantuan bisa mematahkan kepungan bersama garnisun.
+- Empat bentuk benteng: tembok batu, kastel berteras Jepang, kota kayu berparit, dan lingkar gerobak ordu.
+- Tembok, gerbang, dan menara punya HP. Menara menembak dan gerbang menuang minyak panas.
+- Titik rebut di gerbang, menara, dan pusat kota. Menguasai pusat selama 120 detik memenangkan penyerbuan.
+- Api menjalar menurut angin musim dan diredam hujan.
+- AI kampanye mengepung kota yang terlalu kuat untuk diserbu dan mengirim pasukan bantuan. AI penyerbuan selalu menyelesaikan pertempuran.
+- Diperbaiki: unit garnisun yang tidak muat di medan tidak lagi dihitung gugur.
+
+| Keseimbangan | Sebelum Tahap 4 | Sesudah |
+| --- | --- | --- |
+| Serangan ke kota bertembok yang menang, 6 kampanye AI 300 giliran | 85–96% | 84–88% |
+| Penyerbuan acak yang berhenti tanpa hasil, 240 pertempuran | tidak diukur | 0 |
+| Hasil otomatis menebak pemenang penyerbuan simulasi, 240 pertempuran | tidak diukur | 83% |
+
+### Pertempuran taktis (Tahap 3)
+
+- Setiap pukulan dan proyektil dihitung sendiri: peluang kena, zirah yang menahan 50–100% nilainya, kerusakan tembus zirah, dan peluang membunuh seketika. Tiap prajurit punya kesehatan, dan zirah unit aus selama bertempur.
+- Diserang dari samping atau belakang kini mengurangi pertahanan (40% dan 75%), bukan menambah kerusakan.
+- Terjangan meluruh selama 13 detik dan bisa menjatuhkan barisan depan. Tombak yang siap menghapus bonus penunggang dari depan dan memantulkan sebagian.
+- Senapan dan meriam butuh garis tembak bersih; panah melengkung melewati kawan. Perisai menahan 35% atau 55% proyektil, hanya dari depan.
+- Enam tingkat kelelahan. Moral bergerak perlahan menurut daftar alasan yang terlihat di tooltip, dan pasukan yang kabur dua kali bubar.
+- Formasi: dinding perisai/tombak (T), longgar (L), baji (B), kotak berongga (K), ditambah mode jaga jarak (J) dan jaga posisi (G).
+- Lima taktik pasukan: Supit Urang, Garuda Nglayang, Tulughma, Tembok Perisai & Busur Silang, Serbuan Samurai & Yari.
+- AI memakai formasi dan taktik yang sama, dan membentuk lingkaran saat melawan pasukan berkuda.
+- Panah yang meleset ke tengah pertarungan bisa mengenai kawan. Pasukan yang kabur mencari jalan memutari tembok dan sungai, tidak lagi tersangkut.
+- Serangan yang diperintahkan selalu diakhiri lari dan terjangan. Perintah pemain mengalahkan mode jaga jarak.
+- Jika 45 detik tidak ada korban, AI berhenti mengitari lawan dan menyerbu.
+- Hasil otomatis memperhitungkan kecocokan senjata, dan bobot tiap jenis pasukan diambil dari pertempuran simulasi.
+
+| Keseimbangan (AI lawan AI) | Sebelum Tahap 3 | Sesudah |
+| --- | --- | --- |
+| Mongol menyerang Ming di stepa | 1 dari 12 | 8 dari 12 |
+| Majapahit menyerang Ayutthaya di sawah | 0 dari 8 | 6 dari 8 |
+| Hasil otomatis menebak pemenang simulasi, 130 pertempuran acak | tidak diukur | 82% |
+
+### Tampilan 2.5D dan gerak pasukan (Tahap 2)
+
+- Medan pertempuran dan peta kampanye kini miring: bukit punya tinggi, prajurit bisa berdiri di belakang tembok dan pohon, dan semua bayangan jatuh searah matahari.
+- Prajurit, kuda, gajah, dan meriam digambar ulang per arah, dengan helm, senjata, dan perisai khas delapan budaya. Panji pasukan memakai bentuk budaya dan lambang kerajaan yang sama dengan di peta.
+- Kota di peta dan di medan memakai bangunan yang sama: candi bentar dan pendopo, pagoda, tenshu, gopuram, kubah pirus, sampai lingkaran ger.
+- Barisan memutar dengan mulus, balik kanan di tempat, dan menyempit sendiri saat melewati gerbang atau arungan.
+- Pemanah berkuda mengitari lawan dan lari sebelum tertangkap. Kavaleri AI menerjang, mundur, lalu menerjang lagi, dan menyerbu habis-habisan setelah panah habis.
+- Asap, debu, dan lumpur mengikuti angin musim. Guncangan layar bisa dimatikan di Pengaturan.
+- Diperbaiki: lambang bintang (Ava dan pemberontak) menutupi warna panji.
+
+| Keseimbangan | Sebelum | Sesudah |
+| --- | --- | --- |
+| Kerusakan panah pemanah berkuda | 1,0 | 1,6 |
+| Mongol menang lawan Ming di stepa, 10 seed | 1 | 5 |
+| Perisai Ghulam dan Kavaleri Rajput | 0 | 0,15 |
+| Perisai Pendekar Nair | 0 | 0,25 |
 
 ### Ditambahkan
 

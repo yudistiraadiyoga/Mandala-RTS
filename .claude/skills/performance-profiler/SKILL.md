@@ -15,10 +15,10 @@ Target: 20 lawan 20 (sekitar 3.700–4.000 prajurit) tetap 60 FPS, yaitu 16,7 ms
 
 ## File Kunci Proyek
 
-- `game/src/battle/view.js`: `frame()`, `render()`, `drawUnit()`, `drawWeaponsBatch()`, `updateParticles()`, `stampCorpses()`.
-- `game/src/battle/sprites.js`: `getSprite()` (cache 900), `getRotSprite()` (6000), `getAtlas()` (160 atlas, 7 frame × 32 arah).
+- `game/src/battle/view.js`: `frame()`. `game/src/battle/scene.js`: `render()`, `collect()`, `flush()`, `update()`, `stampCorpses()`.
+- `game/src/battle/sprite-cache.js`: halaman atlas 2048×2048, paling banyak 12 (201 MB); `spriteStats()` mencetak isinya.
 - `game/src/battle/sim.js`: `step()`, `contacts()`, `morale()`, `updateSoldiers()`, `slotPos()`, `resolvePending()`.
-- `game/src/battle/terrain.js`: `renderTerrain()` digambar sekali ke kanvas terpisah; `buildGrid()`, `planPath()`.
+- `game/src/battle/terrainart.js`: `paintGround()` digambar sekali ke kanvas terpisah. `game/src/battle/terrain.js`: `buildGrid()`, `planPath()`.
 - `game/src/ui/mapview.js`: `render()` peta kampanye.
 - [scripts/bench-battle.mjs](scripts/bench-battle.mjs): biaya simulasi, alokasi, dan render.
 
@@ -26,10 +26,9 @@ Target: 20 lawan 20 (sekitar 3.700–4.000 prajurit) tetap 60 FPS, yaitu 16,7 ms
 
 | Tempat | Masalah | Arah perbaikan |
 | --- | --- | --- |
-| `drawUnit()` | `filter` + `map` membuat array baru per unit per frame | `Float32Array` per unit yang dipakai ulang |
 | `slotPos()` | Array baru per prajurit per langkah | Tulis ke objek keluaran milik pemanggil |
 | `contacts()`, `morale()` | Bandingkan semua pasangan unit | Grid spasial per unit; untung bila unit lebih dari 60 |
-| `updateParticles()`, `resolvePending()` | `filter` tiap frame/langkah | Pool dengan tukar-dan-pangkas |
+| `resolvePending()` | `filter` tiap langkah | Pool dengan tukar-dan-pangkas |
 | `corpses` di `sim.js` | Bertambah tanpa batas | Buang setelah `stampCorpses()` mencetaknya |
 
 ## Langkah Kerja Wajib

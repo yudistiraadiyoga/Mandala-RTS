@@ -55,7 +55,9 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 | `launcher/` | Pembungkus Go |
 | `tests/` | Tes dan simulasi |
 | `tools/` | Server pengembangan, pembuat peta, dan pembuat audio |
-| `docs/` | [GDD](docs/GDD.md) dan [riset mekanik Total War](docs/total_war_mechanics_deep_dive.md) |
+| `scripts/` | Pemeriksaan tambahan: `check-i18n.mjs` (placeholder dan paritas EN/ID) |
+| `docs/` | [GDD](docs/GDD.md), [riset mekanik Total War](docs/total_war_mechanics_deep_dive.md), dan [panduan skill Claude](docs/claude-skills-guide.md) |
+| `.claude/` | 19 skill dan 5 sub-agent untuk Claude Code |
 
 ## Aturan kode
 

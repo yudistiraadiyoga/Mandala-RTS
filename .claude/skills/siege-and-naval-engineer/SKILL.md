@@ -1,0 +1,73 @@
+---
+name: siege-and-naval-engineer
+description: Dipakai saat merancang atau mengerjakan pengepungan lintas giliran (eskalasi, atrisi, tembok retak, alat kepung, menara, minyak mendidih, titik rebut, api menjalar, benteng bertingkat Jepang) serta perang laut dan amfibi MANDALA (arah angin monsun, ramming, boarding, meriam kapal, blokade pelabuhan, pendaratan). Kata kunci siege, breach, siege tower, capture point, naval battle, blockade. Bukan untuk rumus melee umum (pakai combat-systems-architect) atau gambar kota (pakai art-25d-pipeline).
+---
+
+# Siege and Naval Engineer
+
+Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta kampanye, lalu akibatnya di medan pertempuran.
+
+## Trigger/Kapan dipakai
+
+- Mengerjakan Tahap 4, atau permintaan tentang tembok, gerbang, menara, dan api.
+- Permintaan tentang kapal, blokade, atau pendaratan. Pertempuran laut real-time **tidak ada** di tabel tahap 1–5; pastikan pemilik proyek memang memintanya.
+
+## File Kunci Proyek
+
+- `game/js/battle/terrain.js`: `generateTerrain()` (kota 760×420, tiga gerbang, `wallSegs`), `buildGrid()`, `isBlocked()`, `insideTown()`.
+- `game/js/battle/sim.js`: `melee()` (bonus kota), `deployZone()`, `autoDeploy()`, `checkEnd()`, `BattleAI` mode bertahan.
+- `game/js/battle/townart.js`: gambar kota per budaya. Hanya gambar.
+- `game/js/core/military.js`: `battleAt()` (`walls`, `coastal`, `season`), `autoResolve()`, `captureProvince()`, `reachable()`.
+- `game/js/core/rules.js`: `garrisonUnits()`, `seaRange()`, `monsoonBonus()`. `game/js/core/turn.js`: `worldUpdate()`.
+- `game/js/data/buildings.js`: `tembok` (tingkat 0–3, `WALL_NAMES`), `pelabuhan`. Efek `siegeDmg` dan `wallHp` di `game/js/data/traits.js`.
+- GDD "Pengepungan", "Pertempuran laut", "Musim monsun"; riset §5 dan §9.
+
+## Keadaan sekarang (v0.4)
+
+- Menyerang kota selesai dalam satu giliran; tidak ada state pengepungan.
+- Tembok tidak bisa ditembus dan tidak punya HP. Penyerang masuk lewat tiga gerbang yang selalu terbuka. Bonus kota hanya tambahan pertahanan di `melee()`.
+- Tidak ada kapal: `seaRange()` dan `monsoonBonus()` hanya mengatur jarak pasukan menyeberang.
+
+## Langkah Kerja Wajib
+
+### Pengepungan
+
+1. Mulai dari kampanye. Tambah state `s.sieges[pid] = { by, since, supply, stage, works }` beserta migrasinya (lihat `headless-sim-architect`).
+2. Majukan pengepungan di `worldUpdate()` dengan tiga tahap dari riset §5.1: kelaparan dan atrisi garnisun; retakan tembok; menara rusak dan kebakaran. Kota pesisir tanpa blokade kehabisan pangan lebih lambat.
+3. Teruskan hasilnya lewat `battleAt()` ke `terrainOpts` dan `BattleSim`: daftar segmen retak, menara rusak, api awal, alat kepung.
+4. Beri HP pada segmen tembok dan gerbang. Saat runtuh, hapus dari `wallSegs` dan panggil ulang `buildGrid()` **sekali**, lalu suruh unit menghitung jalur baru.
+5. Titik rebut: gerbang, menara, dan pusat. Menguasai pusat memulai hitung mundur 120 detik di `checkEnd()`; hitungan berhenti bila diperebutkan.
+6. Api memakai grid `CELL` dengan bahan bakar, arah angin, dan `T.rain` yang memadamkan. Perbarui tiap 0,5 detik, bukan tiap langkah.
+7. Ajari `BattleAI`: pengepung memilih retakan atau gerbang terlemah; pembela mundur ke pusat.
+8. Samakan `autoResolve()`: `walls` dikalikan kondisi tembok dan kelaparan.
+
+| Benteng | Budaya | Sifat permainan |
+| --- | --- | --- |
+| Tembok bata/batu + gerbang | Tiongkok, India, Persia | Meriam dan manjanik; rebut gerbang untuk kavaleri |
+| Bertingkat | Jepang | 2–3 teras; bertahan mundur lapis demi lapis; memanjat melelahkan |
+| Kayu, bata, parit air | Nusantara, Asia Tenggara daratan | Mudah terbakar; jembatan sempit sebagai titik cekik |
+| Ordu | Stepa | Hampir tanpa tembok; melawan dengan keluar menyerang |
+
+### Laut dan amfibi
+
+1. Kerjakan **blokade** lebih dulu: pasukan musuh di laut dekat pelabuhan memotong `portIncome` dan pasokan kota yang dikepung. Ini berguna tanpa pertempuran laut.
+2. Pendaratan: serangan lewat laut memulai di pantai (`coastal`) dengan kelelahan awal.
+3. Pertempuran laut butuh ADR lebih dulu (kapal sebagai unit di `BattleSim`, atau simulasi terpisah).
+4. Arah angin diambil dari musim yang sama dengan `monsoonBonus()`: musim barat ke timur, musim timur ke barat. Kapal layar terpengaruh; kapal dayung tidak, tetapi cepat lelah.
+5. Tiga cara menang: menabrak, menembak, merapat. Masing-masing punya lawan yang jelas.
+
+## Anti-Pattern yang Dilarang
+
+- Membangun ulang grid jalur setiap langkah atau setiap kali tembok terkena.
+- HP tembok hanya di `townart.js` atau `view.js`. Tampilan membaca, simulasi memiliki.
+- Pengepungan yang memaksa menunggu: penyerang boleh menyerbu kapan saja dengan risiko lebih besar, dan pembela boleh keluar menyerang.
+- Kota yang tidak bisa direbut tanpa artileri. Tangga dan pendobrak harus selalu tersedia.
+- Menggambar kota Jepang atau Jawa sebagai "tembok Tiongkok dengan warna lain".
+
+## Checklist Verifikasi
+
+- [ ] Laga "Ming assault on walled city" di `node tests/sim_battle.mjs` selesai tanpa unit macet di tembok.
+- [ ] Simpan dan muat di tengah pengepungan memberi kelanjutan yang sama (`cek-headless.mjs`).
+- [ ] Kampanye 300 giliran: kota masih berpindah tangan dan jumlah pengepungan tidak menumpuk.
+- [ ] Hasil otomatis dan hasil simulasi condong ke pihak yang sama untuk tembok 0, 1, 2, dan 3.
+- [ ] Setiap budaya punya bentuk benteng dengan perbedaan permainan, bukan hanya gambar.

@@ -9,7 +9,7 @@ import { parseArgs } from 'node:util';
 
 const { values: o } = parseArgs({ options: { detik: { type: 'string', default: '120' }, tampilan: { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean', short: 'h' } } });
 if (o.help) { console.log('Opsi: --detik N (lama simulasi, detik permainan)  --tampilan (ukur juga render di Chromium)  --json'); process.exit(0); }
-const load = p => import(new URL('../../../../game/js/' + p, import.meta.url));
+const load = p => import(new URL('../../../../game/src/' + p, import.meta.url));
 const { BattleSim, DT } = await load('battle/sim.js');
 const { generateTerrain } = await load('battle/terrain.js');
 const { UNITS, GENERAL_UNIT } = await load('data/units.js');
@@ -35,7 +35,7 @@ if (o.json) console.log(JSON.stringify(hasil, null, 1));
 else {
   const f = x => `rata-rata ${x.rata.toFixed(2)} ms, p95 ${x.p95.toFixed(2)} ms, maks ${x.maks.toFixed(1)} ms`;
   console.log(`${prajurit} prajurit, ${n} langkah\nsimulasi per langkah: ${f(hasil.simulasi.msPerLangkah)}, alokasi sekitar ${hasil.simulasi.kBPerLangkah.toFixed(0)} kB`);
-  for (const [z, x] of Object.entries(hasil.tampilan || {})) console.log(`render zoom ${z}: ${f(x)} (anggaran 60 FPS: 16,7 ms untuk simulasi + render)`);
+  for (const [z, x] of Object.entries(hasil.tampilan || {})) console.log(`render zoom ${z}: ${f(x)} (anggaran 60 FPS: 16,7 ms untuk simulasi + render); ${x.panggil.drawImage} salinan sprite + ${x.panggil.bentuk} bentuk vektor per frame`);
 }
 
 async function tampilan() {
@@ -67,8 +67,15 @@ async function tampilan() {
           if (i >= 30) a.push(performance.now() - t); // 30 frame pertama mengisi cache sprite
           if (i % 10 === 0) await new Promise(r => setTimeout(r));
         }
+        // satu frame lagi untuk menghitung panggilan gambar (salinan sprite vs bentuk vektor); tidak ikut diukur waktunya
+        const C = Object.getPrototypeOf(v.ctx), asli = {}, panggil = { drawImage: 0, bentuk: 0 };
+        for (const k of ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'fillText', 'strokeText']) {
+          asli[k] = C[k];
+          C[k] = function (...x) { if (this === v.ctx) panggil[k === 'drawImage' ? k : 'bentuk']++; return asli[k].apply(this, x); };
+        }
+        v.render(1 / 60); Object.assign(C, asli);
         a.sort((x, y) => x - y);
-        hasil[z.toFixed(1)] = { rata: a.reduce((t, x) => t + x, 0) / a.length, p95: a[Math.floor(a.length * 0.95)], maks: a.at(-1) };
+        hasil[z.toFixed(1)] = { panggil, rata: a.reduce((t, x) => t + x, 0) / a.length, p95: a[Math.floor(a.length * 0.95)], maks: a.at(-1) };
       }
       return hasil;
     }, sides());

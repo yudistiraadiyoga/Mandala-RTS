@@ -15,11 +15,11 @@ Membuat luas wilayah punya harga: makin jauh dari ibu kota makin mahal, dan praj
 
 ## File Kunci Proyek
 
-- `game/js/core/rules.js`: `provinceIncome()`, `factionIncome()`, `corruption()`, `mandalaDistances()`, `mandalaRing()`, `provinceOrder()`, `provinceGrowth()`, `recruitOptions()`, `unitCost()`, `unitUpkeep()`, `maxArmies()`, `touch()`.
-- `game/js/core/turn.js`: `worldUpdate()`, `VICTORY`.
-- `game/js/core/military.js`: `recruit()`, `upkeepArmies()` (pemulihan prajurit), `reachable()`.
-- `game/js/data/buildings.js` (`BUILDINGS`, `TECHS`, `RESOURCES`, `TERRAIN`), `game/js/data/regions.js` (`REGIONS`, `PROV_REGION`), `game/js/data/factions.js` (`FACTION_TRAITS`).
-- `tests/test_economy.mjs`: penjaga kas AI.
+- `game/src/core/rules.js`: `provinceIncome()`, `factionIncome()`, `corruption()`, `mandalaDistances()`, `mandalaRing()`, `provinceOrder()`, `provinceGrowth()`, `recruitOptions()`, `unitCost()`, `unitUpkeep()`, `maxArmies()`, `touch()`.
+- `game/src/core/turn.js`: `worldUpdate()`, `VICTORY`.
+- `game/src/core/military.js`: `recruit()`, `upkeepArmies()` (pemulihan prajurit), `reachable()`.
+- `game/src/data/buildings.js` (`BUILDINGS`, `TECHS`, `RESOURCES`, `TERRAIN`), `game/src/data/regions.js` (`REGIONS`, `PROV_REGION`), `game/src/data/factions.js` (`FACTION_TRAITS`).
+- `tests/sim/test_economy.mjs`: penjaga kas AI.
 - GDD "3. Populasi berkelas", "Sistem Mandala", "Ekonomi"; riset §6.
 
 ## Keadaan sekarang (v0.4)
@@ -42,7 +42,7 @@ Membuat luas wilayah punya harga: makin jauh dari ibu kota makin mahal, dan praj
 6. Pastikan AI bisa memakai sistem baru sebelum pemain mendapatkannya (`campaign-ai-strategist`).
 7. Ukur sebelum dan sesudah:
    ```sh
-   node tests/test_economy.mjs
+   node tests/sim/test_economy.mjs
    node .claude/skills/studio-qa-verifier/scripts/laporan-keseimbangan.mjs --cermin 0
    ```
 
@@ -69,7 +69,7 @@ Membuat luas wilayah punya harga: makin jauh dari ibu kota makin mahal, dan praj
 
 ## Checklist Verifikasi
 
-- [ ] `node tests/test_economy.mjs` lolos: tidak ada penimbun, paling banyak seperempat kerajaan berutang.
+- [ ] `node tests/sim/test_economy.mjs` lolos: tidak ada penimbun, paling banyak seperempat kerajaan berutang.
 - [ ] Telemetri 300 giliran: total emas tidak naik terus dan jumlah kerajaan hidup dibandingkan dengan acuan.
 - [ ] Jumlah rincian sama dengan angka total di tooltip.
 - [ ] Simpanan lama terbuka dengan populasi, pangan, atau suplai yang masuk akal.

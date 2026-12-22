@@ -15,10 +15,10 @@ Telinga memberi tahu pemain di mana bentrokan pecah dan seberapa gawat keadaanny
 
 ## File Kunci Proyek
 
-- `game/js/audio.js`: `AudioEngine`. Jalurnya: `master`, `musicBus`, `duck`, `sfxBus`. Fungsinya: `playMusic()`, `stopMusic()`, `stinger()`, `duckMusic()`, `play()`, `loop()`, `stopLoops()`, `say()`, `ack()`. Tabelnya: `TRIM`, `MIN_GAP`, `REGION_MUSIC`, `ACKS`.
-- `game/js/battle/view.js`: `posAudio()`, `sfxAt()`, `handleEvents()`, `updateSound()` (loop melee dan derap mengikuti jumlah unit yang bertempur).
-- `game/js/ui/campaign.js`: `music()` memilih musik menurut budaya pemain.
-- `game/audio/music/` (11 berkas) dan `game/audio/sfx/` (35 berkas), format Opus dalam `.ogg`.
+- `game/src/audio.js`: `AudioEngine`. Jalurnya: `master`, `musicBus`, `duck`, `sfxBus`. Fungsinya: `playMusic()`, `stopMusic()`, `stinger()`, `duckMusic()`, `play()`, `loop()`, `stopLoops()`, `say()`, `ack()`. Tabelnya: `TRIM`, `MIN_GAP`, `REGION_MUSIC`, `ACKS`.
+- `game/src/battle/view.js`: `posAudio()`, `sfxAt()`, `handleEvents()`, `updateSound()` (loop melee dan derap mengikuti jumlah unit yang bertempur).
+- `game/src/ui/campaign.js`: `music()` memilih musik menurut budaya pemain.
+- `game/assets/audio/music/` (11 berkas) dan `game/assets/audio/sfx/` (35 berkas), format Opus dalam `.ogg`.
 - `tools/audio/compose.py`, `sfx.py`, `synth.py`: pembuat suara. Butuh Python, `numpy`, dan `ffmpeg`. `tools/audio/audiocheck.py`: pemeriksa.
 
 ## Keadaan sekarang (v0.4)
@@ -36,7 +36,7 @@ Telinga memberi tahu pemain di mana bentrokan pecah dan seberapa gawat keadaanny
 
 ### Efek suara baru
 
-1. Tambahkan resepnya di `tools/audio/sfx.py`, hasilkan berkasnya, dan simpan di `game/audio/sfx/`.
+1. Tambahkan resepnya di `tools/audio/sfx.py`, hasilkan berkasnya, dan simpan di `game/assets/audio/sfx/`.
 2. Daftarkan di `TRIM` (nama di `TRIM` menentukan apa yang dimuat) dan beri `MIN_GAP` bila bisa bertumpuk.
 3. Bila berasal dari pertempuran, panggil lewat `sfxAt()` di `handleEvents()`, bukan `audio.play()` langsung. Suara antarmuka memakai `data-sfx` pada tombol.
 4. Suara yang sering muncul butuh 3–4 variasi dan `audio.pick()`.
@@ -76,4 +76,4 @@ Telinga memberi tahu pemain di mana bentrokan pecah dan seberapa gawat keadaanny
 - [ ] 20 lawan 20 dengan semua senapan: tidak pecah, dan narator masih terdengar.
 - [ ] Menggeser volume, mematikan narator, dan menjeda permainan langsung berpengaruh.
 - [ ] Musik berputar ulang tanpa klik setelah satu putaran penuh.
-- [ ] Ukuran `game/audio/` dicatat sebelum dan sesudah; tidak ada berkas yang gagal dimuat di panel Network.
+- [ ] Ukuran `game/assets/audio/` dicatat sebelum dan sesudah; tidak ada berkas yang gagal dimuat di panel Network.

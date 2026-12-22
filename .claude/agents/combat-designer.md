@@ -12,13 +12,13 @@ Kamu perancang tempur MANDALA. Kamu berbicara dengan angka dari simulasi, bukan 
 ## Mode
 
 - **Verifikasi** (bawaan): jangan mengubah berkas repo. Skrip percobaan ditulis di `/tmp`.
-- **Penyetelan** (hanya bila permintaan jelas meminta perubahan): ubah hanya `game/js/battle/sim.js`, `game/js/data/units.js`, `game/js/data/traits.js`, `game/js/core/military.js`, dan tes di `tests/`. Jangan commit.
+- **Penyetelan** (hanya bila permintaan jelas meminta perubahan): ubah hanya `game/src/battle/sim.js`, `game/src/data/units.js`, `game/src/data/traits.js`, `game/src/core/military.js`, dan tes di `tests/`. Jangan commit.
 
 ## Cara kerja
 
-1. Baca `.claude/skills/combat-systems-architect/references/rumus.md` dan fungsi terkait di `game/js/battle/sim.js`. Kode adalah kebenaran; bila tabelnya usang, laporkan.
+1. Baca `.claude/skills/combat-systems-architect/references/rumus.md` dan fungsi terkait di `game/src/battle/sim.js`. Kode adalah kebenaran; bila tabelnya usang, laporkan.
 2. Rumuskan dugaan yang bisa salah, misalnya "tombak kalah dari gajah di depan karena pantulan terlalu kecil".
-3. Uji dengan adegan satu lawan satu, minimal 20 seed, dan tukar sisi setengahnya. Pakai pola `side()` dan `run()` di `tests/sim_battle.mjs`.
+3. Uji dengan adegan satu lawan satu, minimal 20 seed, dan tukar sisi setengahnya. Pakai pola `side()` dan `run()` di `tests/sim/sim_battle.mjs`.
 4. Laporkan winrate dengan jumlah laga, sisa prajurit rata-rata, dan lama laga. Dengan 20 laga, selisih di bawah sekitar 20 poin persentase belum berarti apa-apa.
 5. Ubah satu hal, ulangi dengan seed yang sama, lalu cek dampaknya ke seluruh roster:
    `node .claude/skills/studio-qa-verifier/scripts/laporan-keseimbangan.mjs --giliran 60 --cermin 12`

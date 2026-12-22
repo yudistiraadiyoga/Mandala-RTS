@@ -1,6 +1,6 @@
 ---
 name: headless-sim-architect
-description: Dipakai saat menambah atau mengubah kode simulasi MANDALA di game/js/core/, game/js/battle/sim.js, atau skema data; saat mengubah bentuk state, save/load, SAVE_VERSION, dan migrasi; atau saat hasil tidak bisa diulang dengan seed yang sama. Kata kunci headless, deterministik, fixed timestep, RNG, seed, simpanan lama rusak, serialize, save migration, data-driven. Bukan untuk kecepatan (pakai performance-profiler) atau isi rumus tempur (pakai combat-systems-architect).
+description: Dipakai saat menambah atau mengubah kode simulasi MANDALA di game/src/core/, game/src/battle/sim.js, atau skema data; saat mengubah bentuk state, save/load, SAVE_VERSION, dan migrasi; atau saat hasil tidak bisa diulang dengan seed yang sama. Kata kunci headless, deterministik, fixed timestep, RNG, seed, simpanan lama rusak, serialize, save migration, data-driven. Bukan untuk kecepatan (pakai performance-profiler) atau isi rumus tempur (pakai combat-systems-architect).
 ---
 
 # Headless Sim Architect
@@ -9,18 +9,19 @@ Simulasi harus jalan di Node tanpa layar, memberi hasil sama untuk seed sama, da
 
 ## Trigger/Kapan dipakai
 
-- Berkas di `game/js/core/`, `game/js/battle/sim.js`, atau `game/js/data/` bertambah atau berubah strukturnya.
+- Berkas di `game/src/core/`, `game/src/battle/sim.js`, atau `game/src/data/` bertambah atau berubah strukturnya.
 - State kampanye mendapat field baru (`s.*`, `s.factions[f].*`, `s.provinces[pid].*`, `s.armies[id].*`).
 - "Simpanan lama tidak bisa dibuka" atau "hasilnya beda tiap dijalankan".
 
 ## File Kunci Proyek
 
-- `game/js/core/state.js`: `newGame()`, `serialize()`, `deserialize()`, `SAVE_VERSION`.
-- `game/js/core/util.js`: `makeRng(seed)` dengan `.int`, `.pick`, `.chance`, `.state`.
-- `game/js/core/turn.js`: `endTurn(s, hooks)`; tampilan masuk hanya lewat `hooks`.
-- `game/js/core/rules.js`: cache per `s.turn:s.rev`; `touch(s)` membatalkannya.
-- `game/js/battle/sim.js`: `BattleSim`, langkah tetap `DT = 0.05`, keluaran lewat `ev()`, `messages`, `effects`, `projectiles`.
-- `game/js/battle/view.js`: `frame()` mengumpulkan waktu dan memanggil `step()`; hanya membaca simulasi.
+- `docs/architecture/simulation-spec.md`: kontrak simulasi dan tampilan, serta tempat berkas baru.
+- `game/src/core/state.js`: `newGame()`, `serialize()`, `deserialize()`, `SAVE_VERSION`.
+- `game/src/core/util.js`: `makeRng(seed)` dengan `.int`, `.pick`, `.chance`, `.state`.
+- `game/src/core/turn.js`: `endTurn(s, hooks)`; tampilan masuk hanya lewat `hooks`.
+- `game/src/core/rules.js`: cache per `s.turn:s.rev`; `touch(s)` membatalkannya.
+- `game/src/battle/sim.js`: `BattleSim`, langkah tetap `DT = 0.05`, keluaran lewat `ev()`, `messages`, `effects`, `projectiles`.
+- `game/src/battle/view.js`: `frame()` mengumpulkan waktu dan memanggil `step()`; hanya membaca simulasi.
 - [scripts/cek-headless.mjs](scripts/cek-headless.mjs): penjaga batas import, API browser, acak, dan determinisme.
 
 ## Langkah Kerja Wajib
@@ -33,10 +34,10 @@ Simulasi harus jalan di Node tanpa layar, memberi hasil sama untuk seed sama, da
 
    | Isi | Tempat |
    | --- | --- |
-   | Angka, daftar, ciri faksi | `game/js/data/` |
-   | Aturan kampanye | `game/js/core/` |
-   | Aturan pertempuran | `game/js/battle/sim.js` |
-   | Partikel, guncangan, suara, interpolasi | `game/js/battle/view.js`, `game/js/ui/` |
+   | Angka, daftar, ciri faksi | `game/src/data/` |
+   | Aturan kampanye | `game/src/core/` |
+   | Aturan pertempuran | `game/src/battle/sim.js` |
+   | Partikel, guncangan, suara, interpolasi | `game/src/battle/view.js`, `game/src/ui/` |
 
 3. Keacakan: di pertempuran pakai `this.rng`. Di kampanye turunkan RNG dari `s.seed`, `s.turn`, dan id, seperti pola di `aiTurn()`. Urutan pemanggilan RNG adalah bagian dari hasil; menambah satu panggilan mengubah semua laga sesudahnya, jadi catat acuan baru.
 4. Waktu: pakai `DT` atau `this.time`. Kecepatan permainan diatur `view.js` dengan jumlah langkah, bukan dengan `DT` yang diubah.
@@ -47,7 +48,7 @@ Simulasi harus jalan di Node tanpa layar, memberi hasil sama untuk seed sama, da
    - Bila arti field lama berubah, naikkan `SAVE_VERSION` dan tulis langkah `if (s.version < N)` berurutan.
    - Saat ini `deserialize()` belum memeriksa `s.version`; langkah pertama yang butuh versi harus menambahkannya, termasuk menolak simpanan yang lebih baru dengan pesan jelas.
 8. Uji migrasi dengan simpanan dari versi sebelum perubahan (buat lewat `git stash` atau `git worktree`), bukan simpanan yang baru dibuat.
-9. Efek baru di `sim.js` diperiksa padanannya di `autoResolve()` pada `game/js/core/military.js`.
+9. Efek baru di `sim.js` diperiksa padanannya di `autoResolve()` pada `game/src/core/military.js`.
 
 ## Anti-Pattern yang Dilarang
 
@@ -61,7 +62,7 @@ Simulasi harus jalan di Node tanpa layar, memberi hasil sama untuk seed sama, da
 ## Checklist Verifikasi
 
 - [ ] `cek-headless.mjs` lolos (batas import, seed sama hasil sama, simpan-muat di tengah kampanye).
-- [ ] `node tests/test_i18n.mjs` lolos; state identik di kedua bahasa.
+- [ ] `node tests/sim/test_i18n.mjs` lolos; state identik di kedua bahasa.
 - [ ] Simpanan dari versi sebelumnya terbuka dan lanjut 10 giliran tanpa galat.
-- [ ] `node tests/sim_battle.mjs` dibandingkan dengan sebelum perubahan; perbedaan bisa dijelaskan.
+- [ ] `node tests/sim/sim_battle.mjs` dibandingkan dengan sebelum perubahan; perbedaan bisa dijelaskan.
 - [ ] Field baru ada di `newGame()` dan di `deserialize()`.

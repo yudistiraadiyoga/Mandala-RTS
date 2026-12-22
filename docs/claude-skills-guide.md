@@ -18,6 +18,8 @@ Untuk sub-agent, sebut namanya. Beberapa bisa berjalan paralel:
 
 > Pakai lead-architect dan qa-lead secara paralel untuk meninjau cabang ini.
 
+Setiap skill di tabel di bawah bisa dipanggil dengan dua cara itu: otomatis lewat kalimat seperti pada kolom contoh, atau langsung dengan `/nama-skill`.
+
 Bila tidak yakin harus mulai dari mana, pakai `/studio-router`. Skill dan agent baru terbaca saat sesi Claude Code dibuka di folder repo ini.
 
 ## Indeks 19 skill
@@ -31,7 +33,7 @@ Bila tidak yakin harus mulai dari mana, pakai `/studio-router`. Skill dan agent 
 | | **Core Engineering & Performance** | | |
 | 4 | `headless-sim-architect` | Simulasi tanpa layar, seed, save, migrasi | "Tambah populasi ke state tanpa merusak simpanan lama" |
 | 5 | `performance-profiler` | 20 lawan 20 pada 60 FPS, atlas, GC | "Pertempuran besar patah-patah saat zoom dekat" |
-| 6 | `build-and-release-engineer` | `build.sh`, launcher Go, CI, versi, distribusi | "Buat ulang Mandala.exe" |
+| 6 | `build-and-release-engineer` | `scripts/build.sh`, launcher Go, CI, versi, distribusi | "Buat ulang Mandala.exe" |
 | | **Gameplay Systems & Grand Strategy** | | |
 | 7 | `combat-systems-architect` | Rumus tempur, moral, formasi, taktik budaya | "Pasang peluruhan terjangan 13 detik" |
 | 8 | `siege-and-naval-engineer` | Pengepungan bertahap, api, blokade, laut | "Tembok harus retak setelah beberapa giliran dikepung" |
@@ -49,6 +51,19 @@ Bila tidak yakin harus mulai dari mana, pakai `/studio-router`. Skill dan agent 
 | 17 | `historical-content-designer` | Faksi, tokoh, unit khas, peristiwa, kepekaan | "Tambah peristiwa pendirian Demak yang lebih kaya" |
 | 18 | `i18n-localization-auditor` | Paritas EN/ID, placeholder | "Log masih campur bahasa" |
 | 19 | `studio-qa-verifier` | Tes, telemetri, laporan QA | "Uji semuanya sebelum commit" |
+
+### Enam skill inti
+
+Enam skill pada permintaan penataan repo dipenuhi oleh skill di atas, tanpa membuat salinan:
+
+| Diminta | Panggil dengan |
+| --- | --- |
+| `studio-router` | `/studio-router` |
+| `combat-systems-architect` | `/combat-systems-architect` |
+| `art-25d-pipeline` | `/art-25d-pipeline` |
+| rts-ai-and-steering | `/battle-ai-and-steering` untuk gerak dan AI di medan tempur, `/campaign-ai-strategist` untuk AI di peta |
+| `historical-content-designer` | `/historical-content-designer` |
+| `studio-qa-verifier` | `/studio-qa-verifier` |
 
 ## Indeks 5 sub-agent
 
@@ -70,10 +85,10 @@ Semua dijalankan dari akar repo dan tidak mengubah berkas.
 | --- | --- | --- |
 | `node scripts/check-i18n.mjs` | Placeholder, argumen, tag, dan pasangan id/en | < 1 detik |
 | `node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs` | Batas simulasi, determinisme, simpan-muat | 7 detik |
-| `node .claude/skills/performance-profiler/scripts/bench-battle.mjs --tampilan` | Biaya simulasi dan render 20 lawan 20 | 15 detik |
+| `node .claude/skills/performance-profiler/scripts/bench-battle.mjs --tampilan` | Biaya simulasi, render, dan jumlah panggilan gambar 20 lawan 20 | 15 detik |
 | `node .claude/skills/studio-qa-verifier/scripts/laporan-keseimbangan.mjs` | Laga cermin dan tiga kampanye 300 giliran | 1 menit |
 | `node .claude/skills/gdd-maintainer/scripts/fakta-kode.mjs` | Angka yang dipakai kode, untuk dicocokkan dengan GDD | < 1 detik |
-| `node .claude/skills/studio-router/scripts/cek-skill.mjs` | Format, path, dan indeks skill serta agent | < 1 detik |
+| `node .claude/skills/studio-router/scripts/cek-skill.mjs` | Format, path, dan indeks skill, agent, serta `CLAUDE.md` | < 1 detik |
 
 `--tampilan` membutuhkan Playwright. Tanpa opsi itu hanya simulasi yang diukur.
 
@@ -84,18 +99,9 @@ Semua dijalankan dari akar repo dan tidak mengubah berkas.
 3. Bahan panjang masuk `references/`, alat ke `scripts/`, dan bentuk dokumen ke `templates/`. Berkas itu baru dibaca saat dibutuhkan, jadi hemat token.
 4. Perbarui tabel di `studio-router` dan halaman ini, lalu jalankan `cek-skill.mjs`.
 
-## Path yang berbeda dari rencana awal
-
-| Disebut di rencana | Yang berlaku di repo |
-| --- | --- |
-| `docs/design/GDD.md` dan `docs/design/total_war_mechanics_deep_dive.md` | `docs/GDD.md` dan `docs/total_war_mechanics_deep_dive.md` |
-| `scripts/build.sh` | `build.sh` di akar repo |
-| `docs/adr/`, `CHANGELOG.md` | Belum ada; `game-producer` membuatnya saat pertama dibutuhkan |
-| `ci.yml` | Belum ada; langkah pembuatannya di `build-and-release-engineer` |
-
 ## Asal pola
 
-Isi semua berkas ditulis khusus untuk MANDALA. Yang diambil dari sumber terbuka adalah polanya:
+Cara memasang atau memperbarui sumbernya ada di [claude-skills-setup.md](claude-skills-setup.md). Isi semua berkas ditulis khusus untuk MANDALA. Yang diambil dari sumber terbuka adalah polanya:
 
 - [Donchitos/Claude-Code-Game-Studios](https://github.com/Donchitos/Claude-Code-Game-Studios) (MIT): pembagian peran studio, gerbang BLOCKING/ADVISORY, dan putusan "tidak dinilai" bila tidak ada data.
 - [gamedev-skills/awesome-gamedev-agent-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Apache-2.0): skill router, siklus ukur-ubah-ukur, dan deskripsi yang menunjuk skill tetangga.

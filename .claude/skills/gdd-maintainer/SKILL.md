@@ -1,6 +1,6 @@
 ---
 name: gdd-maintainer
-description: Dipakai setiap kali mekanik, angka, jumlah konten, atau keputusan desain MANDALA berubah, dan saat docs/GDD.md, dokumen riset Total War, README, atau BACA-SAYA.txt mungkin tidak cocok lagi dengan kode. Kata kunci sinkronkan GDD, dokumen usang, "di GDD tertulis lain", update docs, design doc drift, catat keputusan desain. Bukan untuk merencanakan tahap atau menulis ADR (pakai game-producer) atau mengubah mekaniknya (pakai skill bidang terkait).
+description: Dipakai setiap kali mekanik, angka, jumlah konten, atau keputusan desain MANDALA berubah, dan saat docs/design/GDD.md, dokumen riset Total War, README, atau BACA-SAYA.txt mungkin tidak cocok lagi dengan kode. Kata kunci sinkronkan GDD, dokumen usang, "di GDD tertulis lain", update docs, design doc drift, catat keputusan desain. Bukan untuk merencanakan tahap atau menulis ADR (pakai game-producer) atau mengubah mekaniknya (pakai skill bidang terkait).
 ---
 
 # GDD Maintainer
@@ -15,8 +15,8 @@ Menjaga dokumen desain dan kode mengatakan hal yang sama, dan membedakan dengan 
 
 ## File Kunci Proyek
 
-- `docs/GDD.md`: dokumen utama. "Keputusan desain inti" adalah acuan resmi dan mengalahkan bagian lain.
-- `docs/total_war_mechanics_deep_dive.md`: riset. Isinya usulan, bukan janji; tidak perlu mengikuti kode.
+- `docs/design/GDD.md`: dokumen utama. "Keputusan desain inti" adalah acuan resmi dan mengalahkan bagian lain.
+- `docs/design/total_war_mechanics_deep_dive.md`: riset. Isinya usulan, bukan janji; tidak perlu mengikuti kode.
 - `README.md` dan `BACA-SAYA.txt`: ikut memuat angka (provinsi, unit, versi) dan cara main.
 - [scripts/fakta-kode.mjs](scripts/fakta-kode.mjs): mencetak angka yang benar-benar dipakai kode.
 - [references/selisih.md](references/selisih.md): selisih yang sudah diketahui dan belum diputuskan.
@@ -32,7 +32,7 @@ Dokumen berada langsung di `docs/`, tidak ada folder `docs/design/`.
    Saring dengan kata, misalnya `... fakta-kode.mjs unit`.
 2. Cari semua tempat yang menyebut hal itu. Satu angka sering muncul di empat berkas:
    ```sh
-   grep -nE "153|60 provinsi|74 (unit|pasukan)" docs/GDD.md README.md BACA-SAYA.txt
+   grep -nE "153|60 provinsi|74 (unit|pasukan)" docs/design/GDD.md README.md BACA-SAYA.txt
    ```
 3. Tentukan jenis perbedaannya:
 
@@ -63,4 +63,4 @@ Dokumen berada langsung di `docs/`, tidak ada folder `docs/design/`.
 - [ ] Setiap angka yang berubah sudah dicari dengan `grep` di keempat dokumen.
 - [ ] "Keputusan desain inti" tidak bertentangan dengan bagian rinci yang diubah.
 - [ ] `references/selisih.md` hanya berisi selisih yang masih nyata.
-- [ ] Jangkar tautan di dalam `docs/GDD.md`, misalnya `(#agen)`, masih menunjuk judul yang ada.
+- [ ] Jangkar tautan di dalam `docs/design/GDD.md`, misalnya `(#agen)`, masih menunjuk judul yang ada.

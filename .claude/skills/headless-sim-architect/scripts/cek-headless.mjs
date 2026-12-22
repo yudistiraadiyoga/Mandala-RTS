@@ -5,8 +5,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const JS = fileURLToPath(new URL('../../../../game/js/', import.meta.url));
-const load = p => import(new URL('../../../../game/js/' + p, import.meta.url));
+const JS = fileURLToPath(new URL('../../../../game/src/', import.meta.url));
+const load = p => import(new URL('../../../../game/src/' + p, import.meta.url));
 const salah = [];
 
 // Pengecualian yang sudah ada. Jangan menambah baris di sini tanpa ADR; pindahkan kodenya ke lapisan tampilan.

@@ -1,9 +1,9 @@
-"""Renders MANDALA's sound effects to game/audio/sfx/*.ogg."""
+"""Renders MANDALA's sound effects to game/assets/audio/sfx/*.ogg."""
 import os, subprocess
 import numpy as np
 from synth import *
 
-OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'audio', 'sfx')
+OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'assets', 'audio', 'sfx')
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(99)
 

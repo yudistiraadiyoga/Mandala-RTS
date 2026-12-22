@@ -15,23 +15,23 @@ Memberi putusan dengan bukti. Yang tidak dijalankan ditulis "tidak dinilai", buk
 
 ## File Kunci Proyek
 
-- `package.json`: `npm test` = `test_traits`, `test_i18n`, `test_economy`.
-- `tests/sim_battle.mjs`, `tests/sim_campaign.mjs`: **hanya mencetak**. Keluar dengan kode 0 bukan berarti seimbang; hasilnya harus dibaca. `sim_campaign.mjs` berhenti bila faksi uji kalah, jadi periksa `turns=`.
+- `package.json`: `npm test` = `test_traits`, `test_i18n`, `test_economy`; `npm run verify` = semua tes, simulasi, dan pemeriksaan berurutan.
+- `tests/sim/sim_battle.mjs`, `tests/sim/sim_campaign.mjs`: **hanya mencetak**. Keluar dengan kode 0 bukan berarti seimbang; hasilnya harus dibaca. `sim_campaign.mjs` berhenti bila faksi uji kalah, jadi periksa `turns=`.
 - [scripts/laporan-keseimbangan.mjs](scripts/laporan-keseimbangan.mjs): laga cermin dan kampanye 300 giliran, paralel, dengan putusan BLOCKING dan ADVISORY.
 - `scripts/check-i18n.mjs` dan `.claude/skills/headless-sim-architect/scripts/cek-headless.mjs`.
-- `tests/ui_*.py`: tes UI lama (Playwright Python, jalur Chrome tetap); tidak termasuk `npm test`.
+- `tests/ui/ui_*.py`: tes UI lama (Playwright Python, jalur Chrome dan port 8765 tetap); tidak termasuk `npm test`.
 - [templates/laporan-qa.md](templates/laporan-qa.md): bentuk laporan.
 
 ## Pilih tes menurut perubahan
 
 | Yang berubah | BLOCKING | Tambahan |
 | --- | --- | --- |
-| Apa pun di `game/js/` | `npm test`, `check-i18n`, `cek-headless`, `sim_battle`, `sim_campaign` | |
+| Apa pun di `game/src/` | `npm test`, `check-i18n`, `cek-headless`, `sim_battle`, `sim_campaign` | |
 | `battle/sim.js`, `data/units.js`, trait tempur | + laga cermin | `--cermin 24` untuk menilai satu budaya |
 | `core/ai.js`, `rules.js`, `turn.js`, `diplomacy.js` | + telemetri 300 giliran | Seed kedua |
 | `core/state.js` atau bentuk state | + buka simpanan dari versi sebelumnya | |
 | `ui/`, `view.js`, `sprites.js`, CSS | + tangkapan layar dan konsol bersih | `bench-battle.mjs --tampilan` |
-| `launcher/`, `build.sh` | `./build.sh`, `/api/ping` | Uji di Windows |
+| `launcher/`, `scripts/build.sh` | `sh scripts/build.sh`, `/api/ping` | Uji di Windows |
 | Hanya `docs/` atau `.claude/` | `cek-skill.mjs` bila skill berubah | |
 
 ## Langkah Kerja Wajib
@@ -43,7 +43,7 @@ Memberi putusan dengan bukti. Yang tidak dijalankan ditulis "tidak dinilai", buk
    ```
 3. Jalankan tes yang tidak saling bergantung secara bersamaan:
    ```sh
-   npm test & node scripts/check-i18n.mjs & node tests/sim_battle.mjs & node tests/sim_campaign.mjs & wait
+   npm test & node scripts/check-i18n.mjs & node tests/sim/sim_battle.mjs & node tests/sim/sim_campaign.mjs & wait
    node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs
    ```
    Dengan `&`, periksa kode keluar tiap tes; `wait` tanpa argumen selalu 0.

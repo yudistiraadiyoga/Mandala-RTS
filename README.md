@@ -17,12 +17,13 @@ Buka <http://localhost:8000>. Semua perubahan di `game/` langsung terlihat setel
 ## Tes
 
 ```sh
-npm test                      # trait, bahasa, dan kas AI (sekitar 1 menit)
-node tests/sim_battle.mjs     # pertempuran AI lawan AI tanpa layar
-node tests/sim_campaign.mjs   # kampanye AI lawan AI, bawaan 60 giliran
+npm test                          # trait, bahasa, dan kas AI (sekitar 1 menit)
+node tests/sim/sim_battle.mjs     # pertempuran AI lawan AI tanpa layar
+node tests/sim/sim_campaign.mjs   # kampanye AI lawan AI, bawaan 60 giliran
+npm run verify                    # semua tes, simulasi, dan pemeriksaan berurutan
 ```
 
-`sim_campaign.mjs` menerima faksi, jumlah giliran, dan seed, misalnya `node tests/sim_campaign.mjs ming 200 777`.
+`sim_campaign.mjs` menerima faksi, jumlah giliran, dan seed, misalnya `node tests/sim/sim_campaign.mjs ming 200 777`.
 
 Kedua simulasi hanya mencetak hasil; keseimbangannya dibaca sendiri. `npm test` gagal jika ada:
 
@@ -30,14 +31,25 @@ Kedua simulasi hanya mencetak hasil; keseimbangannya dibaca sendiri. `npm test` 
 - teks tanpa terjemahan, bahasa yang tercampur, atau teks terjemahan yang ikut tersimpan di kampanye;
 - faksi AI yang menimbun emas.
 
-Berkas `tests/ui_*.py` adalah tes antarmuka lama berbasis Playwright untuk Python dan tidak termasuk `npm test`.
+GitHub Actions menjalankan semuanya, ditambah build launcher, di setiap push (`.github/workflows/ci.yml`).
+
+Berkas `tests/ui/ui_*.py` adalah tes antarmuka berbasis Playwright untuk Python. Tes ini tidak termasuk `npm test` dan CI, dan dijalankan dari akar repo:
+
+```sh
+pip install playwright
+mkdir -p shots
+node tools/dev.mjs 8765 &
+python tests/ui/ui_smoke.py
+```
+
+Tes itu memakai Chrome di `/usr/bin/google-chrome`. `ui_save.py` memakai launcher di port 8899 (`MANDALA_PORT=8899`).
 
 ## Membangun Mandala.exe
 
 Butuh Go 1.24.7 atau lebih baru, dan shell POSIX (Git Bash di Windows).
 
 ```sh
-./build.sh
+sh scripts/build.sh
 ```
 
 Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyalin `game/` ke `launcher/game/`, jadi **edit hanya di `game/`**. `launcher/game/`, `dist/`, dan `*.exe` tidak masuk Git.
@@ -46,18 +58,22 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 
 | Folder | Isi |
 | --- | --- |
-| `game/` | Seluruh game: `index.html`, `css/`, `fonts/`, `audio/`, `js/` |
-| `game/js/core/` | Simulasi kampanye tanpa tampilan: aturan, giliran, AI, diplomasi, militer |
-| `game/js/battle/` | `sim.js` (simulasi pertempuran tanpa tampilan), `terrain.js`, `view.js`, dan sprite |
-| `game/js/data/` | Data: faksi, trait, unit, bangunan, tokoh, wilayah, peta |
-| `game/js/lang/` | Terjemahan Inggris; teks sumber di kode berbahasa Indonesia |
-| `game/js/ui/` | Menu, peta kampanye, dan dialog |
+| `game/` | Seluruh game, satu-satunya tempat mengedit |
+| `game/src/core/` | Simulasi kampanye tanpa tampilan: aturan, giliran, AI, diplomasi, militer |
+| `game/src/battle/` | `sim.js` (simulasi pertempuran tanpa tampilan), `terrain.js`, `view.js`, dan sprite |
+| `game/src/data/` | Data: faksi, trait, unit, bangunan, tokoh, wilayah, peta |
+| `game/src/ui/` | Menu, peta kampanye, dan dialog |
+| `game/src/i18n/` | Sistem bahasa dan terjemahan Inggris; teks sumber di kode berbahasa Indonesia |
+| `game/assets/` | `audio/`, `fonts/`, dan `sprites/` (masih kosong, disiapkan untuk atlas 2.5D) |
+| `game/styles/` | CSS |
 | `launcher/` | Pembungkus Go |
-| `tests/` | Tes dan simulasi |
+| `tests/sim/`, `tests/ui/` | Tes dan simulasi tanpa layar; tes antarmuka |
 | `tools/` | Server pengembangan, pembuat peta, dan pembuat audio |
-| `scripts/` | Pemeriksaan tambahan: `check-i18n.mjs` (placeholder dan paritas EN/ID) |
-| `docs/` | [GDD](docs/GDD.md), [riset mekanik Total War](docs/total_war_mechanics_deep_dive.md), dan [panduan skill Claude](docs/claude-skills-guide.md) |
-| `.claude/` | 19 skill dan 5 sub-agent untuk Claude Code |
+| `scripts/` | `build.sh` dan `check-i18n.mjs` (placeholder dan paritas EN/ID) |
+| `docs/design/` | [GDD](docs/design/GDD.md), [riset mekanik Total War](docs/design/total_war_mechanics_deep_dive.md), [arah seni 2.5D](docs/design/art-direction-25d.md) |
+| `docs/architecture/` | [Kontrak simulasi](docs/architecture/simulation-spec.md) dan [skema data](docs/architecture/data-schemas.md) |
+| `docs/adr/` | Keputusan teknis, mulai dari [pilihan engine](docs/adr/001-engine-choice.md) |
+| `.claude/` | 19 skill dan 5 sub-agent untuk Claude Code: [cara memakainya](docs/claude-skills-guide.md) |
 
 ## Aturan kode
 
@@ -65,6 +81,6 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 - Aturan khusus faksi ditulis sebagai data di `data/factions.js` dan `data/traits.js`.
 - Teks yang masuk ke state kampanye disimpan sebagai teks sumber atau `M(...)`, bukan hasil `T(...)`, supaya mengikuti bahasa yang aktif.
 
-Keputusan desain dan urutan tahap ada di [docs/GDD.md](docs/GDD.md). Panduan untuk pemain ada di [BACA-SAYA.txt](BACA-SAYA.txt).
+Aturan lengkap dan syarat selesai ada di [CLAUDE.md](CLAUDE.md). Keputusan desain dan urutan tahap ada di [GDD](docs/design/GDD.md). Perubahan per versi ada di [CHANGELOG.md](CHANGELOG.md), dan panduan untuk pemain di [BACA-SAYA.txt](BACA-SAYA.txt).
 
-Huruf Alegreya memakai lisensi SIL Open Font License ([game/fonts/OFL.txt](game/fonts/OFL.txt)).
+Huruf Alegreya memakai lisensi SIL Open Font License ([game/assets/fonts/OFL.txt](game/assets/fonts/OFL.txt)).

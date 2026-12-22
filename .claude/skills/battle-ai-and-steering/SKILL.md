@@ -15,12 +15,12 @@ Barisan yang bergerak seperti pasukan sungguhan, dan komandan AI yang punya renc
 
 ## File Kunci Proyek
 
-- `game/js/battle/sim.js`:
+- `game/src/battle/sim.js`:
   - Gerak unit: `moveUnit()`, `orderMove()`, `orderAttack()`, `overlap()`, `contacts()`, `flee()`; konstanta `SPACING`, `TURN_RATE`, `ACCEL`.
   - Gerak prajurit: `slotPos()`, `compactSlots()`, `updateSoldiers()` (pegas ke slot, hanya untuk tampilan).
   - AI: kelas `BattleAI`, yaitu `update()` tiap 0,7 detik, `skirmish()`, `preyOf()`.
-- `game/js/battle/terrain.js`: `buildGrid()`, `planPath()` (A* lalu tarik tali), `lineFree()`, `speedMul()`, `CELL = 20`.
-- `game/js/battle/view.js`: `formLine()`, `groupMove()` untuk perintah pemain.
+- `game/src/battle/terrain.js`: `buildGrid()`, `planPath()` (A* lalu tarik tali), `lineFree()`, `speedMul()`, `CELL = 20`.
+- `game/src/battle/view.js`: `formLine()`, `groupMove()` untuk perintah pemain.
 - GDD "1. Visual 2.5D dan gerak pasukan", "AI pertempuran"; riset §10.
 
 ## Keadaan sekarang (v0.4)
@@ -33,7 +33,7 @@ Barisan yang bergerak seperti pasukan sungguhan, dan komandan AI yang punya renc
 
 1. Tentukan lapisannya. **Perilaku** (doktrin, sasaran) di `BattleAI`; **gerak unit** di `moveUnit()`; **kelihatan organik** di `updateSoldiers()`. Perubahan di lapisan ketiga tidak boleh mengubah hasil laga.
 2. Buat adegan kecil yang memperlihatkan masalahnya, dengan seed tetap: dua unit melewati satu gerbang, atau enam `stp_pemanahkuda` melawan delapan tombak.
-3. Kerjakan satu perilaku, jalankan adegannya, lalu `node tests/sim_battle.mjs`.
+3. Kerjakan satu perilaku, jalankan adegannya, lalu `node tests/sim/sim_battle.mjs`.
 4. Lihat dengan mata lewat `npm run dev`, kecepatan 1. Angka tidak menunjukkan barisan yang bergetar.
 
 ### Gerak
@@ -72,7 +72,7 @@ Barisan yang bergerak seperti pasukan sungguhan, dan komandan AI yang punya renc
 
 - [ ] Adegan seed tetap memperlihatkan perilaku baru dan tersimpan sebagai tes atau cuplikan perintah.
 - [ ] Tidak ada unit yang diam lebih dari 60 detik padahal punya perintah.
-- [ ] `node tests/sim_battle.mjs`: tidak ada laga habis waktu; Mongol lawan Ming tidak selalu dimenangkan satu pihak pada 10 seed.
+- [ ] `node tests/sim/sim_battle.mjs`: tidak ada laga habis waktu; Mongol lawan Ming tidak selalu dimenangkan satu pihak pada 10 seed.
 - [ ] Laga cermin gabungan tetap seimbang.
 - [ ] `bench-battle.mjs`: rata-rata per langkah tidak naik lebih dari 20%.
 - [ ] Mode pemain (`formLine()`, `groupMove()`) masih benar.

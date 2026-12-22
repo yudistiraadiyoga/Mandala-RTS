@@ -1,0 +1,53 @@
+# MANDALA: konstitusi studio
+
+Game strategi ala Total War bertema Asia, 1405–1555: kampanye turn-based dan pertempuran real-time. HTML5 Canvas dan JavaScript tanpa dependensi, dibungkus launcher Go. Balas pemilik proyek dalam Bahasa Indonesia.
+
+## Visi dan pilar
+
+- **Tampilan:** 2D semi-3D (2.5D) dilukis tangan, dengan suasana ala *Iron Kings* (@mjg.dev). Formasi besar terbaca sekilas dan tiap budaya dikenali dari siluetnya.
+- **Kedalaman:** mekanik tempur, pengepungan, ekonomi, dan politik yang melampaui Total War.
+- **Asia sebagai pusat:** Sistem Mandala, monsun, dan taktik budaya adalah aturan main, bukan hiasan.
+
+Keputusan desain yang berlaku ada di `docs/design/GDD.md`, bagian "Keputusan desain inti". Bagian itu mengalahkan dokumen lain.
+
+## Aturan emas arsitektur
+
+1. **`game/` adalah satu-satunya sumber.** Jangan mengedit atau melakukan commit pada `launcher/game/`, `dist/`, atau `*.exe`.
+2. **Simulasi 100% headless.** `game/src/core/` dan `game/src/battle/sim.js` tidak menyentuh DOM, Canvas, `ui/`, atau `battle/view.js`.
+3. **Deterministik.** Semua acak lewat `makeRng(seed)`. Tidak ada `Math.random()`, `Date.now()`, atau `performance.now()` di simulasi.
+4. **Data-driven.** Angka keseimbangan dan trait ditulis di `game/src/data/`. Dilarang `if (faction === '...')` di rumus; hanya `game/src/core/events.js` yang boleh menyebut faksi.
+5. **Dua bahasa.** Teks sumber berbahasa Indonesia lewat `T(...)`, dengan terjemahan di `game/src/i18n/en.js`. Teks yang masuk ke state disimpan sebagai teks sumber atau `M(...)`, bukan hasil `T(...)`.
+6. **Simpanan lama tetap terbuka.** Field baru di state diisi di `newGame()` dan `deserialize()`.
+
+Kontrak lengkap: `docs/architecture/simulation-spec.md`. Bentuk data: `docs/architecture/data-schemas.md`.
+
+## Aturan performa 2.5D
+
+Setiap detail prajurit atau bangunan baru wajib dicetak sekali ke sprite atau atlas offscreen, lalu disalin. Tidak ada bentuk vektor per prajurit per frame. Target 20 lawan 20 pada 60 FPS. Ukur sebelum dan sesudah:
+
+```sh
+node .claude/skills/performance-profiler/scripts/bench-battle.mjs --tampilan
+```
+
+## Definition of Done
+
+Setiap perubahan kode wajib lolos:
+
+```sh
+npm test                           # trait, bahasa, kas AI
+node tests/sim/sim_battle.mjs      # baca hasilnya: keluar 0 bukan berarti seimbang
+node tests/sim/sim_campaign.mjs
+npm run check:i18n                 # paritas EN/ID
+npm run check:headless             # batas simulasi, seed, simpan-muat
+```
+
+- Perubahan tampilan disertai tangkapan layar dan konsol browser yang bersih.
+- Perubahan mekanik memperbarui GDD dan `CHANGELOG.md`.
+- Laporkan apa adanya. Tes yang tidak dijalankan ditulis "tidak dinilai".
+
+## Cara kerja
+
+- Tahap 1–5 ada di tabel "Urutan pengerjaan" pada GDD. Jangan memulai tahap berikutnya sebelum pemilik proyek mengonfirmasi tahap sebelumnya.
+- Tidak yakin mulai dari mana: `/studio-router`. Daftar 19 skill dan 5 sub-agent: `docs/claude-skills-guide.md`.
+- Keputusan yang mahal dibalik dicatat di `docs/adr/`.
+- Repo ini publik. Jangan menulis token, kata sandi, atau data pribadi.

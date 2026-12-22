@@ -1,0 +1,77 @@
+# Kontrak simulasi dan tampilan
+
+Simulasi menentukan apa yang terjadi. Tampilan memperlihatkannya. Simulasi bisa berjalan di Node tanpa layar, sehingga tes, hasil otomatis, dan simpanan memakai aturan yang sama.
+
+## Lapisan
+
+| Lapisan | Tempat | Boleh mengimpor |
+| --- | --- | --- |
+| Data | `game/src/data/` | `i18n/` |
+| Simulasi kampanye | `game/src/core/` | `data/`, `i18n/` |
+| Simulasi tempur | `game/src/battle/sim.js` | `battle/terrain.js`, `data/`, `core/util.js`, `i18n/` |
+| Tampilan | `game/src/ui/`, `game/src/battle/view.js`, `sprites.js`, `townart.js` | Semua lapisan di atas, `audio.js`, `storage.js` |
+| Perangkat | `game/src/main.js`, `audio.js`, `storage.js` | Semua |
+
+Simulasi tidak pernah mengimpor tampilan. `npm run check:headless` menolak pelanggarannya.
+
+Pengecualian lama yang masih ada. Jangan menambah yang baru:
+
+- `el()` di `core/util.js` membuat elemen DOM, tetapi hanya dipanggil `ui/`.
+- `core/state.js` memakai `Math.random()` untuk seed awal bila pemanggil tidak memberi seed.
+- `battle/terrain.js` memuat `renderTerrain()` dan mengimpor `townart.js`. Keduanya menggambar ke Canvas dan tidak dipanggil simulasi.
+
+## Kampanye
+
+| Masuk | Keluar |
+| --- | --- |
+| `newGame(faksi, { seed, difficulty })` | State `s` yang bisa di-JSON-kan |
+| `await endTurn(s, hooks)` | `s` satu giliran kemudian |
+| `serialize(s)`, `deserialize(teks)` | Simpanan |
+
+Tampilan ikut serta hanya lewat `hooks`:
+
+| Hook | Kapan | Wajib |
+| --- | --- | --- |
+| `battle(b)` | Pertempuran perlu diselesaikan. Mengembalikan hasil, dari `autoResolve()` atau dari layar tempur | Ya |
+| `afterBattle(b, res, out)` | Setelah hasil diterapkan | Tidak |
+| `move(army, dari, ke)` | Pasukan pindah provinsi | Tidak |
+| `progress(faksi, bagian)` | Giliran AI berjalan | Tidak |
+
+Setelah mengubah state yang memengaruhi `core/rules.js`, panggil `touch(s)` supaya cache dihitung ulang.
+
+## Pertempuran
+
+```js
+const sim = new BattleSim({ T: generateTerrain({ terrain, walls, seed, season, culture }), seed, sides });
+sim.begin();
+while (!sim.over) sim.step();   // satu langkah = DT = 0,05 detik permainan
+```
+
+- **Langkah tetap.** `view.js` mengumpulkan waktu nyata dan memanggil `step()` beberapa kali. Kecepatan permainan mengubah jumlah langkah, bukan `DT`.
+- **Perintah masuk** lewat `orderMove()`, `orderAttack()`, dan fungsi `order` lain. Pemain dan `BattleAI` memakai jalan yang sama.
+- **Kejadian keluar** lewat `sim.events` (untuk suara dan efek), `sim.effects`, `sim.projectiles`, `sim.corpses`, dan `sim.messages`. Tampilan membacanya dan tidak mengubah nilai unit.
+- **Interpolasi** antara dua langkah hanya terjadi di `view.js`.
+- **Koordinat** simulasi adalah bidang datar 2000×1400. Proyeksi 2.5D milik tampilan; `sim.js` tidak mengenal ketinggian layar.
+
+Setiap aturan baru di `sim.js` diperiksa padanannya di `autoResolve()` (`game/src/core/military.js`), supaya hasil otomatis tetap jujur.
+
+## Determinisme
+
+- Di pertempuran semua acak lewat `this.rng`. Di kampanye, RNG diturunkan dari `s.seed`, `s.turn`, dan id.
+- Urutan pemanggilan RNG adalah bagian dari hasil. Menambah satu panggilan mengubah semua laga sesudahnya, jadi catat acuan baru di PR.
+- Optimasi dan pemindahan berkas harus memberi keluaran `sim_battle.mjs` dan `sim_campaign.mjs` yang sama persis, kecuali kolom waktu.
+
+## Tempat untuk fitur berikutnya
+
+Berkas ini belum ada. Buat saat tahapnya dikerjakan, bukan sebelumnya.
+
+| Berkas | Isi | Tahap |
+| --- | --- | --- |
+| `battle/steering.js` | Steering, wheeling, flow field; dipanggil `moveUnit()` | 2 |
+| `battle/sprite-cache.js` | Pencetakan dan pembuangan atlas, dipisah dari `sprites.js` | 2 |
+| `battle/combat-math.js` | Rumus murni: peluang kena, zirah, terjangan, lethality; dipakai `sim.js` dan `autoResolve()` | 3 |
+| `battle/formations.js` | Status formasi dan taktik budaya | 3 |
+| `core/population.js` | Bangsawan, Rakyat, Lokal taklukan | 5 |
+| `core/agents.js` | Telik Sandi, Duta, Pemuka Agama, Saudagar | 5 |
+
+Semuanya termasuk lapisan simulasi, kecuali `sprite-cache.js`.

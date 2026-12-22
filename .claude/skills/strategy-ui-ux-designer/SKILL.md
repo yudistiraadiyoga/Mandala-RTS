@@ -15,12 +15,12 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 
 ## File Kunci Proyek
 
-- `game/css/style.css`: token di `:root` (`--nila`, `--prada`, `--kesumba`, `--lontar`, `--ink`, `--giok`, `--jingga`, `--merah`, `--display`, `--serif`, `--sans`).
-- `game/js/ui/campaign.js`: `CampaignUI`, yaitu `build()`, `refresh()`, `renderSide()`, `renderArmy()`, `openDiplomacy()`, `openTech()`, `openKingdom()`, `onHover()`.
-- `game/js/ui/mapview.js`: `provinceFill()` untuk warna mode peta. Tombol modenya ada di `build()` pada `campaign.js`.
-- `game/js/ui/modal.js`: `modal()`, `confirmBox()`, `toast()`. `game/js/ui/icons.js`: `uiIcon()`, `iconSVG()`. `game/js/ui/traitsui.js`: blok trait.
-- `game/js/ui/settings.js`: `openSettings()`. `game/js/core/util.js`: `el()`, `fmt()`, `sign()`.
-- `game/js/battle/view.js`: `build()`, `buildCards()`, `updateHud()`, `drawBanner()`.
+- `game/styles/style.css`: token di `:root` (`--nila`, `--prada`, `--kesumba`, `--lontar`, `--ink`, `--giok`, `--jingga`, `--merah`, `--display`, `--serif`, `--sans`).
+- `game/src/ui/campaign.js`: `CampaignUI`, yaitu `build()`, `refresh()`, `renderSide()`, `renderArmy()`, `openDiplomacy()`, `openTech()`, `openKingdom()`, `onHover()`.
+- `game/src/ui/mapview.js`: `provinceFill()` untuk warna mode peta. Tombol modenya ada di `build()` pada `campaign.js`.
+- `game/src/ui/modal.js`: `modal()`, `confirmBox()`, `toast()`. `game/src/ui/icons.js`: `uiIcon()`, `iconSVG()`. `game/src/ui/traitsui.js`: blok trait.
+- `game/src/ui/settings.js`: `openSettings()`. `game/src/core/util.js`: `el()`, `fmt()`, `sign()`.
+- `game/src/battle/view.js`: `build()`, `buildCards()`, `updateHud()`, `drawBanner()`.
 - GDD "Antarmuka", "Peta kampanye".
 
 ## Keadaan sekarang (v0.4)
@@ -34,7 +34,7 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 1. Tulis pertanyaan pemain yang dijawab layar itu, lalu urutkan isi menurut jawabannya.
 2. Ambil angka dari `core/`. Rincian memakai `parts`, `mods`, atau `reasons` yang sudah dikembalikan; UI tidak menghitung ulang rumus.
 3. Pakai komponen yang ada: `el()`, `modal()`, `toast()`, `uiIcon()`. Warna hanya dari token.
-4. Bungkus semua teks dengan `T("...")` dan tambahkan terjemahannya di `game/js/lang/en.js`. Sediakan ruang 30% untuk teks yang lebih panjang.
+4. Bungkus semua teks dengan `T("...")` dan tambahkan terjemahannya di `game/src/i18n/en.js`. Sediakan ruang 30% untuk teks yang lebih panjang.
 5. Tangani keadaan kosong, tidak bisa (sebut alasannya), dan daftar panjang (40 provinsi, 50 faksi).
 6. Lihat hasilnya di browser pada 1280×720 dan 1920×1080, dalam dua bahasa.
 
@@ -70,4 +70,4 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 - [ ] Tangkapan layar EN dan ID pada dua resolusi; tidak ada teks terpotong.
 - [ ] Bisa dijalankan dengan keyboard saja.
 - [ ] Dicek dengan emulasi deuteranopia di Chrome DevTools.
-- [ ] `node tests/test_i18n.mjs` dan `node scripts/check-i18n.mjs` lolos; tidak ada galat konsol.
+- [ ] `node tests/sim/test_i18n.mjs` dan `node scripts/check-i18n.mjs` lolos; tidak ada galat konsol.

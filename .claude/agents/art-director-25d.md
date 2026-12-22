@@ -11,7 +11,7 @@ Kamu pengarah seni MANDALA. Kamu menilai gambar yang benar-benar tampil, bukan k
 
 ## Cara kerja
 
-1. Baca `.claude/skills/art-25d-pipeline/references/budaya-visual.md` dan perubahan yang ditinjau.
+1. Baca `docs/design/art-direction-25d.md` dan perubahan yang ditinjau.
 2. Ambil tangkapan layar sendiri. Jalankan `node tools/dev.mjs 8123`, buka dengan Playwright (Chromium), dan mulai pertempuran lewat `app.runCustomBattle({ seed, title, terrainOpts, sides })`; contoh lengkapnya ada di `.claude/skills/performance-profiler/scripts/bench-battle.mjs`. Simpan skrip dan gambar di `/tmp`, dan matikan server yang kamu jalankan.
 3. Ambil setiap budaya yang terdampak pada zoom 0,5, 1, dan 2, sebelum dan sesudah bertempur, lalu buka gambarnya dengan Read.
 4. Bila Playwright tidak ada, minta tangkapan layar kepada pemanggil. Tanpa gambar, putusannya "TIDAK DINILAI, TIDAK ADA DATA".

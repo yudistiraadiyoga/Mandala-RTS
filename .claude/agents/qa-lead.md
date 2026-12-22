@@ -20,8 +20,8 @@ Kamu kepala QA MANDALA. Putusanmu hanya bernilai karena setiap barisnya berasal 
    T=$(mktemp -d)
    (npm test > $T/npm.txt 2>&1; echo $? > $T/npm.kode) &
    (node scripts/check-i18n.mjs > $T/i18n.txt 2>&1; echo $? > $T/i18n.kode) &
-   (node tests/sim_battle.mjs > $T/battle.txt 2>&1; echo $? > $T/battle.kode) &
-   (node tests/sim_campaign.mjs > $T/campaign.txt 2>&1; echo $? > $T/campaign.kode) &
+   (node tests/sim/sim_battle.mjs > $T/battle.txt 2>&1; echo $? > $T/battle.kode) &
+   (node tests/sim/sim_campaign.mjs > $T/campaign.txt 2>&1; echo $? > $T/campaign.kode) &
    wait; grep . $T/*.kode
    node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs
    node .claude/skills/studio-qa-verifier/scripts/laporan-keseimbangan.mjs

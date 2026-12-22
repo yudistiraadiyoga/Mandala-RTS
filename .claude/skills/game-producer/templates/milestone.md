@@ -9,6 +9,6 @@
 | 2 | | | | |
 | 3 | | | | |
 
-**Gerbang tahap:** `npm test`, `node tests/sim_battle.mjs`, `node tests/sim_campaign.mjs`, lalu konfirmasi pemilik proyek.
+**Gerbang tahap:** `npm test`, `node tests/sim/sim_battle.mjs`, `node tests/sim/sim_campaign.mjs`, lalu konfirmasi pemilik proyek.
 **Risiko terbesar dan cara mengujinya paling awal:**
 **Titik potong bila waktu habis:** <irisan mana yang dibuang lebih dulu>

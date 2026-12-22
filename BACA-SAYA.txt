@@ -124,12 +124,12 @@ Agen (telik sandi, duta, pemuka agama, saudagar), pertempuran laut real-time,
 event kedatangan Portugis, multiplayer.
 
 MEMBANGUN ULANG DARI SUMBER
-Butuh Go 1.24.7+. Jalankan build.sh (Linux/macOS) atau perintah di dalamnya.
+Butuh Go 1.24.7+. Jalankan scripts/build.sh (Linux/macOS) atau perintah di dalamnya.
 Hasilnya dist/Mandala.exe. Game sendiri ada di folder game/ (HTML + JavaScript),
 bisa juga dimainkan langsung dengan server lokal: python -m http.server di
 folder game/, lalu buka http://localhost:8000.
 Musik dan efek suara dibuat ulang dengan Python (numpy, scipy, ffmpeg):
 tools/audio/compose.py dan tools/audio/sfx.py.
-Tes otomatis: node tests/sim_campaign.mjs majapahit 100 (kampanye AI vs AI),
-node tests/sim_battle.mjs (pertempuran tanpa layar).
+Tes otomatis: node tests/sim/sim_campaign.mjs majapahit 100 (kampanye AI vs AI),
+node tests/sim/sim_battle.mjs (pertempuran tanpa layar).
 Huruf Alegreya (SIL Open Font License) dari proyek Fontsource.

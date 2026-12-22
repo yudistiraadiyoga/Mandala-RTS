@@ -3,7 +3,7 @@ import os, sys, subprocess
 import numpy as np
 from synth import *
 
-OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'audio', 'music')
+OUT = os.path.join(os.path.dirname(__file__), '..', '..', 'game', 'assets', 'audio', 'music')
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(11)
 

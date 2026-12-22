@@ -15,14 +15,14 @@ Efek menjelaskan apa yang baru terjadi. Bila sebuah efek menutupi formasi atau m
 
 ## File Kunci Proyek
 
-- `game/js/battle/view.js`:
+- `game/src/battle/view.js`:
   - `handleEvents()`: mengubah kejadian simulasi (`clash`, `charge`, `volley`, `impact`, `rout`, `elephant`, `gendead`, `end`) menjadi suara, partikel, guncangan.
   - `sparks()`, `debris()`, `flashes()`, `updateParticles()`: isi `this.parts`, batas sekitar 500–600.
   - `render()`: proyektil dengan lengkungan dan bayangan, `S.effects` (`smoke`, `dust`, `blast`), hujan, kabut, vinyet.
   - `stampCorpses()`: mencetak ke kanvas medan. `this.shake`: guncangan kamera.
-- `game/js/battle/sim.js`: `ev()` (paling banyak 400 kejadian antre), `effects`, `projectiles`; `rainFail` untuk mesiu.
-- `game/js/battle/terrain.js`: `T.rain`, `T.fog`, `renderTerrain()`.
-- `game/js/ui/settings.js`: tempat sakelar baru.
+- `game/src/battle/sim.js`: `ev()` (paling banyak 400 kejadian antre), `effects`, `projectiles`; `rainFail` untuk mesiu.
+- `game/src/battle/terrain.js`: `T.rain`, `T.fog`, `renderTerrain()`.
+- `game/src/ui/settings.js`: tempat sakelar baru.
 
 ## Keadaan sekarang (v0.4)
 
@@ -67,5 +67,5 @@ Sudah ada debu, asap, percikan, kilat laras, ledakan, tanah terlempar, darah, ga
 - [ ] Kawan, lawan, dan panji masih terbaca di adegan paling ramai (tangkapan layar).
 - [ ] `bench-battle.mjs --tampilan` sebelum dan sesudah; `parts` tidak melewati batasnya.
 - [ ] Guncangan dan kilat berkurang bila `prefers-reduced-motion` aktif atau sakelar pengaturan dimatikan.
-- [ ] `node tests/sim_battle.mjs` tidak berubah bila hanya tampilan yang disentuh.
+- [ ] `node tests/sim/sim_battle.mjs` tidak berubah bila hanya tampilan yang disentuh.
 - [ ] Jeda permainan juga menghentikan partikel (`updateParticles()` memakai waktu yang dijeda).

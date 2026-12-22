@@ -1,13 +1,13 @@
-# ADR-NNNN: <keputusan dalam satu kalimat>
+# ADR-NNN: <keputusan dalam satu kalimat>
 
-- **Status:** Diusulkan | Diterima | Digantikan oleh ADR-NNNN
+- **Status:** Diusulkan | Diterima | Digantikan oleh ADR-NNN
 - **Tanggal:** YYYY-MM-DD
-- **Tahap:** <1–5 menurut tabel "Urutan pengerjaan" di docs/GDD.md>
+- **Tahap:** <1–5 menurut tabel "Urutan pengerjaan" di docs/design/GDD.md>
 - **Diputuskan oleh:** <nama pemilik proyek; Claude hanya mengusulkan>
 
 ## Konteks
 
-<Masalah nyata dan batasannya. Sebut berkas dan angka, misalnya `game/js/battle/sim.js`, 1,5 ms per langkah.>
+<Masalah nyata dan batasannya. Sebut berkas dan angka, misalnya `game/src/battle/sim.js`, 1,5 ms per langkah.>
 
 ## Pilihan
 

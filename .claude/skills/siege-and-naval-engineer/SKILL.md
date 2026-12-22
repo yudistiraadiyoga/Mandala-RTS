@@ -14,12 +14,12 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 
 ## File Kunci Proyek
 
-- `game/js/battle/terrain.js`: `generateTerrain()` (kota 760×420, tiga gerbang, `wallSegs`), `buildGrid()`, `isBlocked()`, `insideTown()`.
-- `game/js/battle/sim.js`: `melee()` (bonus kota), `deployZone()`, `autoDeploy()`, `checkEnd()`, `BattleAI` mode bertahan.
-- `game/js/battle/townart.js`: gambar kota per budaya. Hanya gambar.
-- `game/js/core/military.js`: `battleAt()` (`walls`, `coastal`, `season`), `autoResolve()`, `captureProvince()`, `reachable()`.
-- `game/js/core/rules.js`: `garrisonUnits()`, `seaRange()`, `monsoonBonus()`. `game/js/core/turn.js`: `worldUpdate()`.
-- `game/js/data/buildings.js`: `tembok` (tingkat 0–3, `WALL_NAMES`), `pelabuhan`. Efek `siegeDmg` dan `wallHp` di `game/js/data/traits.js`.
+- `game/src/battle/terrain.js`: `generateTerrain()` (kota 760×420, tiga gerbang, `wallSegs`), `buildGrid()`, `isBlocked()`, `insideTown()`.
+- `game/src/battle/sim.js`: `melee()` (bonus kota), `deployZone()`, `autoDeploy()`, `checkEnd()`, `BattleAI` mode bertahan.
+- `game/src/battle/townart.js`: gambar kota per budaya. Hanya gambar.
+- `game/src/core/military.js`: `battleAt()` (`walls`, `coastal`, `season`), `autoResolve()`, `captureProvince()`, `reachable()`.
+- `game/src/core/rules.js`: `garrisonUnits()`, `seaRange()`, `monsoonBonus()`. `game/src/core/turn.js`: `worldUpdate()`.
+- `game/src/data/buildings.js`: `tembok` (tingkat 0–3, `WALL_NAMES`), `pelabuhan`. Efek `siegeDmg` dan `wallHp` di `game/src/data/traits.js`.
 - GDD "Pengepungan", "Pertempuran laut", "Musim monsun"; riset §5 dan §9.
 
 ## Keadaan sekarang (v0.4)
@@ -66,7 +66,7 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 
 ## Checklist Verifikasi
 
-- [ ] Laga "Ming assault on walled city" di `node tests/sim_battle.mjs` selesai tanpa unit macet di tembok.
+- [ ] Laga "Ming assault on walled city" di `node tests/sim/sim_battle.mjs` selesai tanpa unit macet di tembok.
 - [ ] Simpan dan muat di tengah pengepungan memberi kelanjutan yang sama (`cek-headless.mjs`).
 - [ ] Kampanye 300 giliran: kota masih berpindah tangan dan jumlah pengepungan tidak menumpuk.
 - [ ] Hasil otomatis dan hasil simulasi condong ke pihak yang sama untuk tembok 0, 1, 2, dan 3.

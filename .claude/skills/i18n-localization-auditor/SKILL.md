@@ -9,17 +9,17 @@ Teks sumber di kode berbahasa Indonesia; Inggris adalah bahasa bawaan lewat kamu
 
 ## Trigger/Kapan dipakai
 
-- PR menambah atau mengubah teks di `game/js/`.
+- PR menambah atau mengubah teks di `game/src/`.
 - Laporan "log masih Indonesia padahal mode Inggris", atau sebaliknya.
 - Tooltip menampilkan `{0}`, `undefined`, atau angka di tempat yang salah.
 
 ## File Kunci Proyek
 
-- `game/js/i18n.js`: `T()`, `M()`, `L()`, `msgText()`, `REFS`, `toSource()`, `localize()`, `LANG`.
-- `game/js/lang/en.js`: `EN_DICT`, kunci teks Indonesia dan nilai Inggris.
-- `game/js/lang/en_data.js`, `game/js/lang/en_units.js`: nama dan keterangan data.
-- `game/js/data/*.js`: pasangan `{ id, en }` untuk trait, tokoh, dan wilayah.
-- `tests/test_i18n.mjs`: terjemahan hilang, `T()` beku di state, state sama di dua bahasa, kata bercampur.
+- `game/src/i18n/index.js`: `T()`, `M()`, `L()`, `msgText()`, `REFS`, `toSource()`, `localize()`, `LANG`.
+- `game/src/i18n/en.js`: `EN_DICT`, kunci teks Indonesia dan nilai Inggris.
+- `game/src/i18n/en_data.js`, `game/src/i18n/en_units.js`: nama dan keterangan data.
+- `game/src/data/*.js`: pasangan `{ id, en }` untuk trait, tokoh, dan wilayah.
+- `tests/sim/test_i18n.mjs`: terjemahan hilang, `T()` beku di state, state sama di dua bahasa, kata bercampur.
 - `scripts/check-i18n.mjs`: placeholder, jumlah argumen, tag HTML, pasangan `{ id, en }`, tabel data basi.
 
 ## Pilih fungsi yang benar
@@ -37,7 +37,7 @@ Teks sumber di kode berbahasa Indonesia; Inggris adalah bahasa bawaan lewat kamu
 1. Jalankan kedua pemeriksaan (yang pertama kurang dari sedetik, yang kedua beberapa detik):
    ```sh
    node scripts/check-i18n.mjs
-   node tests/test_i18n.mjs
+   node tests/sim/test_i18n.mjs
    ```
 2. Untuk teks baru: tulis sumber Indonesia di kode, tambahkan pasangannya di `EN_DICT` dengan placeholder yang sama. Urutannya boleh berbeda; jumlahnya tidak.
 3. Jangan memecah kalimat menjadi potongan yang disambung `+`. Satu kalimat satu kunci, karena urutan kata berbeda di tiap bahasa.
@@ -45,7 +45,7 @@ Teks sumber di kode berbahasa Indonesia; Inggris adalah bahasa bawaan lewat kamu
 5. Mengubah teks sumber berarti mengubah kunci. Ubah `EN_DICT` di commit yang sama, dan ingat simpanan lama masih memuat kunci lama; biarkan kunci lama bila teks itu bisa tersimpan di `M()`.
 6. Teks yang tidak terlihat pemindai (disusun dari variabel, atribut `title`, templat) dicari dengan tangan:
    ```sh
-   git diff -U0 origin/main -- game/js | grep -nE '^\+.*(>[A-Z][a-z]+ |title: .[A-Z])'
+   git diff -U0 origin/main -- game/src | grep -nE '^\+.*(>[A-Z][a-z]+ |title: .[A-Z])'
    ```
 7. Lihat layar yang berubah dalam dua bahasa: Pengaturan, lalu Bahasa. Ganti bahasa di tengah kampanye dan periksa log lama ikut berganti.
 8. Rasa bahasa: Indonesia baku yang hangat, "kita" untuk kerajaan pemain; Inggris ringkas. Istilah khas (Wibawa, Bhayangkara, cetbang) tetap, dengan penjelasan di tooltip. Ikuti istilah yang sudah dipakai di `EN_DICT`, misalnya Wibawa menjadi "Prestige".
@@ -54,14 +54,14 @@ Teks sumber di kode berbahasa Indonesia; Inggris adalah bahasa bawaan lewat kamu
 
 - Menyimpan `T(...)` di state. Bahasa saat itu membeku di dalam simpanan.
 - `T("Halo " + nama)` atau `T(`...${x}...`)`. Kuncinya tidak akan pernah ditemukan.
-- Memasukkan teks ke `SAME` di `tests/test_i18n.mjs` supaya tes lolos padahal terjemahannya memang kurang.
+- Memasukkan teks ke `SAME` di `tests/sim/test_i18n.mjs` supaya tes lolos padahal terjemahannya memang kurang.
 - Membandingkan teks tampil di logika (`if (nama === 'Majapahit')`). Bandingkan id.
 - Menerjemahkan nama orang atau tempat kata demi kata.
 
 ## Checklist Verifikasi
 
 - [ ] `node scripts/check-i18n.mjs` lolos.
-- [ ] `node tests/test_i18n.mjs` lolos, termasuk state identik di kedua bahasa.
+- [ ] `node tests/sim/test_i18n.mjs` lolos, termasuk state identik di kedua bahasa.
 - [ ] `SAME` tidak bertambah, atau setiap tambahan dijelaskan.
 - [ ] Layar yang berubah dilihat dalam EN dan ID; tidak ada teks terpotong.
 - [ ] Simpanan yang dibuat dalam satu bahasa dibuka dalam bahasa lain dan terbaca wajar.

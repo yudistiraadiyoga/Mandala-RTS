@@ -1,21 +1,21 @@
-// Pemeriksaan paritas EN/ID yang tidak dicakup tests/test_i18n.mjs:
+// Pemeriksaan paritas EN/ID yang tidak dicakup tests/sim/test_i18n.mjs:
 //   1. placeholder {0}, {1}, … sama di teks sumber dan terjemahan;
 //   2. jumlah argumen di pemanggilan T(...) / M(...) cukup untuk placeholder-nya;
 //   3. tag HTML di teks sumber dan terjemahan sama;
 //   4. pasangan { id, en } di data/ terisi di kedua bahasa;
-//   5. tabel terjemahan lang/en_data.js dan lang/en_units.js tidak menunjuk ID yang sudah tidak ada.
-// Pakai: node scripts/check-i18n.mjs   (jalankan bersama: node tests/test_i18n.mjs)
+//   5. tabel terjemahan i18n/en_data.js dan i18n/en_units.js tidak menunjuk ID yang sudah tidak ada.
+// Pakai: node scripts/check-i18n.mjs   (jalankan bersama: node tests/sim/test_i18n.mjs)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const JS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'game', 'js');
-const load = p => import(new URL('../game/js/' + p, import.meta.url));
+const JS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'game', 'src');
+const load = p => import(new URL('../game/src/' + p, import.meta.url));
 const salah = [];
 const slots = t => [...new Set(t.match(/\{\d\}/g) || [])].sort().join('');
 const tags = t => (t.match(/<\/?[a-z][a-z0-9]*/gi) || []).sort().join('');
 
-const { EN_DICT } = await load('lang/en.js');
+const { EN_DICT } = await load('i18n/en.js');
 for (const [id, en] of Object.entries(EN_DICT)) {
   if (typeof en !== 'string' || !en.trim()) { salah.push(`en.js: terjemahan kosong untuk "${id.slice(0, 70)}"`); continue; }
   if (slots(id) !== slots(en)) salah.push(`en.js: placeholder ${slots(id) || '(tidak ada)'} menjadi ${slots(en) || '(tidak ada)'} di "${id.slice(0, 70)}"`);
@@ -43,7 +43,7 @@ function lewatiTemplat(src, i) {
   return i;
 }
 let panggilan = 0;
-for (const f of fs.readdirSync(JS, { recursive: true }).map(String).filter(f => f.endsWith('.js') && !f.startsWith('lang'))) {
+for (const f of fs.readdirSync(JS, { recursive: true }).map(String).filter(f => f.endsWith('.js') && !/^i18n[\\/]en/.test(f))) {
   const src = fs.readFileSync(path.join(JS, f), 'utf8');
   for (const m of src.matchAll(/(?<![\w.])(?:T|M|Msg)\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g)) {
     const teks = new Function('return ' + m[1])(), butuh = Math.max(-1, ...(teks.match(/\{\d\}/g) || []).map(x => +x[1])) + 1;
@@ -68,7 +68,7 @@ const seen = new Set();
   for (const k of Object.keys(x)) jelajah(x[k], `${jalur}.${k}`);
 })(D, 'data');
 
-const E = await load('lang/en_data.js'), { UNIT_EN, GEN_EN } = await load('lang/en_units.js');
+const E = await load('i18n/en_data.js'), { UNIT_EN, GEN_EN } = await load('i18n/en_units.js');
 const semua = { ...D.buildings, ...D.factions, ...D.regions };
 for (const nama in E) {
   const asal = semua[nama.replace(/_EN$/, '')] || semua[nama.replace(/_EN$/, 'S')];

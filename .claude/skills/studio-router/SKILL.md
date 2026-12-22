@@ -15,9 +15,10 @@ Memilih satu skill utama, skill pendamping seperlunya, dan dokumen acuan sebelum
 
 ## File Kunci Proyek
 
-- `docs/GDD.md`: "Keputusan desain inti" mengalahkan bagian lain dan dokumen riset. Tabel "Urutan pengerjaan" menentukan tahap.
-- `docs/total_war_mechanics_deep_dive.md`: rumus dan pola rinci, per bab.
-- `README.md`: aturan kode, perintah tes, struktur folder.
+- `docs/design/GDD.md`: "Keputusan desain inti" mengalahkan bagian lain dan dokumen riset. Tabel "Urutan pengerjaan" menentukan tahap.
+- `docs/design/total_war_mechanics_deep_dive.md`: rumus dan pola rinci, per bab.
+- `CLAUDE.md`: aturan emas dan Definition of Done.
+- `docs/architecture/`: kontrak simulasi dan skema data. `docs/design/art-direction-25d.md`: arah visual.
 
 ## Tabel rute
 
@@ -25,7 +26,7 @@ Memilih satu skill utama, skill pendamping seperlunya, dan dokumen acuan sebelum
 | --- | --- | --- |
 | Tahap, milestone, cakupan, ADR, changelog | `game-producer` | GDD "Urutan pengerjaan" |
 | GDD tidak cocok dengan kode, catat keputusan | `gdd-maintainer` | GDD "Keputusan desain inti" |
-| Struktur kode, save, seed, determinisme | `headless-sim-architect` | GDD "Prinsip teknis" |
+| Struktur kode, save, seed, determinisme | `headless-sim-architect` | `docs/architecture/simulation-spec.md` |
 | Patah-patah, FPS, lambat, memori | `performance-profiler` | GDD "Risiko" |
 | Mandala.exe, launcher, rilis, CI, versi | `build-and-release-engineer` | `README.md` |
 | Damage, zirah, terjangan, lelah, moral, formasi | `combat-systems-architect` | Riset §2–4 |
@@ -34,7 +35,7 @@ Memilih satu skill utama, skill pendamping seperlunya, dan dokumen acuan sebelum
 | Perjanjian, vassal, kesetiaan, agen | `diplomacy-politics-espionage` | Riset §7–8 |
 | Gerak pasukan, pathfinding, taktik AI tempur | `battle-ai-and-steering` | Riset §10 |
 | Keputusan AI di peta, kas AI, dominasi faksi | `campaign-ai-strategist` | GDD "AI kampanye" |
-| Prajurit, kota, bayangan, perspektif | `art-25d-pipeline` | GDD "1. Visual 2.5D" |
+| Prajurit, kota, bayangan, perspektif | `art-25d-pipeline` | `docs/design/art-direction-25d.md` |
 | Hujan, asap, debu, api, guncangan kamera | `vfx-weather-and-atmosphere` | GDD "Medan pertempuran" |
 | Panel, tooltip, layar, overlay, aksesibilitas | `strategy-ui-ux-designer` | GDD "Antarmuka" |
 | Musik, efek suara, narator | `audio-and-soundscape` | GDD "Audio" |
@@ -47,7 +48,7 @@ Memilih satu skill utama, skill pendamping seperlunya, dan dokumen acuan sebelum
 1. Tentukan **hasil untuk pemain** dalam satu kalimat. Skill utama adalah pemilik hasil itu, bukan pemilik berkas yang paling banyak berubah.
 2. Cocokkan dengan tabel rute. Muat skill utama; tambahkan paling banyak dua pendamping, dan hanya bila berkasnya benar-benar akan berubah.
 3. Periksa tahapnya di GDD. Jika fitur milik tahap yang belum disetujui pemilik proyek, katakan itu dan berhenti pada rancangan.
-4. Baca hanya bagian dokumen yang ditunjuk: `grep -n "^#" docs/GDD.md`, lalu baca rentang barisnya.
+4. Baca hanya bagian dokumen yang ditunjuk: `grep -n "^#" docs/design/GDD.md`, lalu baca rentang barisnya.
 5. Tetapkan urutan bila lintas bidang: data, lalu simulasi, lalu AI, lalu tampilan, lalu teks dua bahasa, lalu QA.
 6. Tutup setiap perubahan `game/` dengan `studio-qa-verifier`; tambah `gdd-maintainer` bila mekaniknya berubah.
 
@@ -56,14 +57,14 @@ Rute sub-agent (hanya bila pengguna meminta review atau kerja paralel): arsitekt
 ## Anti-Pattern yang Dilarang
 
 - Memuat banyak skill "untuk jaga-jaga". Itu membuang konteks dan mencampur aturan.
-- Membaca kedua dokumen `docs/` dari awal sampai akhir untuk satu pertanyaan.
+- Membaca GDD dan dokumen riset dari awal sampai akhir untuk satu pertanyaan.
 - Mengikuti dokumen riset ketika GDD memutuskan lain. Contoh: agen di peta, bukan *undercover network*.
 - Memulai kode tahap berikutnya tanpa konfirmasi tahap sebelumnya.
-- Mengedit `launcher/game/`. Itu hasil salinan `build.sh`; sumbernya `game/`.
+- Mengedit `launcher/game/`. Itu hasil salinan `scripts/build.sh`; sumbernya `game/`.
 
 ## Checklist Verifikasi
 
 - [ ] Hasil untuk pemain, skill utama, dan tahap sudah disebut sebelum kode berubah.
 - [ ] Pendamping paling banyak dua, masing-masing dengan berkas yang akan diubah.
 - [ ] Tidak ada pertentangan dengan "Keputusan desain inti".
-- [ ] Tes penutup sudah dipilih. Setelah mengubah skill atau agent, `node .claude/skills/studio-router/scripts/cek-skill.mjs` lolos.
+- [ ] Tes penutup sudah dipilih dari Definition of Done di `CLAUDE.md`. Setelah mengubah skill atau agent, `node .claude/skills/studio-router/scripts/cek-skill.mjs` lolos.

@@ -15,17 +15,17 @@ Semua rumus tempur hidup di `BattleSim` dan harus punya padanan di hasil otomati
 
 ## File Kunci Proyek
 
-- `game/js/battle/sim.js`: `charge()`, `melee()`, `ranged()`, `fire()`, `resolvePending()`, `inflict()`, `morale()`, `rout()`, `amok()`, `addUnit()`, `setFiles()`, `facingSide()`.
-- `game/js/data/units.js`: `BASE` per kelas, `tier()`, `u()`, `ru()`.
-- `game/js/data/traits.js`: `FX`, efek yang boleh dibawa faksi dan panglima.
-- `game/js/core/military.js`: `autoResolve()`, `battleSides()`, `applyBattle()`. Hasil otomatis punya rumus sendiri.
-- `game/js/core/generals.js`: `battleFx()`, `recordBattle()`.
-- `docs/GDD.md` bagian "2. Kesehatan dan fatalitas"; riset §2–4.
+- `game/src/battle/sim.js`: `charge()`, `melee()`, `ranged()`, `fire()`, `resolvePending()`, `inflict()`, `morale()`, `rout()`, `amok()`, `addUnit()`, `setFiles()`, `facingSide()`.
+- `game/src/data/units.js`: `BASE` per kelas, `tier()`, `u()`, `ru()`.
+- `game/src/data/traits.js`: `FX`, efek yang boleh dibawa faksi dan panglima.
+- `game/src/core/military.js`: `autoResolve()`, `battleSides()`, `applyBattle()`. Hasil otomatis punya rumus sendiri.
+- `game/src/core/generals.js`: `battleFx()`, `recordBattle()`.
+- `docs/design/GDD.md` bagian "2. Kesehatan dan fatalitas"; riset §2–4.
 - **Baca dulu:** [references/rumus.md](references/rumus.md), tabel rumus sekarang, target, dan fungsi tempatnya.
 
 ## Langkah Kerja Wajib
 
-1. Ambil acuan: `node tests/sim_battle.mjs > /tmp/sebelum.txt`.
+1. Ambil acuan: `node tests/sim/sim_battle.mjs > /tmp/sebelum.txt`.
 2. Pilih **satu baris** dari `references/rumus.md`. Urutan yang aman: peluang kena dan sisi, zirah acak, terjangan 13 detik, bracing, kelelahan, moral bergulir, lethality, degradasi zirah, formasi, taktik budaya.
 3. Hitung dengan tangan satu contoh dari data nyata sebelum menulis kode. Contoh: `nus_tombak` melawan `ten_gajah` dari depan, lalu dari belakang.
 4. Letakkan konstanta di satu tempat di awal `sim.js` (seperti `K_MELEE`, `K_RANGED`), dan angka per kelas atau formasi di `data/units.js`.
@@ -46,6 +46,10 @@ Semua rumus tempur hidup di `BattleSim` dan harus punya padanan di hasil otomati
 - Taktik tingkat pasukan dinilai dari **posisi nyata** unit relatif terhadap panglima, dihitung tiap beberapa detik, tidak tiap langkah.
 - Bonus menyala bertahap dan padam saat bentuknya pecah. Pemain harus bisa melihat syarat mana yang belum terpenuhi.
 - Taktik terikat budaya atau trait lewat data, tanpa `if` nama faksi.
+
+### Eskalasi pengepungan
+
+Tahapan pengepungan, retakan tembok, dan titik rebut milik `siege-and-naval-engineer`. Yang diurus di sini hanya akibatnya pada rumus: bonus kota di `melee()`, moral garnisun yang lapar, dan terjangan yang batal di celah sempit. Rancang keduanya bersama, lalu samakan di `autoResolve()`.
 
 ## Anti-Pattern yang Dilarang
 

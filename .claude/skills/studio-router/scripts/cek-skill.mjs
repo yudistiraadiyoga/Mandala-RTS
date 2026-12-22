@@ -1,4 +1,4 @@
-// Memeriksa .claude/skills/ dan .claude/agents/: format, panjang, bagian wajib, path, nama fungsi, dan indeks.
+// Memeriksa .claude/skills/, .claude/agents/, dan CLAUDE.md: format, panjang, bagian wajib, path, nama fungsi, dan indeks.
 // Pakai: node .claude/skills/studio-router/scripts/cek-skill.mjs   (kode keluar 1 jika ada masalah)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,10 +8,10 @@ const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const ada = p => fs.existsSync(path.join(ROOT, p)), baca = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const BAGIAN = ['Trigger/Kapan dipakai', 'File Kunci Proyek', 'Langkah Kerja Wajib', 'Anti-Pattern yang Dilarang', 'Checklist Verifikasi'];
 // Path yang disebut skill tetapi memang belum ada. Hapus dari sini begitu dibuat.
-const BELUM_ADA = new Set(['docs/adr/', 'docs/adr/NNNN-judul-singkat.md', 'docs/design/', '.github/workflows/ci.yml', 'CHANGELOG.md', 'launcher/game/', 'dist/', 'dist/Mandala.exe', 'dist/mandala-linux']);
+const BELUM_ADA = new Set(['docs/adr/NNN-judul-singkat.md', 'launcher/game/', 'dist/', 'dist/Mandala.exe', 'dist/mandala-linux']);
 const salah = [];
 
-const kode = fs.readdirSync(path.join(ROOT, 'game/js'), { recursive: true }).map(String).filter(f => f.endsWith('.js') && !f.endsWith('map.js')).map(f => baca('game/js/' + f)).join('\n');
+const kode = fs.readdirSync(path.join(ROOT, 'game/src'), { recursive: true }).map(String).filter(f => f.endsWith('.js') && !f.endsWith('map.js')).map(f => baca('game/src/' + f)).join('\n');
 const kepala = (f, isi) => {
   const m = isi.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) { salah.push(`${f}: frontmatter tidak ada`); return {}; }
@@ -26,16 +26,16 @@ const kepala = (f, isi) => {
 };
 const skills = fs.readdirSync(path.join(ROOT, '.claude/skills')), agents = fs.readdirSync(path.join(ROOT, '.claude/agents')).map(f => f.replace(/\.md$/, ''));
 
-function isiBenar(f, isi, dir, kecuali = []) {
+function isiBenar(f, isi, dir) {
   const tubuh = isi.replace(/^---\n[\s\S]*?\n---\n/, '');
   for (const m of tubuh.matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/g)) if (!fs.existsSync(path.join(ROOT, dir, m[1]))) salah.push(`${f}: tautan mati ${m[1]}`);
   for (const m of tubuh.matchAll(/`((?:\.claude|\.github|docs|game|launcher|scripts|tests|tools|dist)\/[^`\s]*)`/g)) {
     const p = m[1].replace(/[:#].*$/, '');
-    if (BELUM_ADA.has(p) || kecuali.includes(p) || /[<*…]/.test(p)) continue;
+    if (BELUM_ADA.has(p) || /[<*…]/.test(p)) continue;
     if (!ada(p)) salah.push(`${f}: path tidak ada ${p}`);
   }
-  // `nama()` harus ada di game/js; nama yang masih rencana tidak ditulis dengan tanda kurung
-  for (const m of tubuh.matchAll(/`([A-Za-z_]\w*)\(\)`/g)) if (!new RegExp(`\\b${m[1]}\\b`).test(kode)) salah.push(`${f}: fungsi tidak ada di game/js: ${m[1]}()`);
+  // `nama()` harus ada di game/src; nama yang masih rencana tidak ditulis dengan tanda kurung
+  for (const m of tubuh.matchAll(/`([A-Za-z_]\w*)\(\)`/g)) if (!new RegExp(`\\b${m[1]}\\b`).test(kode)) salah.push(`${f}: fungsi tidak ada di game/src: ${m[1]}()`);
   for (const m of tubuh.matchAll(/(?:pakai|lewat|lihat|bersama|ke) `([a-z0-9]+(?:-[a-z0-9]+)+)`/g)) if (!skills.includes(m[1]) && !agents.includes(m[1])) salah.push(`${f}: skill atau agent tidak dikenal ${m[1]}`);
 }
 
@@ -71,8 +71,9 @@ for (const x of [...skills, ...agents]) {
   if (!teks.includes('`' + x + '`')) salah.push(`${indeks}: ${x} belum ada di indeks`);
   if (x !== 'studio-router' && !router.includes('`' + x + '`')) salah.push(`studio-router: ${x} belum ada di tabel rute`);
 }
-// tabel "Path yang berbeda" di indeks sengaja menyebut path lama
-if (teks) isiBenar(indeks, teks, 'docs', ['docs/design/GDD.md', 'docs/design/total_war_mechanics_deep_dive.md', 'scripts/build.sh']);
+if (teks) isiBenar(indeks, teks, 'docs');
+// CLAUDE.md dibaca di setiap sesi, jadi path di dalamnya juga harus benar
+isiBenar('CLAUDE.md', baca('CLAUDE.md'), '.');
 
 if (salah.length) { console.error(salah.join('\n')); console.error(`\ncek-skill: ${salah.length} masalah`); process.exit(1); }
 console.log(`cek-skill ok: ${skills.length} skill, ${agents.length} agent, deskripsi skill total ${teksDeskripsi} karakter`);

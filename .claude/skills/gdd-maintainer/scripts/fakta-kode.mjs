@@ -1,8 +1,8 @@
-// Mencetak angka yang benar-benar dipakai kode, untuk dicocokkan dengan docs/GDD.md, README.md, dan BACA-SAYA.txt.
+// Mencetak angka yang benar-benar dipakai kode, untuk dicocokkan dengan docs/design/GDD.md, README.md, dan BACA-SAYA.txt.
 // Pakai: node .claude/skills/gdd-maintainer/scripts/fakta-kode.mjs [kata]   (kata = saring baris, mis. "unit")
 import fs from 'node:fs';
 globalThis.localStorage = { getItem: () => 'id', setItem() {} }; // nama Indonesia, seperti di GDD
-const root = new URL('../../../../', import.meta.url), load = p => import(new URL('game/js/' + p, root));
+const root = new URL('../../../../', import.meta.url), load = p => import(new URL('game/src/' + p, root));
 const baca = p => fs.readFileSync(new URL(p, root), 'utf8');
 const [U, F, G, Rg, B, W, Tr, St, Tn, Ut, Rl, Ter] = await Promise.all(['data/units.js', 'data/factions.js', 'data/figures.js', 'data/regions.js', 'data/buildings.js', 'core/world.js', 'data/traits.js', 'core/state.js', 'core/turn.js', 'core/util.js', 'core/rules.js', 'battle/terrain.js'].map(load));
 const units = Object.values(U.UNITS), fac = Object.values(F.FACTIONS), n = x => Object.keys(x).length;
@@ -21,12 +21,12 @@ const fakta = [
   ['teknologi', `${n(B.TECHS)} di ${n(B.TECH_TREES)} pohon`],
   ['sumber daya / medan', `${n(B.RESOURCES)} / ${n(B.TERRAIN)}`],
   ['unit per pasukan', `${Rl.MAX_UNITS}`],
-  ['kemenangan', cari('game/js/core/turn.js', /export const VICTORY = (\{[\s\S]*?\n\});/).replace(/\s+/g, ' ')],
+  ['kemenangan', cari('game/src/core/turn.js', /export const VICTORY = (\{[\s\S]*?\n\});/).replace(/\s+/g, ' ')],
   ['medan tempur', `${Ter.BW} x ${Ter.BH}`],
-  ['batas waktu tempur', `${cari('game/js/battle/sim.js', /timeLimit = ([^;]+);/)} (detik)`],
-  ['peluang kena (jarak dekat)', cari('game/js/battle/sim.js', /const hit = ([^;]+);/)],
-  ['korupsi inti / tengah / luar', cari('game/js/core/rules.js', /(\[0, ?0\.\d+, ?0\.\d+\])/)],
-  ['batas kas AI', cari('game/js/core/ai.js', /treasuryCap = ([^;]+);/)],
+  ['batas waktu tempur', `${cari('game/src/battle/sim.js', /timeLimit = ([^;]+);/)} (detik)`],
+  ['peluang kena (jarak dekat)', cari('game/src/battle/sim.js', /const hit = ([^;]+);/)],
+  ['korupsi inti / tengah / luar', cari('game/src/core/rules.js', /(\[0, ?0\.\d+, ?0\.\d+\])/)],
+  ['batas kas AI', cari('game/src/core/ai.js', /treasuryCap = ([^;]+);/)],
 ];
 const saring = (process.argv[2] || '').toLowerCase(), hasil = fakta.filter(([k, v]) => `${k} ${v}`.toLowerCase().includes(saring));
 for (const [k, v] of hasil) console.log(`${k}: ${v}`);

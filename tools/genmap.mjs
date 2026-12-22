@@ -1,4 +1,4 @@
-// Builds game/js/data/map.js from Natural Earth land (world-atlas) + province seeds.
+// Builds game/src/data/map.js from Natural Earth land (world-atlas) + province seeds.
 import fs from 'fs';
 import * as topojson from 'topojson-client';
 import { geoMercator, geoPath } from 'd3-geo';
@@ -163,7 +163,7 @@ const out = {
 // connectivity report
 const nbr = {}; for (const [a, b] of [...out.adj, ...out.sea]) { (nbr[a] ||= []).push(b); (nbr[b] ||= []).push(a); }
 for (const p of provs) if (!p.wild && !(nbr[p.id] || []).filter(n => !byId[n].wild).length) console.warn('!! isolated', p.id);
-fs.mkdirSync('../game/js/data', { recursive: true });
-fs.writeFileSync('../game/js/data/map.js', 'export const MAP = ' + JSON.stringify(out) + ';\n');
+fs.mkdirSync('../game/src/data', { recursive: true });
+fs.writeFileSync('../game/src/data/map.js', 'export const MAP = ' + JSON.stringify(out) + ';\n');
 fs.writeFileSync('/tmp/adj_report.json', JSON.stringify({ adj: out.adj, sea: out.sea }, null, 0));
-console.log('written', (fs.statSync('../game/js/data/map.js').size / 1024).toFixed(0), 'KB');
+console.log('written', (fs.statSync('../game/src/data/map.js').size / 1024).toFixed(0), 'KB');

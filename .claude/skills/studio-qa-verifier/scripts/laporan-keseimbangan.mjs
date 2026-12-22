@@ -7,7 +7,7 @@ import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const JS = new URL('../../../../game/js/', import.meta.url);
+const JS = new URL('../../../../game/src/', import.meta.url);
 const load = p => import(new URL(p, JS));
 
 if (isMainThread) await main();

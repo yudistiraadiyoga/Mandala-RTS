@@ -15,12 +15,12 @@ Setiap jawaban ya atau tidak harus bisa dijelaskan dengan angka yang sama untuk 
 
 ## File Kunci Proyek
 
-- `game/js/core/diplomacy.js`: `relationParts()`, `evaluate()`, `proposeTo()`, `declareWar()`, `makePeace()`, `makeVassal()`, `vassalLoyalty()`, `tributeMission()`, `sendGift()`.
-- `game/js/core/state.js`: `addMem()`, ingatan antarfaksi yang memudar (`decayMemories()`).
-- `game/js/core/turn.js`: `worldUpdate()` (vassal lepas), `resolveOffer()`, `offerText()`.
-- `game/js/core/generals.js`, `game/js/core/figures.js`: panglima, penguasa, istana.
-- `game/js/ui/campaign.js`: `openDiplomacy()`, `openKingdom()`.
-- `game/js/data/factions.js`: `START_RELATIONS`, `START_WARS`, `START_VASSALS`, `START_TRADE`.
+- `game/src/core/diplomacy.js`: `relationParts()`, `evaluate()`, `proposeTo()`, `declareWar()`, `makePeace()`, `makeVassal()`, `vassalLoyalty()`, `tributeMission()`, `sendGift()`.
+- `game/src/core/state.js`: `addMem()`, ingatan antarfaksi yang memudar (`decayMemories()`).
+- `game/src/core/turn.js`: `worldUpdate()` (vassal lepas), `resolveOffer()`, `offerText()`.
+- `game/src/core/generals.js`, `game/src/core/figures.js`: panglima, penguasa, istana.
+- `game/src/ui/campaign.js`: `openDiplomacy()`, `openKingdom()`.
+- `game/src/data/factions.js`: `START_RELATIONS`, `START_WARS`, `START_VASSALS`, `START_TRADE`.
 - GDD "4. Spionase: agen di peta", "Diplomasi", "Jenderal", "Agen"; riset §7–8.
 
 ## Keadaan sekarang (v0.4)
@@ -76,7 +76,7 @@ Setiap jawaban ya atau tidak harus bisa dijelaskan dengan angka yang sama untuk 
 ## Checklist Verifikasi
 
 - [ ] Jumlah `reasons` sama dengan `score`, dan layar menampilkan angka yang sama.
-- [ ] Semua alasan baru punya terjemahan (`node tests/test_i18n.mjs`; label `add('...')` di `diplomacy.js` ikut diperiksa).
+- [ ] Semua alasan baru punya terjemahan (`node tests/sim/test_i18n.mjs`; label `add('...')` di `diplomacy.js` ikut diperiksa).
 - [ ] Kampanye 300 giliran: masih ada vassal, aliansi, dan perang di akhir; tidak semua faksi menjadi vassal satu pihak.
 - [ ] Reliability, kesetiaan, dan agen ikut tersimpan, dan simpanan lama mendapat nilai awal.
 - [ ] Jumlah agen AI tidak pernah melampaui kuota sepanjang 300 giliran.

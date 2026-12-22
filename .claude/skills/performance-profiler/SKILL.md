@@ -15,11 +15,11 @@ Target: 20 lawan 20 (sekitar 3.700–4.000 prajurit) tetap 60 FPS, yaitu 16,7 ms
 
 ## File Kunci Proyek
 
-- `game/js/battle/view.js`: `frame()`, `render()`, `drawUnit()`, `drawWeaponsBatch()`, `updateParticles()`, `stampCorpses()`.
-- `game/js/battle/sprites.js`: `getSprite()` (cache 900), `getRotSprite()` (6000), `getAtlas()` (160 atlas, 7 frame × 32 arah).
-- `game/js/battle/sim.js`: `step()`, `contacts()`, `morale()`, `updateSoldiers()`, `slotPos()`, `resolvePending()`.
-- `game/js/battle/terrain.js`: `renderTerrain()` digambar sekali ke kanvas terpisah; `buildGrid()`, `planPath()`.
-- `game/js/ui/mapview.js`: `render()` peta kampanye.
+- `game/src/battle/view.js`: `frame()`, `render()`, `drawUnit()`, `drawWeaponsBatch()`, `updateParticles()`, `stampCorpses()`.
+- `game/src/battle/sprites.js`: `getSprite()` (cache 900), `getRotSprite()` (6000), `getAtlas()` (160 atlas, 7 frame × 32 arah).
+- `game/src/battle/sim.js`: `step()`, `contacts()`, `morale()`, `updateSoldiers()`, `slotPos()`, `resolvePending()`.
+- `game/src/battle/terrain.js`: `renderTerrain()` digambar sekali ke kanvas terpisah; `buildGrid()`, `planPath()`.
+- `game/src/ui/mapview.js`: `render()` peta kampanye.
 - [scripts/bench-battle.mjs](scripts/bench-battle.mjs): biaya simulasi, alokasi, dan render.
 
 ## Titik panas yang sudah diketahui (v0.4)
@@ -45,11 +45,11 @@ Target: 20 lawan 20 (sekitar 3.700–4.000 prajurit) tetap 60 FPS, yaitu 16,7 ms
    ```
    Untuk frame nyata: `npm run dev`, buat pertempuran kustom 20 lawan 20, rekam di Chrome DevTools panel Performance.
 3. Pilih satu titik panas terbesar. Ubah satu hal saja.
-4. Jaga hasil simulasi tetap sama: keluaran `node tests/sim_battle.mjs` sebelum dan sesudah harus identik kecuali kolom waktu CPU. Optimasi tidak boleh mengubah pemenang.
+4. Jaga hasil simulasi tetap sama: keluaran `node tests/sim/sim_battle.mjs` sebelum dan sesudah harus identik kecuali kolom waktu CPU. Optimasi tidak boleh mengubah pemenang.
 5. Ukur lagi dengan perintah yang sama, tiga kali, bandingkan mediannya.
 6. Pertahankan bila untungnya lebih besar dari sebaran antarpengukuran; kembalikan bila tidak.
 7. Untuk sprite: hitung jumlah kunci atlas (budaya × warna × kelas × tier × skala) terhadap batas cache. Cache yang terus terbuang lebih lambat daripada tanpa cache.
-8. Untuk AI: `node tests/sim_campaign.mjs majapahit 60` mencetak ms per giliran (acuan sekitar 60 ms di mesin yang sama).
+8. Untuk AI: `node tests/sim/sim_campaign.mjs majapahit 60` mencetak ms per giliran (acuan sekitar 60 ms di mesin yang sama).
 
 ## Anti-Pattern yang Dilarang
 

@@ -7,8 +7,8 @@
 | `npm test` | | <baris ringkasan atau pesan gagal> |
 | `node scripts/check-i18n.mjs` | | |
 | `cek-headless.mjs` | | |
-| `node tests/sim_battle.mjs` | | <pemenang per laga, dibanding acuan> |
-| `node tests/sim_campaign.mjs` | | |
+| `node tests/sim/sim_battle.mjs` | | <pemenang per laga, dibanding acuan> |
+| `node tests/sim/sim_campaign.mjs` | | |
 | Telemetri 300 giliran | | <BLOCKING n, ADVISORY n> |
 | Tampilan (jika `ui/` atau `view.js` berubah) | | <tangkapan layar, galat konsol> |
 

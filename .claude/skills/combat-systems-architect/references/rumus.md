@@ -1,6 +1,6 @@
 # Rumus tempur: sekarang dan target
 
-Kolom "Sekarang" dibaca dari `game/js/battle/sim.js` v0.4. Kolom "Target" berasal dari `docs/GDD.md`, bagian "2. Kesehatan dan fatalitas", dengan rincian di `docs/total_war_mechanics_deep_dive.md` §2–4. Bila keduanya berbeda, GDD yang berlaku. Setelah sebuah baris selesai, perbarui kolom "Sekarang".
+Kolom "Sekarang" dibaca dari `game/src/battle/sim.js` v0.4. Kolom "Target" berasal dari `docs/design/GDD.md`, bagian "2. Kesehatan dan fatalitas", dengan rincian di `docs/design/total_war_mechanics_deep_dive.md` §2–4. Bila keduanya berbeda, GDD yang berlaku. Setelah sebuah baris selesai, perbarui kolom "Sekarang".
 
 | Mekanik | Sekarang | Target | Tempat |
 | --- | --- | --- | --- |

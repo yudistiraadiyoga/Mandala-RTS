@@ -1,6 +1,7 @@
 // Campaign rules: economy, public order, Mandala rings, resources, recruitment.
 import { PROV, PROV_IDS, NB, SEA, pairKey } from './world.js';
-import { FACTIONS, CULTURES, RELIGIONS } from '../data/factions.js';
+import { FACTIONS, CULTURES, RELIGIONS, fmod, factionMods } from '../data/factions.js';
+import { generalFx, commandFx } from './generals.js';
 import { UNITS, UNITS_BY_CULTURE, GENERAL_UNIT } from '../data/units.js';
 import { BUILDINGS, TECHS, RESOURCES, TERRAIN } from '../data/buildings.js';
 import { clamp } from './util.js';
@@ -8,7 +9,7 @@ import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
 import { PROV_REGION, REGIONS, regionName } from '../data/regions.js';
 import { UNITS_BY_REGION } from '../data/units.js';
-import { T } from '../i18n.js';
+import { T, L, REFS } from '../i18n.js';
 
 // ---------- caches (invalidated when s.rev or s.turn changes) ----------
 let cacheKey = null, cache = {};
@@ -92,10 +93,18 @@ export function mandalaRing(s, f, pid) {
 }
 export function corruption(s, f, pid) {
   let c = [0, 0.12, 0.32][mandalaRing(s, f, pid)];
-  if (f === 'ming') c += 0.1;
+  c += fmod(f, 'corruption');
   if (hasTech(s, f, 'birokrasi')) c *= 0.5;
   return c;
 }
+
+// Realm effects: the faction's traits plus campaign effects of its commanders.
+export function realmMod(s, f, k) {
+  const c = C(s); const key = 'cfx:' + f;
+  const cf = c[key] || (c[key] = commandFx(s, f));
+  return fmod(f, k) + (cf[k] || 0);
+}
+export { factionMods, fmod };
 
 // ---------- public order ----------
 export function provinceOrder(s, pid) {
@@ -117,6 +126,7 @@ export function provinceOrder(s, pid) {
   if (w >= 70) add('Wibawa tinggi', 1); else if (w < 20) add('Wibawa rendah', -1);
   for (const m of P.orderMods) add(m.text, m.v);
   if (P.level >= 4) add('Kota besar', -1);
+  if (f !== 'rebels') add(FACTIONS[f]?.traits ? L(FACTIONS[f].traits.name) : 'Ciri kerajaan', realmMod(s, f, 'order'));
   for (const x of [rulerOf(s, f), ...courtOf(s, f)]) if (x && (x.rt === 'order' || x.rt === 'tyrant')) add(x.name, x.rt === 'order' ? 1 : -1);
   const total = clamp(parts.reduce((t, p) => t + p[1], 0), -10, 10);
   return { total, parts };
@@ -127,22 +137,23 @@ export function provinceIncome(s, pid) {
   const P = s.provinces[pid]; const S = PROV[pid]; const f = P.owner; const parts = [];
   const TX = TERRAIN[S.terrain];
   let base = (30 + 36 * P.level) * TX.income;
-  if (f === 'ayutthaya' && S.terrain === 'sawah') base *= 1.15;
+  if (S.terrain === 'sawah') base *= 1 + fmod(f, 'sawahIncome');
   parts.push([T("Pajak penduduk"), base]);
-  if (S.res) parts.push([RESOURCES[S.res].name, RESOURCES[S.res].value]);
+  if (S.res) parts.push([RESOURCES[S.res].name, RESOURCES[S.res].value * (1 + fmod(f, 'resIncome') + (S.res === 'emas' || S.res === 'berlian' ? realmMod(s, f, 'gemIncome') : 0))]);
   const b = P.buildings;
   if (b.pasar) parts.push([T("Pasar"), BUILDINGS.pasar.income[b.pasar - 1]]);
   if (b.pertanian) parts.push([T("Sawah & Ladang"), BUILDINGS.pertanian.income[b.pertanian - 1] * (hasTech(s, f, 'irigasi') ? 1.25 : 1)]);
   if (b.pelabuhan) {
     let v = BUILDINGS.pelabuhan.income[b.pelabuhan - 1];
     if (hasTech(s, f, 'galangan')) v *= 1.25;
-    if (f === 'malaka') v *= 1.5;
+    v *= 1 + fmod(f, 'portIncome');
     if (pid === 'malaka') v *= 1.4; // the strait
     parts.push([T("Pelabuhan"), v]);
   }
   let gross = parts.reduce((t, p) => t + p[1], 0);
   const mods = [];
   mods.push([T("Pemerintahan"), 0.1 * (b.pemerintahan || 0)]);
+  if (fmod(f, 'income')) mods.push([T("Ciri kerajaan"), fmod(f, 'income')]);
   const tax = s.factions[f]?.tax;
   mods.push([T("Pajak ") + (tax || 'normal'), tax === 'rendah' ? -0.25 : tax === 'tinggi' ? 0.3 : 0]);
   const ord = provinceOrder(s, pid).total;
@@ -155,7 +166,8 @@ export function provinceIncome(s, pid) {
 export function unitUpkeep(s, f, u) {
   const d = UNITS[u.t]; if (!d) return 0;
   let k = 0.55;
-  if (FACTIONS[f]?.culture === 'stepa' && d.mount === 'horse') k *= 0.65;
+  if (d.mount === 'horse') k *= 1 + fmod(f, 'horseUpkeep');
+  k *= 1 + fmod(f, 'upkeep');
   return d.upk * k * (0.5 + 0.5 * u.men / d.men);
 }
 export function factionIncome(s, f) {
@@ -167,12 +179,12 @@ export function factionIncome(s, f) {
   for (const t of tradePartners(s, f)) {
     let v = 30 + 0.12 * tradeValue(s, t);
     if (hasTech(s, f, 'jalurrempah')) v *= 1.5;
-    if (f === 'malaka') v *= 1.3;
+    v *= 1 + realmMod(s, f, 'tradeIncome');
     trade += v;
   }
   let tribute = 0;
-  for (const v of vassalsOf(s, f)) tribute += 0.25 * Math.max(0, grossOf(s, v));
-  if (f === 'ming') tribute += 60 * Object.keys(s.tributeMing).filter(x => s.factions[x]?.alive).length;
+  for (const v of vassalsOf(s, f)) tribute += 0.25 * (1 + fmod(f, 'vassalTax')) * Math.max(0, grossOf(s, v));
+  tribute += fmod(f, 'tribute') * Object.keys(s.tributeMing).filter(x => s.factions[x]?.alive).length;
   let upkeep = 0;
   for (const a of factionArmies(s, f)) for (const u of a.units) upkeep += unitUpkeep(s, f, u);
   const ov = overlordOf(s, f);
@@ -195,6 +207,7 @@ export function provinceGrowth(s, pid) {
   if (P.buildings.pertanian) g += BUILDINGS.pertanian.growth[P.buildings.pertanian - 1];
   if (hasTech(s, P.owner, 'irigasi')) g += 1;
   if (provinceOrder(s, pid).total < 0) g -= 1;
+  g += fmod(P.owner, 'growth');
   return Math.max(0, g);
 }
 export const growthNeeded = lvl => 10 * lvl * (lvl + 1);
@@ -206,6 +219,13 @@ export function buildingName(type, pid, s) {
   if (type === 'ibadah' && P.religion) return RELIGIONS[P.religion].temple;
   return BUILDINGS[type].name;
 }
+// A language-independent reference to a building's name, for log messages.
+export function buildingRef(type, pid, s) {
+  const P = s.provinces[pid];
+  return { bld: type, gov: FACTIONS[P.owner]?.culture || null, rel: P.religion || null };
+}
+REFS.bld = v => v.bld === 'pemerintahan' && v.gov ? CULTURES[v.gov].gov : v.bld === 'ibadah' && v.rel ? RELIGIONS[v.rel].temple : (BUILDINGS[v.bld]?.name || '');
+REFS.unit = v => UNITS[v.unit]?.name || '';
 export function buildSlots(s, pid) { return Math.round(2 + 1.5 * s.provinces[pid].level); }
 export const slotUsed = P => Object.keys(P.buildings).filter(k => k !== 'pemerintahan' && k !== 'tembok' && P.buildings[k] > 0).length;
 export function buildOptions(s, pid) {
@@ -221,7 +241,7 @@ export function buildOptions(s, pid) {
     else if (type !== 'pemerintahan' && next > (P.buildings.pemerintahan || 1)) { ok = false; reason = T("Butuh {0} tingkat {1}", buildingName('pemerintahan', pid, s), next); }
     else if (type !== 'pemerintahan' && type !== 'tembok' && cur === 0 && used >= buildSlots(s, pid)) { ok = false; reason = T("Slot bangunan penuh"); }
     else if (B.techFor && B.techFor[next - 1] && !hasTech(s, f, B.techFor[next - 1])) { ok = false; reason = T("Butuh teknologi ") + TECHS[B.techFor[next - 1]].name; }
-    const cost = B.cost[next - 1];
+    const cost = Math.round(B.cost[next - 1] * (1 + fmod(f, 'buildCost')));
     if (ok && s.factions[f].gold < cost) { ok = false; reason = T("Emas tidak cukup"); }
     out.push({ type, level: next, cost, turns: B.turns[next - 1], ok, reason, name: buildingName(type, pid, s) });
   }
@@ -242,9 +262,10 @@ export function cancelBuilding(s, pid) {
 
 // ---------- recruitment ----------
 export function unitCost(s, f, d) {
-  let c = d.cost;
-  if (f === 'ava' && d.tier <= 2) c *= 0.8;
-  if (f === 'bahmani' && d.mercenary) c *= 0.75;
+  let c = d.cost * (1 + fmod(f, 'unitCost'));
+  if (d.tier <= 2) c *= 1 + fmod(f, 'levyCost');
+  if (d.mercenary) c *= 1 + fmod(f, 'mercCost');
+  if (d.cls === 'art' || d.cls === 'rocket') c *= 1 + fmod(f, 'artCost');
   return Math.round(c);
 }
 export function recruitOptions(s, pid) {
@@ -258,7 +279,7 @@ export function recruitOptions(s, pid) {
     let ok = true, reason = '';
     const [bt, bl] = d.req;
     if ((P.buildings[bt] || 0) < bl) { ok = false; reason = T('Butuh {0} tingkat {1}', BUILDINGS[bt].name, bl); }
-    else if (d.tech && !hasTech(s, f, d.tech)) { ok = false; reason = T('Butuh teknologi {0}', TECHS[d.tech].name); }
+    else if (d.tech && !hasTech(s, f, d.tech) && !(d.traitFree && fmod(f, d.traitFree))) { ok = false; reason = T('Butuh teknologi {0}', TECHS[d.tech].name); }
     else if (!isReg) {
       const need = (d.res || []).filter(r => !(r === 'sendawa' && d.noSendawa));
       const miss = need.filter(r => !res.has(r));
@@ -274,7 +295,11 @@ export function recruitOptions(s, pid) {
 export function provinceRegion(pid) { return PROV_REGION[pid]; }
 export { regionName, REGIONS, UNITS_BY_REGION };
 export const MAX_UNITS = 20;
-export function maxArmies(s, f) { return 2 + Math.floor(ownedProvinces(s, f).length / 4); }
+// Army limit: 2, +1 per 4 provinces, +1 per 3,500 gold of gross income (at most +4) — a rich realm can field more.
+export function maxArmies(s, f) {
+  const inc = factionIncome(s, f);
+  return 2 + Math.floor(ownedProvinces(s, f).length / 4) + Math.min(4, Math.floor(Math.max(0, inc.prov + inc.trade + inc.tribute) / 3500));
+}
 
 // ---------- garrison ----------
 export function garrisonUnits(s, pid) {
@@ -284,7 +309,7 @@ export function garrisonUnits(s, pid) {
   const spear = roster.find(u => u.cls === 'spear' && u.tier === 1) || roster[0];
   const spear2 = roster.find(u => u.cls === 'spear' && u.tier === 2) || spear;
   const arch = roster.find(u => (u.cls === 'archer' || u.cls === 'xbow') && u.tier <= 2) || spear;
-  const n = 1 + (P.buildings.pemerintahan || 0) + 2 * (P.buildings.tembok || 0);
+  const n = Math.round((1 + (P.buildings.pemerintahan || 0) + 2 * (P.buildings.tembok || 0)) * (1 + fmod(P.owner, 'garrison')));
   const out = [];
   for (let i = 0; i < n; i++) {
     const d = i % 3 === 1 ? arch : (i >= 3 && i % 3 === 0 ? spear2 : spear);
@@ -301,7 +326,7 @@ export function unitPower(u) {
   return rating * (u.men / d.men) * (1 + 0.1 * (u.xp || 0));
 }
 export function armyPower(a) { return a.units.reduce((t, u) => t + unitPower(u), 0) * (1 + 0.06 * (a.general?.stars || 0)) + 300; }
-export function garrisonPower(s, pid) { return garrisonUnits(s, pid).reduce((t, u) => t + unitPower(u), 0) * (1 + 0.15 * (s.provinces[pid].buildings.tembok || 0)); }
+export function garrisonPower(s, pid) { const P = s.provinces[pid]; return garrisonUnits(s, pid).reduce((t, u) => t + unitPower(u), 0) * (1 + 0.15 * (P.buildings.tembok || 0) * (1 + fmod(P.owner, 'wallHp'))) * (1 + 0.01 * fmod(P.owner, 'defendMor')); }
 export function factionPower(s, f) {
   const c = C(s); const k = 'pow:' + f;
   if (c[k] !== undefined) return c[k];
@@ -314,7 +339,7 @@ export function factionPower(s, f) {
 export function researchRate(s, f) {
   let r = 1.5; for (const p of ownedProvinces(s, f)) r += 0.3 * (s.provinces[p].buildings.pemerintahan || 0) + (s.provinces[p].buildings.ibadah === 3 ? 0.4 : 0);
   r = Math.min(r, 18);
-  if (f === 'joseon') r *= 1.25;
+  r *= 1 + fmod(f, 'research');
   r *= 1 + 0.25 * realmCount(s, f, 'research');
   return Math.round(r * 10) / 10;
 }
@@ -338,8 +363,8 @@ export const ERA_NAMES = ['', T("Era Kerajaan"), T("Era Mesiu"), T("Era Kekaisar
 
 // ---------- sea range ----------
 export function seaRange(s, f, fromPid, army = null) {
-  let r = 2 + realmCount(s, f, 'navy');
-  if (figOfArmy(army)?.gt === 'navy') r += 2;
+  let r = 2 + realmCount(s, f, 'navy') + fmod(f, 'seaRange');
+  if (army?.general) r += generalFx(army.general).seaRange || 0;
   if (hasTech(s, f, 'navigasi')) r += 1;
   const P = s.provinces[fromPid];
   if (P && P.owner === f && (P.buildings.pelabuhan || 0) >= 2) r += 1;

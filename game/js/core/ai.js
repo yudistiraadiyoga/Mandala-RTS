@@ -17,6 +17,7 @@ export async function aiTurn(s, f, hooks) {
   aiEconomy(s, f, rng);
   aiDiplomacy(s, f, rng);
   aiRecruit(s, f, rng);
+  aiUpgrade(s, f, rng);
   await aiMilitary(s, f, rng, hooks);
 }
 
@@ -52,8 +53,9 @@ function aiEconomy(s, f, rng) {
   }
   // construction
   const atWar = R.warsOf(s, f).length > 0;
-  const reserve = 250 + inc.upkeep * (atWar ? 2.5 : 1.2);
-  let builds = (FACTIONS[f].playable ? 2 : 1) + (fs.gold > 6000 ? 2 : 0);
+  // spend what the treasury can bear: more projects the richer the realm, but keep a war chest
+  const reserve = Math.min(250 + inc.upkeep * (atWar ? 2.5 : 1.2), 300 + fs.gold * 0.35);
+  let builds = Math.min(8, (FACTIONS[f].playable ? 2 : 1) + Math.floor(Math.max(0, fs.gold - 1500) / 1400));
   const sorted = provs.slice().sort((a, b) => s.provinces[b].level - s.provinces[a].level);
   for (const pid of sorted) {
     if (builds <= 0) break;
@@ -72,7 +74,11 @@ function aiEconomy(s, f, rng) {
       if (o.type === 'barak' && pid === fs.capital) v += 4;
       if (o.type === 'bengkel' && R.hasTech(s, f, 'mesiu')) v += 4;
       if (o.type === 'pelabuhan' && fs.personality === 'pedagang') v += 5;
-      return v - o.cost / 500 + rng() * 2;
+      if (o.type === 'pelabuhan' && R.fmod(f, 'portIncome') > 0) v += 4;
+      if (o.type === 'pertanian' && PROV[pid].terrain === 'sawah' && R.fmod(f, 'sawahIncome') > 0) v += 4;
+      if (o.type === 'tembok' && (R.fmod(f, 'wallHp') > 0 || R.fmod(f, 'garrison') > 0)) v += 4;
+      if (o.type === 'bengkel' && R.fmod(f, 'cetbang')) v += 5;
+      return v - o.cost / (fs.gold > 4000 ? 1500 : 500) + rng() * 2;
     };
     const best = opts.sort((a, b) => score(b) - score(a))[0];
     if (R.startBuilding(s, pid, best.type)) builds--;
@@ -146,10 +152,13 @@ function aiRecruit(s, f, rng) {
   const inc = R.factionIncome(s, f);
   const wars = R.warsOf(s, f).length > 0;
   const gross = inc.prov + inc.trade + inc.tribute;
-  const capFrac = (wars ? 0.85 : 0.55) + (fs.gold > 8000 ? 0.25 : 0);
+  // a rich treasury pays for a bigger, better army
+  const rich = Math.max(0, Math.min(0.6, (fs.gold - 2500) / 6000));
+  const capFrac = (wars ? 0.85 : 0.58) + rich;
+  const quality = 0.8 + Math.min(2.2, fs.gold / 2500);
   let upkeep = inc.upkeep;
   const provs = R.ownedProvinces(s, f).slice().sort((a, b) => (b === fs.capital) - (a === fs.capital) || s.provinces[b].level - s.provinces[a].level);
-  let guard = 12;
+  let guard = Math.min(26, 10 + Math.floor(fs.gold / 1200));
   while (guard-- > 0) {
     if (fs.gold < 400) break;
     if (upkeep > gross * capFrac * (FACTIONS[f].minor ? 0.8 : 1)) break;
@@ -165,11 +174,35 @@ function aiRecruit(s, f, rng) {
       const n = (army?.units.length || 0) + 1;
       const want = { melee: 0.45, ranged: 0.25, mounted: FACTIONS[f].culture === 'stepa' ? 0.55 : 0.2, special: 0.1 };
       const need = c => want[c] - comp[c] / n;
-      const pick = opts.slice().sort((a, b) => (need(cat(b.d)) * 10 + b.d.tier * 0.8 + rng()) - (need(cat(a.d)) * 10 + a.d.tier * 0.8 + rng()))[0];
+      const val = o => need(cat(o.d)) * 10 + o.d.tier * quality + (o.regional ? 1 : 0) + rng();
+      const pick = opts.slice().sort((a, b) => val(b) - val(a))[0];
       const r = M.recruit(s, pid, pick.d.id);
       if (r.ok) { upkeep += pick.d.upk; done = true; break; }
     }
     if (!done) break;
+  }
+}
+// A rich realm retires its militia for better troops where its barracks allow it.
+function aiUpgrade(s, f, rng) {
+  const fs = s.factions[f];
+  let swaps = Math.min(6, Math.floor((fs.gold - 4500) / 1500));
+  if (swaps <= 0) return;
+  for (const a of R.factionArmies(s, f).sort((x, y) => R.armyPower(y) - R.armyPower(x))) {
+    if (swaps <= 0) break;
+    if (s.provinces[a.prov].owner !== f || a.units.length < R.MAX_UNITS) continue;
+    const opts = R.recruitOptions(s, a.prov).filter(o => o.ok && o.d.tier >= 2);
+    if (!opts.length) continue;
+    while (swaps > 0) {
+      let wi = -1, wv = 1e9;
+      a.units.forEach((u, i) => { const d = UNITS[u.t]; const v = d.tier * 100 + d.cost / 20 + u.men / d.men * 10; if (v < wv) { wv = v; wi = i; } });
+      const old = UNITS[a.units[wi].t];
+      const better = opts.filter(o => o.d.tier > old.tier && fs.gold - o.cost > 3000 && cat(o.d) === cat(old));
+      const pick = (better.length ? better : opts.filter(o => o.d.tier > old.tier + 1 && fs.gold - o.cost > 3000)).sort((x, y) => y.d.tier - x.d.tier || y.d.cost - x.d.cost)[0];
+      if (!pick) break;
+      M.disband(s, a.id, wi);
+      if (!M.recruit(s, a.prov, pick.d.id).ok) break;
+      swaps--;
+    }
   }
 }
 function cat(d) {

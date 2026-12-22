@@ -1,5 +1,5 @@
 // Turn processing: AI turns, rebels, economy, growth, research, unrest, vassals, events, victory.
-import { T } from '../i18n.js';
+import { T, M as Msg } from '../i18n.js';
 import { PROV, PROV_IDS } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { TECHS, BUILDINGS } from '../data/buildings.js';
@@ -63,7 +63,7 @@ export function worldUpdate(s) {
     if (fs.gold < 0) {
       // unpaid soldiers desert
       for (const a of R.factionArmies(s, f)) for (const u of a.units) u.men = Math.round(u.men * 0.88);
-      if (f === s.player) s.log.push({ turn, text: T("Kas kosong! Prajurit yang tidak dibayar mulai desersi."), type: 'bad', fac: [f] });
+      if (f === s.player) s.log.push({ turn, msg: Msg("Kas kosong! Prajurit yang tidak dibayar mulai desersi."), type: 'bad', fac: [f] });
     }
     // research
     if (fs.research) {
@@ -72,14 +72,14 @@ export function worldUpdate(s) {
       if (fs.research.progress >= cost) {
         const t = fs.research.id; fs.techs.push(t); fs.research = null;
         if (f === s.player) {
-          s.log.push({ turn, text: T("Teknologi {0} selesai diteliti.", TECHS[t].name), type: 'good', fac: [f] });
+          s.log.push({ turn, msg: Msg("Teknologi {0} selesai diteliti.", { tech: t }), type: 'good', fac: [f] });
           if (t === 'mesiu') s.popups.push({ title: T("Era Mesiu"), text: T("Para ahli kita menguasai rahasia mesiu. Senapan dan roket kini bisa direkrut di Bengkel Senjata."), kind: 'good' });
         }
       }
     }
     // wibawa drift
     const target = 20 + Math.min(45, R.ownedProvinces(s, f).length * 1.5) + R.vassalsOf(s, f).length * 3 + (FACTIONS[f].playable ? 10 : 0);
-    fs.wibawa = clamp(fs.wibawa + (target - fs.wibawa) * 0.03 + realmCount(s, f, 'wibawa'), 0, 100);
+    fs.wibawa = clamp(fs.wibawa + (target - fs.wibawa) * 0.03 + realmCount(s, f, 'wibawa') + R.realmMod(s, f, 'wibawa'), 0, 100);
   }
   // provinces
   for (const pid of PROV_IDS) {
@@ -88,7 +88,7 @@ export function worldUpdate(s) {
       P.build.turns--;
       if (P.build.turns <= 0) {
         P.buildings[P.build.type] = P.build.level;
-        if (f === s.player) s.log.push({ turn, text: T("{0} tingkat {1} selesai dibangun di {2}.", R.buildingName(P.build.type, pid, s), P.build.level, PROV[pid].name), type: 'good', fac: [f], prov: pid });
+        if (f === s.player) s.log.push({ turn, msg: Msg("{0} tingkat {1} selesai dibangun di {2}.", R.buildingRef(P.build.type, pid, s), P.build.level, { prov: pid }), type: 'good', fac: [f], prov: pid });
         P.build = null;
       }
     }
@@ -97,7 +97,7 @@ export function worldUpdate(s) {
       P.growth += R.provinceGrowth(s, pid);
       if (P.growth >= R.growthNeeded(P.level)) {
         P.growth = 0; P.level++;
-        if (f === s.player) s.log.push({ turn, text: T("{0} tumbuh menjadi kota tingkat {1}.", PROV[pid].name, P.level), type: 'good', fac: [f], prov: pid });
+        if (f === s.player) s.log.push({ turn, msg: Msg("{0} tumbuh menjadi kota tingkat {1}.", { prov: pid }, P.level), type: 'good', fac: [f], prov: pid });
       }
     }
     // order & unrest
@@ -109,7 +109,7 @@ export function worldUpdate(s) {
         const hasRebels = Object.values(s.armies).some(a => a.prov === pid && a.faction === 'rebels');
         if (!hasRebels) {
           spawnRebels(s, pid, 2 + P.level);
-          s.log.push({ turn, text: T("Pemberontakan pecah di {0}!", PROV[pid].name), type: 'bad', fac: [f], prov: pid });
+          s.log.push({ turn, msg: Msg("Pemberontakan pecah di {0}!", { prov: pid }), type: 'bad', fac: [f], prov: pid });
           if (f === s.player) s.popups.push({ title: T("Pemberontakan!"), text: T("Ketertiban di {0} runtuh dan rakyat mengangkat senjata. Pasukan pemberontak akan menyerang kota pada akhir giliran berikutnya.", PROV[pid].name), kind: 'war', prov: pid });
         }
       }
@@ -120,7 +120,7 @@ export function worldUpdate(s) {
     const F = FACTIONS[f];
     if (F?.culture && (P.culture !== F.culture || P.religion !== F.religion)) {
       P.assim += 1 + (P.buildings.ibadah || 0);
-      if (P.assim >= 24 && P.culture !== F.culture) { P.culture = F.culture; if (f === s.player) s.log.push({ turn, text: T("Penduduk {0} kini berbudaya {1}.", PROV[pid].name, F.culture === 'nusantara' ? T("Nusantara") : FACTIONS[f].name), type: 'good', fac: [f] }); }
+      if (P.assim >= 24 && P.culture !== F.culture) { P.culture = F.culture; if (f === s.player) s.log.push({ turn, msg: Msg("Penduduk {0} kini berbudaya {1}.", { prov: pid }, { cul: F.culture }), type: 'good', fac: [f] }); }
       if (P.assim >= 36 && P.religion !== F.religion) { P.religion = F.religion; P.assim = 0; }
     } else P.assim = 0;
     // garrison recovery

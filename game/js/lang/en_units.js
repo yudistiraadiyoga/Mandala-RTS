@@ -3,7 +3,7 @@ export const UNIT_EN = {
   nus_milisi: 'Village Levy', nus_tombak: 'Spear & Shield Infantry', nus_keris: 'Kris Swordsmen',
   nus_bhayangkara: { name: 'Bhayangkara Guard', desc: 'Elite royal guard. Strong against cavalry.' },
   nus_pemanah: 'Javanese Archers', nus_sumpit: { name: 'Blowpipers', desc: 'Short-range poisoned blowpipes; quick and terrifying.' },
-  nus_kav: 'Javanese Light Cavalry', nus_cetbang: { name: 'Cetbang Cannon', desc: 'Bronze cannon of Majapahit. Needs no gunpowder technology.' },
+  nus_kav: 'Javanese Light Cavalry', nus_cetbang: { name: 'Cetbang Cannon', desc: 'Bronze swivel gun of Majapahit. Majapahit builds it without gunpowder technology and 25% cheaper; other Nusantara realms need gunpowder.' },
   nus_istinggar: 'Istinggar Gunners',
   ten_milisi: 'Spear Militia', ten_tombak: 'Spearmen', ten_pedangganda: 'Twin-Sword Fighters', ten_pengawal: 'Palace Guard',
   ten_pemanah: 'Archers', ten_busursilang: 'Crossbowmen', ten_kav: 'Light Cavalry', ten_gajah: 'War Elephants',

@@ -15,7 +15,7 @@ const BASE = {
   art:     { mount: 'gun', men: 32, atk: 6, def: 6, chg: 0, arm: 8, ap: 0, mor: 34, spd: 14, cost: 900, upk: 170, range: 480, rdmg: 6.0, rap: 0.9, reload: 14, ammo: 20, acc: 0.5, shots: 4, shock: 8, rainFail: 0.4, fire: true, splash: true, siege: true, files: 4, crewPer: 8 },
   cav:     { mount: 'horse', men: 60, atk: 28, def: 20, chg: 30, arm: 20, ap: 0.15, mor: 46, spd: 58, cost: 600, upk: 130, files: 20 },
   hcav:    { mount: 'horse', men: 50, atk: 34, def: 30, chg: 42, arm: 45, ap: 0.3, mor: 60, spd: 50, cost: 950, upk: 190, files: 17 },
-  harcher: { mount: 'horse', men: 60, atk: 16, def: 16, chg: 12, arm: 12, ap: 0, mor: 42, spd: 62, cost: 620, upk: 125, range: 190, rdmg: 0.9, rap: 0.1, reload: 4.5, ammo: 26, acc: 0.38, files: 20 },
+  harcher: { mount: 'horse', men: 60, atk: 16, def: 16, chg: 12, arm: 14, ap: 0, mor: 46, spd: 64, cost: 620, upk: 125, range: 215, rdmg: 1.0, rap: 0.15, reload: 4.2, ammo: 32, acc: 0.4, files: 12 },
   ele:     { mount: 'ele', men: 10, atk: 50, def: 30, chg: 75, arm: 40, ap: 0.4, mor: 48, spd: 32, cost: 1150, upk: 220, hp: 14, kill: 7, panic: true, files: 5 },
 };
 
@@ -43,13 +43,13 @@ function tier(cls, t, extra = {}) {
 
 // ---------- Nusantara ----------
 u('nus_milisi', 'nusantara', 'spear', 'Laskar Desa', 1, ['barak', 1], tier('spear', 1));
-u('nus_tombak', 'nusantara', 'spear', 'Prajurit Tombak & Perisai', 2, ['barak', 2], tier('spear', 2, { def: 4 }));
+u('nus_tombak', 'nusantara', 'spear', 'Prajurit Tombak & Perisai', 2, ['barak', 2], tier('spear', 2, { def: 4, shield: 0.3 }));
 u('nus_keris', 'nusantara', 'sword', 'Pendekar Keris', 2, ['barak', 2], tier('sword', 2, { atk: 6, arm: -10, spd: 4 }));
-u('nus_bhayangkara', 'nusantara', 'spear', 'Bhayangkara', 3, ['barak', 3], { ...tier('spear', 3, { atk: 8 }), res: ['besi'], desc: 'Pengawal elite kerajaan. Kuat melawan kavaleri.' });
+u('nus_bhayangkara', 'nusantara', 'spear', 'Bhayangkara', 3, ['barak', 3], { ...tier('spear', 3, { atk: 8 }), shield: 0.25, res: ['besi'], desc: 'Pengawal elite kerajaan. Kuat melawan kavaleri.' });
 u('nus_pemanah', 'nusantara', 'archer', 'Pemanah Jawa', 1, ['panahan', 1], tier('archer', 2));
 u('nus_sumpit', 'nusantara', 'archer', 'Penyumpit', 2, ['panahan', 2], { ...tier('archer', 2, { mor: 6 }), range: 140, rdmg: 1.5, rap: 0.0, reload: 4, acc: 0.5, shock: 2, spd: 32, desc: 'Sumpit beracun jarak pendek; cepat dan menakutkan.' });
 u('nus_kav', 'nusantara', 'cav', 'Kavaleri Ringan Jawa', 2, ['istal', 1], { ...tier('cav', 1), res: ['kuda'] });
-u('nus_cetbang', 'nusantara', 'art', 'Meriam Cetbang', 2, ['bengkel', 1], { range: 320, rdmg: 3.2, reload: 11, cost: 700, upk: 140, noSendawa: true, desc: 'Meriam perunggu khas Majapahit. Tidak butuh teknologi mesiu.' });
+u('nus_cetbang', 'nusantara', 'art', 'Meriam Cetbang', 2, ['bengkel', 1], { range: 320, rdmg: 3.2, reload: 11, cost: 700, upk: 140, noSendawa: true, tech: 'mesiu', traitFree: 'cetbang', desc: 'Meriam perunggu khas Majapahit. Majapahit dapat membuatnya tanpa teknologi mesiu dan 25% lebih murah; kerajaan Nusantara lain butuh teknologi mesiu.' });
 u('nus_istinggar', 'nusantara', 'gun', 'Penembak Istinggar', 2, ['bengkel', 1], { tech: 'mesiu', res: ['sendawa'] });
 
 // ---------- Asia Tenggara daratan ----------
@@ -101,7 +101,7 @@ u('jpn_teppo', 'jepang', 'gun', 'Ashigaru Teppō', 2, ['bengkel', 1], { tech: 'm
 // ---------- India ----------
 u('ind_paik', 'india', 'spear', 'Milisi Paik', 1, ['barak', 1], tier('spear', 1));
 u('ind_tombak', 'india', 'spear', 'Infanteri Tombak', 2, ['barak', 2], tier('spear', 2));
-u('ind_pedang', 'india', 'sword', 'Pendekar Pedang & Perisai', 2, ['barak', 2], tier('sword', 2, { def: 4 }));
+u('ind_pedang', 'india', 'sword', 'Pendekar Pedang & Perisai', 2, ['barak', 2], tier('sword', 2, { def: 4, shield: 0.3 }));
 u('ind_pengawal', 'india', 'sword', 'Pengawal Pedang Elite', 3, ['barak', 3], { ...tier('sword', 3), res: ['besi'] });
 u('ind_pemanah', 'india', 'archer', 'Pemanah Busur Bambu', 1, ['panahan', 1], tier('archer', 1, { range: 10 }));
 u('ind_kav', 'india', 'cav', 'Kavaleri Ringan', 2, ['istal', 1], { ...tier('cav', 1), res: ['kuda'] });
@@ -113,7 +113,7 @@ u('ind_meriam', 'india', 'art', 'Meriam', 3, ['bengkel', 2], { tech: 'meriam', r
 
 // ---------- Persia–Turkik ----------
 u('per_milisi', 'persia', 'spear', 'Milisi Infanteri', 1, ['barak', 1], tier('spear', 1));
-u('per_tombak', 'persia', 'spear', 'Infanteri Tombak Persia', 2, ['barak', 2], tier('spear', 2));
+u('per_tombak', 'persia', 'spear', 'Infanteri Tombak Persia', 2, ['barak', 2], tier('spear', 2, { shield: 0.2 }));
 u('per_pemanah', 'persia', 'archer', 'Pemanah Infanteri', 1, ['panahan', 1], tier('archer', 2));
 u('per_pemanahkuda', 'persia', 'harcher', 'Pemanah Berkuda', 1, ['istal', 1], { res: ['kuda'] });
 u('per_kav', 'persia', 'cav', 'Kavaleri Ringan', 1, ['istal', 1], { ...tier('cav', 1), res: ['kuda'] });

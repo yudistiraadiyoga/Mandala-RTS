@@ -86,6 +86,40 @@ export const UI_ICONS = {
   ibadah: { d: 'M12 2v2.8 M10 4.8h4 M9.2 8.8a2.8 2.8 0 0 1 5.6 0 M6 13.5c0-2.8 2.6-4.7 6-4.7s6 1.9 6 4.7 M4 13.5h16 M5.5 13.5v3h13v-3 M3 20.5h18 M4.5 16.5v4 M19.5 16.5v4' },
   tembok: { d: 'M3 21V8h3v3h3V8h3v3h3V8h3v3h3V8 M21 8V21 M3 21h18 M3 15h18 M8.5 15v6 M15.5 15v6' },
 };
+// Building icons in each tradition's form: government seat, place of worship, walls and barracks.
+const BUILDING_VARIANTS = {
+  'pemerintahan:nusantara': 'M2 11 L12 4 L22 11 Z M6.5 11 L12 7.2 L17.5 11 M5 11v9.5 M19 11v9.5 M9.5 11v9.5 M14.5 11v9.5 M3 20.5h18',
+  'pemerintahan:tenggara': 'M12 1.5v2.5 M6 12 L12 4.5 L18 12 M4 16 L12 8.5 L20 16 M3.5 16h17 M6 16v5 M18 16v5 M10 21v-3h4v3 M3 21h18 M6 12l-1.6-1.6 M18 12l1.6-1.6',
+  'pemerintahan:tiongkok': 'M2 9 Q6 9 7 6 H17 Q18 9 22 9 M4 9h16 M5.5 9v4 M18.5 9v4 M2.5 13 Q6 13 6.5 11.5 H17.5 Q18 13 21.5 13 M5 13v8 M19 13v8 M10 21v-5h4v5 M3 21h18',
+  'pemerintahan:jepang': 'M7 6.5 Q10 6 10.5 3.5 h3 Q14 6 17 6.5 M8 6.5v3 M16 6.5v3 M5 10 Q9 9.5 9.5 8 h5 Q15 9.5 19 10 M6.5 10v3 M17.5 10v3 M3.5 13 Q8 12.5 8.5 11 h7 Q16 12.5 20.5 13 M3 17h18 L19.5 21 H4.5 Z M5 13v4 M19 13v4',
+  'pemerintahan:india': 'M4 21V11h16v10 M3 21h18 M4 11 Q4 7.5 7.5 7.5 M20 11 Q20 7.5 16.5 7.5 M7.5 7.5 Q12 1.5 16.5 7.5 M12 3.2V1.5 M9 21v-5 Q12 12.5 15 16 v5',
+  'pemerintahan:persia': 'M3 21V7h18v14 M3 21h18 M8.5 21V12 Q12 6.5 15.5 12 V21 M3 7l2-2h14l2 2 M5.5 10v3 M18.5 10v3',
+  'pemerintahan:stepa': 'M3 20.5 V14 Q3 8 12 7 Q21 8 21 14 V20.5 M2 20.5h20 M12 7V3 M12 3l3 1.5L12 6 M9.5 20.5v-4h5v4 M3 14h18',
+  'ibadah:hindubuddha': 'M12 1.5v2 M10 3.5h4 M9 7h6 M10 3.5l-1 3.5 M14 3.5l1 3.5 M7 11h10 M9 7l-2 4 M15 7l2 4 M5 15h14 M7 11l-2 4 M17 11l2 4 M4 21h16 M5 15v6 M19 15v6 M10 21v-3h4v3',
+  'ibadah:islam': 'M5 21V12 M19 21V12 M5 12h14 M6.5 12 Q6.5 6 12 4.5 Q17.5 6 17.5 12 M12 4.5V2.5 M3 21h18 M2.5 21V7.5 M2.5 7.5l.9-2 .9 2 M10 21v-4 Q12 14.5 14 17v4',
+  'ibadah:theravada': 'M12 1.5V6 M9.5 9.5 Q12 6 14.5 9.5 M7 15 Q7 9.5 12 9.5 Q17 9.5 17 15 M5 15h14 M6 18h12 M5 15v3 M19 15v3 M3.5 21h17 M6 18v3 M18 18v3',
+  'ibadah:mahayana': 'M12 1.5v2 M8.5 3.5h7 M6 7 Q8.5 6.5 9 3.5 M18 7 Q15.5 6.5 15 3.5 M6 7h12 M8 7v3 M16 7v3 M4.5 10.5 Q7.5 10 8 7.5 M19.5 10.5 Q16.5 10 16 7.5 M4.5 10.5h15 M6.5 10.5v4 M17.5 10.5v4 M3 14.5h18 M5 14.5v6.5 M19 14.5v6.5 M3 21h18 M10 21v-3h4v3',
+  'ibadah:shinto': 'M2.5 5 Q12 3.2 21.5 5 M4 8.5h16 M6.5 4.8V21 M17.5 4.8V21 M12 4.2v4.3 M3 21h18',
+  'ibadah:stepa': 'M4 21 Q12 12 20 21 M7.5 21 Q12 15.5 16.5 21 M12 13V3 M12 3l4 2-4 2 M8.5 16 L7 8 M15.5 16 L17 8 M3 21h18',
+  'tembok:nusantara': 'M2 21V12h7v9 M15 21V12h7v9 M9 21V9 L10.5 6 L11 3 M15 21V9 L13.5 6 L13 3 M2 21h20 M2 15h7 M15 15h7 M2 18h7 M15 18h7',
+  'tembok:tiongkok': 'M3 21V12h18v9 M2 21h20 M9.5 21v-5 Q12 13.5 14.5 16v5 M5 12V9h14v3 M2.5 9 Q6 9 7 6.5 H17 Q18 9 21.5 9 M3 12h18',
+  'tembok:jepang': 'M2 21 L4 14 H20 L22 21 Z M4 14V11h16v3 M3.5 11 Q8 10.5 9 8.5 H15 Q16 10.5 20.5 11 M8 8.5V6 h8v2.5 M7 6 Q10 5.8 11 4 h2 Q14 5.8 17 6 M7 17.5h10',
+  'tembok:india': 'M2 21V9 a2.5 2.5 0 0 1 5 0 V21 M17 21V9 a2.5 2.5 0 0 1 5 0 V21 M7 21V12h10v9 M7 12v-1.5h1.6V12 M10.2 12v-1.5h1.6V12 M13.4 12v-1.5h1.6V12 M10 21v-4 Q12 14.5 14 17v4 M1.5 21h21',
+  'tembok:stepa': 'M3 21V8l1-2 1 2v13 M7 21V7l1-2 1 2v14 M11 21V8l1-2 1 2v13 M15 21V7l1-2 1 2v14 M19 21V8l1-2 1 2v13 M2 12h20 M2 17h20',
+  'barak:nusantara': 'M12 1.5v21 M10.3 5 L12 1.5 L13.7 5 M8 8.5 Q12 6.5 16 8.5 Q17 13 12 19.5 Q7 13 8 8.5Z',
+  'barak:jepang': 'M4 20 Q12 13 19 4 M3 17.5l3 3 M20 20 Q12 13 5 4 M21 17.5l-3 3',
+  'barak:tiongkok': 'M6 21V3 M6 3l2 2 M6 6.5h4 M3 6 Q6 4 6 8.5 M21 14 a5 5 0 1 1 -10 0 a5 5 0 1 1 10 0 M16 11.5v5 M13.5 14h5',
+  'barak:india': 'M4 20 L17 7 M20 20 L7 7 M12 9.5 a5 5 0 1 1 0 10 a5 5 0 1 1 0 -10',
+  'barak:stepa': 'M5 3 Q15 12 5 21 M5 3v18 M15 21 Q20 12 16 3 M14 6.5l4-1.5',
+};
+const CUL_ALIAS = { korea: 'tiongkok', persia: 'india' };
+const ICON_ALIAS = { 'pemerintahan:korea': 'pemerintahan:tiongkok', 'tembok:tenggara': 'tembok:nusantara', 'barak:korea': 'barak:tiongkok', 'barak:tenggara': 'barak:nusantara' };
+export function buildingIcon(type, culture, religion, size = 26) {
+  const key = type === 'ibadah' ? `ibadah:${religion}` : `${type}:${culture}`;
+  const d = BUILDING_VARIANTS[key] || BUILDING_VARIANTS[ICON_ALIAS[key]] || BUILDING_VARIANTS[`${type}:${CUL_ALIAS[culture]}`];
+  if (!d) return uiIcon(type, size);
+  return `<svg class="uic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
 export function uiIcon(name, size = 20, color = 'currentColor') {
   const ic = UI_ICONS[name]; if (!ic) return '';
   return `<svg class="uic" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ic.d}" fill="${ic.fill ? color : 'none'}" stroke="${ic.fill ? 'none' : color}" stroke-width="${ic.w || 1.7}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;

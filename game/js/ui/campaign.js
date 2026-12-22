@@ -10,16 +10,17 @@ import { endTurn, resolveOffer, offerText, victoryProgress, VICTORY } from '../c
 import { yearOf, seasonOf, SEASON_NAME, serialize } from '../core/state.js';
 import { MapView, RES_ICON } from './mapview.js';
 import { modal, alertBox, confirmBox, toast } from './modal.js';
-import { iconSVG, uiIcon } from './icons.js';
+import { iconSVG, uiIcon, buildingIcon } from './icons.js';
 import { audio, REGION_MUSIC } from '../audio.js';
 import { openSettings } from './settings.js';
 import { el, fmt, sign, clamp, hexToRgb } from '../core/util.js';
 import { saveGame } from '../storage.js';
-import { T, L } from '../i18n.js';
+import { T, L, msgText } from '../i18n.js';
 import { FIGURES, FIG } from '../data/figures.js';
 import { rulerOf, courtOf, commandersOf, upcomingOf, figTitle, realmTraitText, genTraitText, figOfArmy, realmCount, figState } from '../core/figures.js';
 import { PROV_REGION, REGIONS, regionName } from '../data/regions.js';
 import { UNITS_BY_REGION } from '../data/units.js';
+import { factionTraitBlock, generalTraitChips } from './traitsui.js';
 
 
 export class CampaignUI {
@@ -120,7 +121,7 @@ export class CampaignUI {
     const items = s.log.filter(l => (l.fac || []).includes(this.me) || ['war', 'fall', 'capital'].includes(l.type) && (l.fac || []).some(x => FACTIONS[x]?.playable)).slice(-7);
     this.logEl.innerHTML = '';
     for (const l of items) {
-      const row = el('div', { class: 'log-' + (l.type || 'x') }, el('span', { class: 'yr' }, yearOf(l.turn) + ' '), l.text);
+      const row = el('div', { class: 'log-' + (l.type || 'x') }, el('span', { class: 'yr' }, yearOf(l.turn) + ' '), l.msg ? msgText(l.msg) : l.text);
       if (l.prov) row.addEventListener('click', () => { this.map.centerOn(l.prov); this.selectProvince(l.prov); });
       this.logEl.append(row);
     }
@@ -251,7 +252,7 @@ export class CampaignUI {
     const seed = (s.seed ^ (s.turn * 9973) ^ b.pid.length * 131) >>> 0;
     return {
       seed, title: T("Pertempuran di {0}", PROV[b.pid].name),
-      terrainOpts: { terrain: b.terrain, walls: b.walls, seed, season: b.season },
+      terrainOpts: { terrain: b.terrain, walls: b.walls, seed, season: b.season, culture: b.culture, religion: b.religion, coastal: b.coastal },
       sides: [
         { name: FACTIONS[b.attacker.faction].name, faction: b.attacker.faction, color: colors[0], units: sides.att, isPlayer: pSide === 0, techs: s.factions[b.attacker.faction]?.techs || [], traits: realmCount(s, b.attacker.faction, 'army') ? ['army'] : [] },
         { name: FACTIONS[b.defender.faction].name, faction: b.defender.faction, color: colors[1], units: sides.def, isPlayer: pSide === 1, techs: s.factions[b.defender.faction]?.techs || [], traits: realmCount(s, b.defender.faction, 'army') ? ['army'] : [] },
@@ -472,14 +473,14 @@ export class CampaignUI {
     const have = el('div', { class: 'bgrid' });
     for (const k of BUILDING_ORDER) {
       const lv = P.buildings[k] || 0; if (!lv) continue;
-      have.append(el('div', { class: 'btile', title: BUILDINGS[k].desc }, el('span', { html: uiIcon(k, 26) }), el('span', {}, R.buildingName(k, pid, s)), el('span', { class: 'pips' }, ...Array.from({ length: BUILDINGS[k].max }, (_, i) => el('i', { class: i < lv ? 'on' : '' })))));
+      have.append(el('div', { class: 'btile', title: BUILDINGS[k].desc }, el('span', { html: buildingIcon(k, FACTIONS[P.owner]?.culture, P.religion, 26) }), el('span', {}, R.buildingName(k, pid, s)), el('span', { class: 'pips' }, ...Array.from({ length: BUILDINGS[k].max }, (_, i) => el('i', { class: i < lv ? 'on' : '' })))));
     }
     body.append(el('div', { class: 'sec' }, T("Bangunan")), el('div', { class: 'dim', style: { marginBottom: '7px' } }, T("Slot terpakai {0} dari {1}. Pemerintahan dan tembok tidak memakai slot.", R.slotUsed(P), R.buildSlots(s, pid))), have.children.length ? have : el('p', { class: 'dim' }, T("Belum ada bangunan.")));
     body.append(el('div', { class: 'sec' }, T("Bangun atau tingkatkan")));
     const list = el('div', { class: 'blist' });
     for (const o of R.buildOptions(s, pid)) {
       const b = el('button', { class: 'opt' + (o.ok ? '' : ' off'), title: BUILDINGS[o.type].desc + (o.ok ? '' : '\n' + o.reason) },
-        el('span', { html: uiIcon(o.type, 26) }), el('span', { class: 'nm' }, o.name, el('small', {}, o.level > 1 ? T("Naik ke tingkat {0}", o.level) : T("Bangunan baru"))),
+        el('span', { html: buildingIcon(o.type, FACTIONS[P.owner]?.culture, P.religion, 26) }), el('span', { class: 'nm' }, o.name, el('small', {}, o.level > 1 ? T("Naik ke tingkat {0}", o.level) : T("Bangunan baru"))),
         el('span', { class: 'cost' }, el('b', {}, fmt(o.cost)), el('small', {}, T("{0} giliran", o.turns))));
       if (o.ok) b.addEventListener('click', () => { R.startBuilding(s, pid, o.type); audio.play('build'); this.refresh(); toast(T("Mulai membangun {0}.", o.name)); });
       else b.append(el('small', { class: 'why' }, o.reason));
@@ -525,10 +526,11 @@ export class CampaignUI {
     const stars = Math.floor(a.general.stars || 0);
     p.append(el('div', { class: 'ap-head', style: { '--c': F.color } },
       el('span', { class: 'gname' }, a.general.name), stars ? el('span', { class: 'stars', title: T('{0} bintang', stars), html: uiIcon('star', 14).repeat(Math.min(5, stars)) }) : null,
-      figOfArmy(a) ? el('span', { class: 'fig-badge', title: L(figOfArmy(a).bio) || '' }, T('Tokoh sejarah'), el('small', {}, genTraitText(figOfArmy(a).gt))) : null,
+      figOfArmy(a) ? el('span', { class: 'fig-badge', title: L(figOfArmy(a).bio) || '' }, T('Tokoh sejarah')) : null,
       el('span', { class: 'meta' }, T("{0}, {1}/{2} unit, {3} prajurit", F.name, a.units.length, R.MAX_UNITS, fmt(total))),
       mine ? el('span', { class: 'moves', title: T("Langkah tersisa giliran ini") }, T("Langkah"), ...Array.from({ length: M_MAX(a) }, (_, i) => el('i', { class: i < a.moves ? 'on' : '' }))) : null,
       el('button', { class: 'x', title: T("Tutup (Esc)"), onclick: () => this.clearSelection(), html: uiIcon('close', 16) })));
+    const gtr = generalTraitChips(a.general); if (gtr) p.append(gtr);
     const row = el('div', { class: 'ap-units' });
     row.append(el('div', { class: 'acard gen', title: T("{0}\nPengawal panglima. Jika gugur, moral seluruh pasukan turun.", G.name) }, el('span', { class: 'ic', html: iconSVG('gen', 'currentColor', 24) }), el('div', { class: 'nm' }, T("Panglima")), el('div', { class: 'bar' }, el('i', { style: { width: ((a.genHp ?? 1) * 100) + '%' } }))));
     a.units.forEach((u, i) => {
@@ -666,6 +668,7 @@ export class CampaignUI {
       vrow(VICTORY.conquest.name, T("Kuasai {0} provinsi termasuk {1} ibu kota kerajaan besar lain.", VICTORY.conquest.provinces, VICTORY.conquest.capitals), T('{0}/{1} provinsi · {2}/{3} ibu kota', vp.conquest.own, VICTORY.conquest.provinces, vp.conquest.caps, VICTORY.conquest.capitals), vp.conquest.done),
       vrow(VICTORY.mandala.name, T("Miliki {0} vassal dan Wibawa {1}.", VICTORY.mandala.vassals, VICTORY.mandala.wibawa), T("{0} vassal · Wibawa {1}", vp.mandala.vassals, vp.mandala.wibawa), vp.mandala.done),
       vrow(VICTORY.trade.name, T("Simpan {0} emas dan {1} perjanjian dagang.", fmt(VICTORY.trade.gold), VICTORY.trade.trades), T("{0} emas · {1} perjanjian", fmt(vp.trade.gold), vp.trade.trades), vp.trade.done));
+    wrap.append(el('div', { class: 'k-trait' }, el('h4', {}, T('Ciri kerajaan')), factionTraitBlock(me)));
     wrap.append(this.courtSection(() => modalClose()));
     wrap.append(vic);
     const plist = el('div', { class: 'k-provs' }, el('h4', {}, T("Provinsi")));
@@ -685,7 +688,7 @@ export class CampaignUI {
   figCard(x, role, extra = null, dim = false) {
     const F = FACTIONS[x.faction];
     const yrs = role === 'ruler' ? x.reign : role === 'adv' ? x.adv : x.gen;
-    const trait = role === 'gen' ? genTraitText(x.gt) : realmTraitText(x.rt);
+    const trait = role === 'gen' ? genTraitText(x.gt, x.id) : realmTraitText(x.rt);
     return el('div', { class: 'fig-card' + (dim ? T(" dim") : ''), style: { '--c': F.color } },
       el('span', { class: 'fig-av' }, x.name.replace(/^(Ashikaga|Hosokawa|Hatakeyama|Akamatsu|Yamana) /, '')[0]),
       el('div', { class: 'fig-body' },

@@ -1,5 +1,5 @@
 // Buildings and technologies.
-import { LANG, localize } from '../i18n.js';
+import { LANG, localize, REFS } from '../i18n.js';
 import { BUILDINGS_EN, WALLS_EN, TECHS_EN, TREES_EN, RES_EN, TERRAIN_EN } from '../lang/en_data.js';
 export const BUILDINGS = {
   pemerintahan: { name: 'Pemerintahan', icon: '🏛', max: 3, cost: [500, 1100, 2200], turns: [2, 3, 4], desc: 'Pendapatan +10% per tingkat, ketertiban +1, garnisun +1 unit, riset +1. Membuka tingkat bangunan lain.' },
@@ -65,3 +65,4 @@ if (LANG === 'en') {
   localize(TECHS, TECHS_EN); Object.assign(TECH_TREES, TREES_EN);
   localize(RESOURCES, RES_EN); localize(TERRAIN, TERRAIN_EN);
 }
+REFS.tech = v => TECHS[v.tech]?.name || '';

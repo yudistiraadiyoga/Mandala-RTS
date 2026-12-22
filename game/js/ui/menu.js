@@ -2,6 +2,7 @@
 import { T, L, LANG, setLang } from '../i18n.js';
 import { FIGURES } from '../data/figures.js';
 import { figTitle } from '../core/figures.js';
+import { factionTraitBlock } from './traitsui.js';
 import { PROV_REGION } from '../data/regions.js';
 import { MAP } from '../data/map.js';
 import { FACTIONS, CULTURES } from '../data/factions.js';
@@ -122,7 +123,7 @@ export class MainMenu {
         el('div', { class: 'chips' }, el('span', { class: 'chip' }, CULTURES[F.culture].name), el('span', { class: 'chip' }, T("Ibu kota {0}", capitalName(cur))), el('span', { class: 'chip' }, T("{0} provinsi", provinceCount(cur))), el('span', { class: 'chip' }, T("Kesulitan {0}", F.difficulty.toLowerCase()))),
         el('p', { class: 'intro' }, F.intro),
         (FIGURES[cur] || []).length ? el('div', { class: 'fac-figs' }, el('span', { class: 'lbl' }, T('Tokoh')), ...famousOf(cur).map(x => el('span', { class: 'chip', title: L(x.bio) }, figTitle(x)))) : null,
-        el('div', { class: 'facts' }, el('div', {}, el('h4', {}, T("Ciri khas")), el('p', {}, F.trait)), el('div', {}, el('h4', {}, T("Tujuan sejarah")), el('p', {}, F.goal.text))),
+        el('div', { class: 'facts' }, el('div', {}, el('h4', {}, T("Ciri khas")), factionTraitBlock(cur)), el('div', {}, el('h4', {}, T("Tujuan sejarah")), el('p', {}, F.goal.text))),
         el('div', { class: 'fac-actions' },
           el('button', { onclick: () => { audio.stopVoice(); this.home(); } }, T("Kembali")),
           el('span', { class: 'grow' }),
@@ -187,7 +188,7 @@ export class MainMenu {
           const mine = { name: FACTIONS[me].name, faction: me, color: cm, units: toUnits(armies[0], me), isPlayer: true, techs: ['formasi'] };
           const theirs = { name: FACTIONS[foe].name, faction: foe, color: cf, units: toUnits(armies[1], foe), isPlayer: false, techs: ['formasi'] };
           const seed = Math.floor(Math.random() * 1e9);
-          this.app.runCustomBattle({ seed, title: T("Pertempuran Kustom"), terrainOpts: { terrain, walls, seed, season }, sides: iAtt ? [mine, theirs] : [theirs, mine] });
+          this.app.runCustomBattle({ seed, title: T("Pertempuran Kustom"), terrainOpts: { terrain, walls, seed, season, culture: FACTIONS[iAtt ? foe : me].culture, religion: FACTIONS[iAtt ? foe : me].religion }, sides: iAtt ? [mine, theirs] : [theirs, mine] });
         } }, T("Mulai pertempuran"))));
     };
     let seedBump = 0;
@@ -229,6 +230,8 @@ export function helpContent() {
   <p>Every province belongs to a recruitment region with its own signature troops: Dayak headhunters in Borneo, Rajput cavalry in Rajputana, wakō in western Japan and more. Whoever holds the province can raise them, as long as its people are of the same culture or order is 0 or higher. They need no strategic resources. The <b>Recruitment regions</b> map mode shows the regions.</p>
   <h3>Historical figures</h3>
   <p>Rulers succeed one another as in history, each with a talent for the realm. Famous generals and admirals such as Zheng He, Hang Tuah or Minye Kyawswa join your armies when their time comes, and court figures like Ulugh Beg or Tun Perak help the realm. See them in the Kingdom screen (K). A general who falls in battle is gone for good.</p>
+  <h3>Realm and commander traits</h3>
+  <p>Every realm, great or small, has its own trait with bonuses and drawbacks (Kingdom screen, K): Majapahit's junk fleets and cetbang, Mongol nomads who ride further across the steppe, Vijayanagara's fortress cities and diamond mines. Commanders carry traits too: great figures have a signature talent (Zheng He's Treasure Fleet, Lê Lợi's jungle ambushes), every other general is born with one that suits his culture, and all of them earn new ones from their record — City Taker after three stormed cities, Forest Tiger after three wins in the jungle, or Coward after too many defeats. Click an army to see them.</p>
   <h3>The Mandala system</h3>
   <p>Power weakens with distance from the capital. Provinces in the <b>Outer</b> ring suffer high corruption and low order. Far-off realms are better made <b>vassals</b> (Diplomacy → Demand vassalage), paying 25% tribute every turn.</p>
   <h3>Public order</h3>
@@ -264,6 +267,8 @@ const HELP_ID = `
   <p>Setiap provinsi termasuk satu wilayah rekrutmen dengan pasukan khasnya: pengayau Dayak di Kalimantan, kavaleri Rajput di Rajputana, wakō di Jepang Barat, dan lainnya. Siapa pun yang menguasai provinsi itu dapat merekrut mereka, asalkan penduduknya sebudaya atau ketertibannya 0 atau lebih. Pasukan khas tidak butuh sumber daya strategis. Mode peta <b>Wilayah pasukan</b> menampilkan wilayah-wilayahnya.</p>
   <h3>Tokoh sejarah</h3>
   <p>Para penguasa silih berganti sesuai sejarah, masing-masing dengan keahlian bagi kerajaan. Panglima dan laksamana termasyhur seperti Zheng He, Hang Tuah, atau Minye Kyawswa bergabung dengan pasukanmu saat tiba masanya, dan tokoh istana seperti Ulugh Beg atau Tun Perak membantu kerajaan. Lihat mereka di layar Kerajaan (K). Panglima yang gugur di medan perang tidak akan kembali.</p>
+  <h3>Ciri kerajaan dan sifat panglima</h3>
+  <p>Setiap kerajaan, besar maupun kecil, punya ciri sendiri berupa bonus dan kelemahan (layar Kerajaan, K): armada jung dan cetbang Majapahit, pengembara Mongol yang berkuda lebih jauh di stepa, kota benteng dan tambang berlian Vijayanagara. Panglima juga punya sifat: tokoh besar memiliki keahlian khas (Armada Harta Zheng He, penyergapan rimba Lê Lợi), panglima lain lahir dengan sifat yang sesuai budayanya, dan semuanya bisa memperoleh sifat baru dari riwayatnya — Penakluk Kota setelah merebut tiga kota, Harimau Hutan setelah tiga kemenangan di hutan, atau Pengecut setelah terlalu sering kalah. Klik pasukan untuk melihatnya.</p>
   <h3>Sistem Mandala</h3>
   <p>Kekuasaan melemah makin jauh dari ibu kota. Provinsi di lingkar <b>Luar</b> menderita korupsi tinggi dan ketertiban rendah. Kerajaan jauh lebih baik dijadikan <b>vassal</b> (Diplomasi → Tuntut menjadi vassal) yang membayar upeti 25% tiap giliran.</p>
   <h3>Ketertiban</h3>

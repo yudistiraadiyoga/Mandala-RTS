@@ -1,6 +1,5 @@
 // English translations of the interface. Keys are the Indonesian source strings.
-import { addDict } from '../i18n.js';
-addDict({
+export const EN_DICT = {
   "Akhiri giliran (Ctrl+Enter)": "End turn (Ctrl+Enter)",
   "Politik": "Political",
   "Diplomasi": "Diplomacy",
@@ -572,4 +571,7 @@ addDict({
   "Sisa": "Left",
   "Gugur": "Fallen",
   "Pasukan kita": "Our army",
-});
+  "Ciri kerajaan": "Realm trait",
+  "Sifat panglima": "Commander traits",
+  "{0} kini dikenal sebagai \"{1}\".": "{0} is now known as \"{1}\".",
+};

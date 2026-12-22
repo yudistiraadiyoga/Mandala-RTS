@@ -1,9 +1,9 @@
 // App shell: switches between menu, campaign and battle screens.
 import { T } from './i18n.js';
-import './lang/en.js';
 import { newGame, deserialize, serialize } from './core/state.js';
 import { runEvents } from './core/events.js';
 import { updateFigures } from './core/figures.js';
+import { upgradeGenerals } from './core/generals.js';
 import { CampaignUI } from './ui/campaign.js';
 import { MainMenu, helpContent } from './ui/menu.js';
 import { BattleView } from './battle/view.js';
@@ -57,6 +57,7 @@ class App {
       if (!txt) { alertBox(T("Gagal memuat"), T("File simpanan tidak ditemukan.")); return; }
       const s = deserialize(txt);
       if (!s.rulers) updateFigures(s, true);
+      upgradeGenerals(s); // saves from v0.3: commanders get their born trait and a record
       this.clear();
       this.campaign = new CampaignUI(this.root, s, this);
       toast(T("Melanjutkan sebagai {0}.", FACTIONS[s.player].name));

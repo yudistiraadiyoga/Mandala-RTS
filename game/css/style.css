@@ -416,3 +416,34 @@ kbd { font-family: var(--sans); font-size: 11px; padding: 0 4px; border-radius: 
 .reg-units .chip { margin: 2px; }
 .fac-figs { margin: 10px 0 14px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .fac-figs .lbl { font-family: var(--display); color: var(--prada-hi); margin-right: 4px; }
+
+/* ---------- v0.4: faction traits and commander traits ---------- */
+.ftrait-name { font-family: var(--display); font-size: 16px; color: var(--prada-hi); margin-bottom: 3px; }
+.ftrait-flav { margin: 0 0 5px; color: var(--lontar-dim); font-size: 13.5px; }
+.fx-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font-size: 13.5px; }
+.fx-list li { padding-left: 14px; position: relative; }
+.fx-list li::before { content: ''; position: absolute; left: 2px; top: .55em; width: 6px; height: 6px; border-radius: 50%; }
+.fx-list li.good::before { background: var(--giok); }
+.fx-list li.bad { color: #f2b3a6; }
+.fx-list li.bad::before { background: var(--merah); }
+.modal .ftrait-flav { color: inherit; }
+.k-trait { margin: 6px 0 12px; padding: 8px 12px; border-left: 3px solid var(--prada); background: rgba(212,173,91,.08); border-radius: 3px; }
+.k-trait h4 { margin: 0 0 4px; }
+.gtraits { display: flex; flex-wrap: wrap; gap: 6px; padding: 7px 0 2px; }
+.gtrait { display: inline-flex; flex-direction: column; line-height: 1.15; padding: 3px 10px; border-radius: 3px; font-size: 12.5px; background: rgba(255,255,255,.04); border-left: 3px solid var(--lontar-dim); cursor: help; }
+.gtrait b { font-family: var(--display); font-size: 14px; font-weight: 600; color: #fff4dc; }
+.gtrait small { color: var(--lontar-dim); font-size: 11.5px; }
+.gtrait.k-sig { border-left-color: var(--prada); background: linear-gradient(90deg, rgba(212,173,91,.22), rgba(212,173,91,.04)); }
+.gtrait.k-sig b { color: var(--prada-hi); }
+.gtrait.k-earned { border-left-color: var(--giok); }
+.gtrait.k-born { border-left-color: #7fa6d8; }
+.gtrait.bad { border-left-color: var(--merah); }
+.gtrait.bad b { color: #f2b3a6; }
+.tip-traits { margin-top: 6px; padding-top: 5px; border-top: 1px solid rgba(212,173,91,.25); }
+.tip-trait { font-size: 12.5px; margin-top: 2px; }
+.tip-trait b { font-size: 13px !important; color: var(--prada-hi) !important; }
+.tip-trait span { color: var(--lontar-dim); }
+.tip-trait.bad b { color: #f2b3a6 !important; }
+.fac-detail .ftrait .fx-list { font-size: 13px; }
+.modal .ftrait-name { color: var(--kesumba); }
+.modal .fx-list li.bad { color: #9a2a1e; }

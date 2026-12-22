@@ -1,12 +1,13 @@
 // Static world graph derived from the generated map.
 import { MAP } from '../data/map.js';
-import { LANG } from '../i18n.js';
+import { LANG, REFS } from '../i18n.js';
 import { PROV_EN } from '../lang/en_data.js';
 if (LANG === 'en') for (const p of MAP.provinces) if (PROV_EN[p.id]) p.name = PROV_EN[p.id];
 
 export const PROV = {};
 export const PROV_IDS = [];
 for (const p of MAP.provinces) { PROV[p.id] = p; if (!p.wild) PROV_IDS.push(p.id); }
+REFS.prov = v => PROV[v.prov]?.name || '';
 
 export const NB = {}; // land neighbours (passable only)
 export const SEA = {}; // sea neighbours

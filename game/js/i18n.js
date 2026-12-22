@@ -7,7 +7,9 @@ try { const v = globalThis.localStorage?.getItem(KEY); if (v === 'en' || v === '
 export const LANG = lang;
 export function setLang(l) { try { globalThis.localStorage?.setItem(KEY, l); } catch { /* ignore */ } }
 
-const DICT = {};
+import { EN_DICT } from './lang/en.js';
+// The English dictionary is part of this module, so headless code (tests, simulations) translates too.
+const DICT = { ...EN_DICT };
 export function addDict(d) { Object.assign(DICT, d); }
 export function T(s, ...a) {
   let r = LANG === 'id' ? s : (DICT[s] ?? s);
@@ -29,3 +31,18 @@ export function localize(table, en) {
   }
 }
 export const NUM_LOCALE = LANG === 'id' ? 'id-ID' : 'en-US';
+
+// ---------- language-independent messages ----------
+// Log entries are stored as a message (source string + arguments) and turned into text when shown,
+// so they follow the active language, also after the player switches language.
+// Arguments can be plain values, references to game data ({ fac }, { prov }, { bld, pid }, { tech }, { fig }, { unit })
+// or nested messages ({ k, a }). Data modules register how to name each kind of reference.
+export const REFS = {};
+export function M(k, ...a) { return { k, a }; }
+function arg(v) {
+  if (v == null || typeof v !== 'object') return v;
+  if ('k' in v) return msgText(v);
+  for (const kind in REFS) if (kind in v) return REFS[kind](v);
+  return '';
+}
+export function msgText(m) { if (m == null) return ''; if (typeof m === 'string') return m; return T(m.k, ...(m.a || []).map(arg)); }

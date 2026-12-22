@@ -5,7 +5,7 @@ import * as R from './rules.js';
 import { addMem, setWar } from './state.js';
 import { clamp } from './util.js';
 import { realmCount } from './figures.js';
-import { T } from '../i18n.js';
+import { T, L, M } from '../i18n.js';
 
 export function relationParts(s, a, b) {
   // how faction a feels about faction b
@@ -50,7 +50,7 @@ export function status(s, a, b) {
 }
 export const STATUS_NAMES = { perang: T("Perang"), vassal: T("Vassal kita"), penguasa: T("Penguasa kita"), sekutu: T("Sekutu"), damai: T("Damai") };
 
-const note = (s, text, fac, type = 'diplo') => s.log.push({ turn: s.turn, text, fac, type });
+const note = (s, msg, fac, type = 'diplo') => s.log.push({ turn: s.turn, msg, fac, type });
 
 export function truceUntil(s, a, b) { return s.truces[pairKey(a, b)] || -1; }
 
@@ -66,7 +66,7 @@ export function declareWar(s, a, b, opts = {}) {
     for (const f of Object.keys(s.factions)) if (f !== a && s.factions[f].alive) addMem(s, f, a, 'ingkar', T("Melanggar gencatan senjata"), -15);
     s.factions[a].wibawa = clamp(s.factions[a].wibawa - 10, 0, 100);
   }
-  note(s, T("{0} menyatakan perang kepada {1}.", FACTIONS[a].name, FACTIONS[b].name), [a, b], 'war');
+  note(s, M("{0} menyatakan perang kepada {1}.", { fac: a }, { fac: b }), [a, b], 'war');
   if (opts.noCascade) { R.touch(s); return; }
   // allies and vassals of the defender join; vassals of the attacker join
   for (const k of Object.keys(s.alliances)) {
@@ -86,7 +86,7 @@ export function makePeace(s, a, b) {
   delete s.wars[k];
   s.truces[k] = s.turn + 10;
   addMem(s, a, b, 'damai', T("Berdamai dengan kami"), 8); addMem(s, b, a, 'damai', T("Berdamai dengan kami"), 8);
-  note(s, T("{0} dan {1} menandatangani perdamaian.", FACTIONS[a].name, FACTIONS[b].name), [a, b], 'peace');
+  note(s, M("{0} dan {1} menandatangani perdamaian.", { fac: a }, { fac: b }), [a, b], 'peace');
   // vassals follow
   for (const v of R.vassalsOf(s, a)) if (R.atWar(s, v, b)) makePeaceQuiet(s, v, b);
   for (const v of R.vassalsOf(s, b)) if (R.atWar(s, v, a)) makePeaceQuiet(s, v, a);
@@ -94,9 +94,9 @@ export function makePeace(s, a, b) {
 }
 function makePeaceQuiet(s, a, b) { delete s.wars[pairKey(a, b)]; s.truces[pairKey(a, b)] = s.turn + 10; }
 
-export function formAlliance(s, a, b) { s.alliances[pairKey(a, b)] = true; note(s, T("{0} dan {1} bersekutu.", FACTIONS[a].name, FACTIONS[b].name), [a, b], 'ally'); R.touch(s); }
-export function breakAlliance(s, a, b) { delete s.alliances[pairKey(a, b)]; addMem(s, b, a, 'khianat', T("Memutus persekutuan"), -20); note(s, T("{0} memutus persekutuan dengan {1}.", FACTIONS[a].name, FACTIONS[b].name), [a, b]); R.touch(s); }
-export function formTrade(s, a, b) { s.trade[pairKey(a, b)] = true; note(s, T("{0} dan {1} membuka perjanjian dagang.", FACTIONS[a].name, FACTIONS[b].name), [a, b], 'trade'); R.touch(s); }
+export function formAlliance(s, a, b) { s.alliances[pairKey(a, b)] = true; note(s, M("{0} dan {1} bersekutu.", { fac: a }, { fac: b }), [a, b], 'ally'); R.touch(s); }
+export function breakAlliance(s, a, b) { delete s.alliances[pairKey(a, b)]; addMem(s, b, a, 'khianat', T("Memutus persekutuan"), -20); note(s, M("{0} memutus persekutuan dengan {1}.", { fac: a }, { fac: b }), [a, b]); R.touch(s); }
+export function formTrade(s, a, b) { s.trade[pairKey(a, b)] = true; note(s, M("{0} dan {1} membuka perjanjian dagang.", { fac: a }, { fac: b }), [a, b], 'trade'); R.touch(s); }
 export function cancelTrade(s, a, b) { delete s.trade[pairKey(a, b)]; addMem(s, b, a, 'dagang', T("Membatalkan perjanjian dagang"), -10); R.touch(s); }
 export function makeVassal(s, vassal, overlord) {
   // a vassal stops wars with the overlord and inherits its wars
@@ -104,11 +104,11 @@ export function makeVassal(s, vassal, overlord) {
   if (s.vassals[overlord] === vassal) delete s.vassals[overlord];
   s.vassals[vassal] = overlord;
   s.factions[overlord].wibawa = clamp(s.factions[overlord].wibawa + 5, 0, 100);
-  note(s, T("{0} menjadi vassal {1}.", FACTIONS[vassal].name, FACTIONS[overlord].name), [vassal, overlord], 'vassal');
+  note(s, M("{0} menjadi vassal {1}.", { fac: vassal }, { fac: overlord }), [vassal, overlord], 'vassal');
   for (const e of R.warsOf(s, vassal)) if (!R.atWar(s, overlord, e) && e !== overlord) makePeaceQuiet(s, vassal, e);
   R.touch(s);
 }
-export function releaseVassal(s, vassal) { const o = s.vassals[vassal]; delete s.vassals[vassal]; if (o) note(s, T("{0} melepaskan diri dari {1}.", FACTIONS[vassal].name, FACTIONS[o].name), [vassal, o], 'vassal'); R.touch(s); }
+export function releaseVassal(s, vassal) { const o = s.vassals[vassal]; delete s.vassals[vassal]; if (o) note(s, M("{0} melepaskan diri dari {1}.", { fac: vassal }, { fac: o }), [vassal, o], 'vassal'); R.touch(s); }
 export function sendGift(s, a, b, amount) {
   if (s.factions[a].gold < amount) return false;
   s.factions[a].gold -= amount; s.factions[b].gold += amount;
@@ -121,7 +121,7 @@ export function tributeMission(s, f) {
   s.factions[f].wibawa = clamp(s.factions[f].wibawa - 8, 0, 100);
   s.factions.ming.wibawa = clamp(s.factions.ming.wibawa + 3, 0, 100);
   addMem(s, 'ming', f, 'upeti', T("Mengirim misi upeti"), 25);
-  note(s, T("{0} mengirim misi upeti ke istana Ming.", FACTIONS[f].name), [f, 'ming'], 'trade');
+  note(s, M("{0} mengirim misi upeti ke istana Ming.", { fac: f }), [f, 'ming'], 'trade');
   R.touch(s); return true;
 }
 
@@ -133,6 +133,7 @@ export function evaluate(s, type, from, to) {
   const pf = R.factionPower(s, from), pt = R.factionPower(s, to);
   const ratio = pf / Math.max(1, pt);
   const pers = s.factions[to].personality;
+  if (R.fmod(from, 'diplo') && FACTIONS[from].traits) add(L(FACTIONS[from].traits.name), R.fmod(from, 'diplo'));
   if (type === 'peace') {
     if (!R.atWar(s, from, to)) return { ok: false, score: 0, reasons: [[T("Tidak sedang berperang"), 0]] };
     add('Hubungan', rel / 3);
@@ -154,7 +155,6 @@ export function evaluate(s, type, from, to) {
     add('Hubungan', rel / 2);
     add('Untung dagang', 15);
     add('Watak', pers === 'pedagang' ? 20 : pers === 'ekspansionis' ? -5 : 0);
-    if (from === 'malaka') add('Reputasi pedagang Malaka', 10);
   } else if (type === 'vassal') {
     add('Hubungan', rel / 3);
     add('Kekuatan relatif', clamp((ratio - 2.5) * 22, -60, 50));

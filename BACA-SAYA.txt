@@ -1,4 +1,4 @@
-MANDALA: Perang Kerajaan Asia — v0.3
+MANDALA: Perang Kerajaan Asia — v0.4
 =====================================
 
 Game strategi ala Total War bertema Asia, tahun 1405. Kampanye turn-based di peta
@@ -38,6 +38,43 @@ Ctrl+Enter = akhiri giliran; Q diplomasi, T teknologi, K kerajaan.
 Pertempuran: klik/tarik kotak untuk memilih; klik kanan = gerak/serang; klik
 kanan 2x = lari; tarik klik kanan = bentuk barisan; Spasi jeda; 1-3 kecepatan;
 R lari/jalan; H berhenti; F tembak bebas; klik peta kecil untuk pindah kamera.
+
+BARU DI v0.4
+- Arsitektur per budaya: kota di peta kampanye tampil sebagai siluet bangunan
+  sesuai pemiliknya (meru dan candi bentar Jawa, masjid Malaka/Demak, chedi
+  Ayutthaya, candi bata Champa, pagoda dan gerbang Ming, gerbang Korea,
+  tenshu dan torii Jepang, gopuram Vijayanagara, kubah Bahmani, kubah pirus
+  Timuriyah, ger dan tugh Mongol), membesar menurut tingkat kota dan bertembok
+  menurut tingkat tembok. Kota yang dikepung di medan perang juga dibangun
+  dengan rumah, atap, gerbang, menara, dan keraton gaya budaya pemiliknya.
+  Ikon bangunan pemerintahan, ibadah, tembok, dan barak berbeda per budaya.
+- Prajurit berbeda per budaya dan kualitas: ikat kepala/mahkota, caping, helm
+  berjumbai merah, kabuto bertanduk dengan sashimono, sorban, topi bulu;
+  tameng Jawa, salawaku Maluku, perisai rotan, perisai bundar besi; keris,
+  katana, dao; gajah berzirah dengan howdah berhias; cetbang, hwacha,
+  manjanik; panglima berjubah, helm emas, dan kuda berzirah. Semua digambar
+  sekali lalu disimpan sebagai sprite (cache), jadi pertempuran besar tetap
+  lancar.
+- Panji pasukan di peta kampanye: nobori Jepang, tugh ekor kuda Stepa/Persia,
+  umbul-umbul Nusantara, bendera bergerigi Tiongkok/Korea, dengan lambang
+  tiap kerajaan (Surya Majapahit, 明, taegeuk, tiga cincin Timur, bulan sabit).
+- Ciri kerajaan untuk semua faksi (besar, kecil, dan faksi peristiwa), dengan
+  bonus dan kelemahan yang tertulis di layar Kerajaan dan layar pilih
+  kerajaan. Majapahit: jangkauan laut +1, cetbang tanpa mesiu dan 25% lebih
+  murah (kerajaan Nusantara lain butuh mesiu). Timuriyah: terjangan dan
+  serangan kavaleri, pengepungan +25%. Mongol: pasukan berkuda melangkah lebih
+  jauh dan melintasi stepa/gurun dengan setengah langkah. Vijayanagara:
+  garnisun +30%, tembok +40%, moral bertahan, tambang berlian/emas +60%.
+- Sifat panglima: tokoh besar punya sifat khas (Armada Harta Zheng He,
+  Pemenggal Wirabhumi, Laksamana Melaka, Pemberontak Lam Sơn, dan lainnya),
+  panglima biasa lahir dengan sifat sesuai budayanya, dan semua bisa
+  memperoleh sifat dari riwayatnya (Penakluk Kota, Harimau Hutan, Veteran,
+  Pembunuh Raksasa, Pantang Menyerah, Pengecut, Gegabah). Terlihat di panel
+  pasukan dan tooltip panglima di pertempuran.
+- Perbaikan: catatan kejadian selalu mengikuti bahasa yang aktif (juga
+  setelah ganti bahasa); AI lebih aktif membangun, merekrut, dan mengganti
+  milisi dengan pasukan elite; pemanah berkuda menjaga jarak, menembak sambil
+  mundur, dan memutari sayap; kavaleri bisa mundur dari pertarungan.
 
 BARU DI v0.3
 - Bahasa Inggris sebagai bawaan, Bahasa Indonesia sebagai pilihan.

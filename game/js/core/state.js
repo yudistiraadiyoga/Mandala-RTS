@@ -1,7 +1,8 @@
 // Creating, saving and loading campaign state.
 import { T } from '../i18n.js';
 import { PROV, PROV_IDS, pairKey } from './world.js';
-import { FACTIONS, START_RELATIONS, GENERAL_NAMES } from '../data/factions.js';
+import { FACTIONS, START_RELATIONS, GENERAL_NAMES, fmod } from '../data/factions.js';
+import { newGeneral, generalFx } from './generals.js';
 import { FIGURE_NAMES } from '../data/figures.js';
 import { UNITS, UNITS_BY_CULTURE } from '../data/units.js';
 import { makeRng } from './util.js';
@@ -123,15 +124,22 @@ export function generalName(s, faction, rng) {
 export function createArmy(s, faction, prov, unitIds, rng) {
   const id = 'a' + (s.nextArmyId++);
   const units = unitIds.map(t => ({ t, men: UNITS[t].men, xp: 0 }));
-  s.armies[id] = { id, faction, prov, general: { name: generalName(s, faction, rng), stars: 0 }, units, moves: 0, from: null };
+  s.armies[id] = { id, faction, prov, general: newGeneral(s, faction, rng), units, moves: 0, from: null };
   s.armies[id].moves = maxMoves(s.armies[id]);
   s.rev++;
   return s.armies[id];
 }
 
+// Campaign moves: 2, or 3 for an all-mounted army. Nomad realms (mountedMoves) add a step for
+// mostly mounted armies; a commander's own effects (moves) add on top.
 export function maxMoves(army) {
-  const allHorse = army.units.length > 0 && army.units.every(u => { const d = UNITS[u.t]; return d && (d.mount === 'horse'); });
-  return allHorse ? 3 : 2;
+  const n = army.units.length;
+  const horse = army.units.filter(u => UNITS[u.t]?.mount === 'horse').length;
+  let m = n > 0 && horse === n ? 3 : 2;
+  const mm = fmod(army.faction, 'mountedMoves');
+  if (mm && n > 0 && horse / n >= 0.6) m = Math.max(m, 3) + (horse === n ? mm : 0);
+  m += generalFx(army.general).moves || 0;
+  return m;
 }
 
 export const yearOf = turn => START_YEAR + Math.floor(turn / 2);

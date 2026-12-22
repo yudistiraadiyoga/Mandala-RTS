@@ -7,16 +7,22 @@ import * as R from './rules.js';
 import { createArmy, generalName, maxMoves, addMem } from './state.js';
 import { makeRng, clamp } from './util.js';
 import { figureFalls, realmCount } from './figures.js';
-import { T } from '../i18n.js';
+import { newGeneral, generalFx, generalTraits, battleFx, recordBattle } from './generals.js';
+import { GEN_TRAITS } from '../data/traits.js';
+import { T, L, M, REFS } from '../i18n.js';
+REFS.trait = v => L(GEN_TRAITS[v.trait]?.name);
 
 // ---------- movement ----------
 // Returns map pid -> { cost, path:[pid...], sea:boolean, hostile:boolean }
 export function reachable(s, army) {
   const f = army.faction; const out = {};
   if (army.moves <= 0) return out;
+  // nomad realms: mostly mounted armies cross steppe and desert at half cost
+  const horse = army.units.filter(u => UNITS[u.t]?.mount === 'horse').length;
+  const stride = R.fmod(f, 'steppeStride') && army.units.length && horse / army.units.length >= 0.6;
   const enterCost = pid => {
     const o = s.provinces[pid].owner;
-    if (o === f || R.friendly(s, f, o)) return 1;
+    if (o === f || R.friendly(s, f, o)) return stride && (PROV[pid].terrain === 'stepa' || PROV[pid].terrain === 'gurun') ? 0.5 : 1;
     return 'stop';
   };
   // land BFS with move points
@@ -30,7 +36,7 @@ export function reachable(s, army) {
       if (!canEnter(s, f, n)) continue;
       const c = enterCost(n);
       let left;
-      if (c === 'stop') { if (mv < 1) continue; left = 0; } else { if (mv < c) continue; left = mv - c; }
+      if (c === 'stop') { if (mv < 0.5) continue; left = 0; } else { if (mv < c) continue; left = mv - c; }
       if (best[n] !== undefined && best[n] >= left) continue;
       best[n] = left;
       out[n] = { left, path: [...path, n], route: [...path, n], sea: false, hostile: o !== f && !R.friendly(s, f, o) };
@@ -128,8 +134,11 @@ export function battleAt(s, army, pid) {
   let defFaction = hostileOwner ? o : enemies.sort((a, b) => R.armyPower(b) - R.armyPower(a))[0].faction;
   const defArmies = enemies.sort((a, b) => (b.faction === defFaction) - (a.faction === defFaction) || R.armyPower(b) - R.armyPower(a));
   const walls = hostileOwner && o !== 'rebels' ? (s.provinces[pid].buildings.tembok || 0) : 0;
+  // the town's look follows its owner (or its people, for rebels)
+  const P = s.provinces[pid];
+  const culture = FACTIONS[o]?.culture || P.culture, religion = (FACTIONS[o]?.culture ? FACTIONS[o].religion : null) || P.religion;
   return {
-    pid, terrain: PROV[pid].terrain, walls, season: s.turn % 2 === 0 ? 'timur' : 'barat',
+    pid, terrain: PROV[pid].terrain, walls, season: s.turn % 2 === 0 ? 'timur' : 'barat', culture, religion, coastal: !!PROV[pid].coastal,
     attacker: { faction: f, armies: [army.id] },
     defender: { faction: defFaction, armies: defArmies.map(a => a.id), garrison: garrison.length ? o : null },
   };
@@ -142,7 +151,7 @@ export function battleSides(s, b) {
     for (const aid of desc.armies) {
       const a = s.armies[aid]; if (!a) continue;
       const G = GENERAL_UNIT[R.armyCulture(a)];
-      if (!units.some(u => u.general)) units.push({ t: G.id, men: G.men * (a.genHp ?? 1), xp: a.general.stars, general: true, army: aid, idx: -1, faction: a.faction, genName: a.general.name, stars: a.general.stars, genTrait: a.general.fig ? FIG[a.general.fig]?.gt : null, fig: a.general.fig || null });
+      if (!units.some(u => u.general)) units.push({ t: G.id, men: G.men * (a.genHp ?? 1), xp: a.general.stars, general: true, army: aid, idx: -1, faction: a.faction, genName: a.general.name, stars: a.general.stars, genTraits: generalTraits(a.general), genFx: generalFx(a.general), fig: a.general.fig || null });
       a.units.forEach((u, i) => units.push({ ...u, army: aid, idx: i, faction: a.faction }));
     }
     if (desc.garrison) R.garrisonUnits(s, b.pid).forEach((u, i) => units.push({ ...u, army: 'garrison', idx: i, faction: desc.garrison }));
@@ -159,17 +168,32 @@ export function autoResolve(s, b, rngSeed) {
   const pw = list => list.reduce((t, u) => t + R.unitPower(u), 0);
   let pa = pw(sides.att), pd = pw(sides.def);
   // modifiers
-  pd *= 1 + 0.25 * b.walls;
-  const lead = (list, f) => (list.find(u => u.general)?.genTrait ? 1.06 : 1) * (realmCount(s, f, 'army') ? 1.04 : 1);
-  pa *= lead(sides.att, b.attacker.faction); pd *= lead(sides.def, b.defender.faction);
   const TX = b.terrain;
+  pd *= 1 + 0.25 * b.walls * (1 + R.fmod(b.defender.faction, 'wallHp'));
+  // realm and commander effects: each point of morale, attack or defence is worth about 1% of power
+  const fxPow = (list, f, defending) => {
+    const fx = battleFx(f, null); const g = list.find(u => u.general)?.genFx || {};
+    for (const k in g) fx[k] = (fx[k] || 0) + g[k];
+    const cav = list.filter(u => MOUNTED.has(UNITS[u.t].cls)).length / Math.max(1, list.length);
+    const rng = list.filter(u => UNITS[u.t].range).length / Math.max(1, list.length);
+    const forest = TX === 'hutan' || TX === 'bukit' || TX === 'rawa' || TX === 'gunung';
+    const enemy = defending ? b.attacker.faction : b.defender.faction;
+    let p = (fx.mor || 0) + (fx.atk || 0) + 0.7 * (fx.def || 0) + 0.5 * (fx.infAtk || 0) + cav * (0.6 * (fx.chg || 0) + (fx.cavAtk || 0))
+      + rng * 60 * ((fx.acc || 0) + 0.5 * (fx.gunAcc || 0) + 0.5 * (fx.harcherAcc || 0)) + 0.5 * (fx.terror || 0) + 0.3 * (fx.bodyguard || 0);
+    if (forest) p += (fx.forestMor || 0) + (fx.forestAtk || 0);
+    if (PROV[b.pid].coastal) p += fx.coastMor || 0;
+    if (defending && b.walls) p += fx.defendMor || 0;
+    if (!defending && b.walls) p += 30 * (fx.siegeDmg || 0);
+    if (enemy === 'rebels') p += fx.rebelAtk || 0;
+    return Math.max(0.7, 1 + p / 100) * (realmCount(s, f, 'army') ? 1.04 : 1);
+  };
+  pa *= fxPow(sides.att, b.attacker.faction, false); pd *= fxPow(sides.def, b.defender.faction, true);
   const cavShare = list => list.filter(u => MOUNTED.has(UNITS[u.t].cls)).length / Math.max(1, list.length);
   if (TX === 'hutan' || TX === 'rawa' || TX === 'gunung') pa *= 1 - 0.2 * cavShare(sides.att);
   if (TX === 'stepa' || TX === 'gurun' || TX === 'dataran') pa *= 1 + 0.1 * cavShare(sides.att);
   const ga = s.armies[b.attacker.armies[0]]?.general?.stars || 0; pa *= 1 + 0.05 * ga;
   const gdArmy = s.armies[b.defender.armies[0]]; if (gdArmy) pd *= 1 + 0.05 * (gdArmy.general?.stars || 0);
   pa *= 0.85 + rng() * 0.3; pd *= 0.85 + rng() * 0.3;
-  if (b.defender.faction === 'daiviet' && (TX === 'hutan' || TX === 'bukit')) pd *= 1.1;
   const attWins = pa > pd;
   const ratio = attWins ? pd / pa : pa / pd; // 0..1, closeness
   const winLoss = 0.08 + 0.32 * ratio, loseLoss = 0.35 + 0.4 * ratio;
@@ -192,6 +216,9 @@ export function applyBattle(s, b, res) {
   const attF = b.attacker.faction, defF = b.defender.faction;
   const log = [];
   const touchArmies = new Set();
+  // sizes before the losses, for commanders' records
+  const sizeOf = list => list.reduce((t, r) => t + (r.army === 'garrison' ? (R.garrisonUnits(s, b.pid)[r.idx]?.men || 0) : r.general ? 0 : (s.armies[r.army]?.units[r.idx]?.men || 0)), 0);
+  b.sizes = { att: sizeOf(res.att), def: sizeOf(res.def) };
   for (const key of ['att', 'def']) {
     for (const r of res[key]) {
       if (r.army === 'garrison') continue;
@@ -219,7 +246,7 @@ export function applyBattle(s, b, res) {
     if (primary && res.genDead[side]) {
       log.push(T('{0} gugur dalam pertempuran.', a.general.name));
       if (a.general.fig) figureFalls(s, a.general.fig);
-      a.general = { name: generalName(s, a.faction), stars: 0 }; a.genHp = 1;
+      a.general = newGeneral(s, a.faction); a.genHp = 1;
       s.factions[a.faction].wibawa = clamp(s.factions[a.faction].wibawa - 2, 0, 100);
     }
   }
@@ -228,6 +255,23 @@ export function applyBattle(s, b, res) {
   // generals gain stars
   const winArmy = s.armies[attWon ? b.attacker.armies[0] : b.defender.armies[0]];
   if (winArmy) winArmy.general.stars = Math.min(5, winArmy.general.stars + (winArmy.general.stars < 2 ? 1 : 0.5));
+  // commanders' records: earned traits
+  const forest = b.terrain === 'hutan' || b.terrain === 'rawa';
+  const men = key => res[key].reduce((t, r) => t + r.menLeft, 0);
+  for (const [key, desc] of [['att', b.attacker], ['def', b.defender]]) {
+    const a = s.armies[desc.armies[0]]; if (!a?.general) continue;
+    const won = (key === 'att') === attWon;
+    const mine = (b.sizes?.[key]) || 1, theirs = (b.sizes?.[key === 'att' ? 'def' : 'att']) || 1;
+    const gained = recordBattle(a.general, {
+      won, forest, siege: key === 'att' && b.walls > 0, held: key === 'def' && b.walls > 0,
+      upset: theirs > mine * 1.6, pyrrhic: won && men(key) < 0.45 * mine,
+    });
+    for (const t of gained) {
+      log.push(T('{0} kini dikenal sebagai "{1}".', a.general.name, L(GEN_TRAITS[t].name)));
+      if (a.faction === s.player) s.log.push({ turn: s.turn, msg: M('{0} kini dikenal sebagai "{1}".', a.general.name, { trait: t }), fac: [a.faction], type: GEN_TRAITS[t].bad ? 'bad' : 'good' });
+    }
+  }
+
   // prestige & war score
   const major = f => FACTIONS[f]?.playable;
   if (s.factions[winF]) s.factions[winF].wibawa = clamp(s.factions[winF].wibawa + (major(loseF) ? 3 : 1.5), 0, 100);
@@ -298,14 +342,14 @@ export function captureProvince(s, pid, newOwner) {
     s.factions[newOwner].wibawa = clamp(s.factions[newOwner].wibawa + 2, 0, 100);
     if (!s.factions[newOwner].capital) s.factions[newOwner].capital = pid;
   }
-  s.log.push({ turn: s.turn, text: T("{0} merebut {1} dari {2}.", FACTIONS[newOwner].name, PROV[pid].name, FACTIONS[old]?.name || T("penguasa lama")), fac: [newOwner, old], type: 'capture' });
+  s.log.push({ turn: s.turn, msg: M("{0} merebut {1} dari {2}.", { fac: newOwner }, { prov: pid }, FACTIONS[old] ? { fac: old } : M("penguasa lama")), fac: [newOwner, old], type: 'capture' });
   R.touch(s);
   if (of && of.capital === pid) {
     const rest = R.ownedProvinces(s, old);
     if (rest.length) {
       of.capital = rest.slice().sort((a, b) => s.provinces[b].level - s.provinces[a].level)[0];
       of.wibawa = clamp(of.wibawa - 10, 0, 100);
-      s.log.push({ turn: s.turn, text: T("{0} kehilangan ibu kota dan pindah ke {1}.", FACTIONS[old].name, PROV[of.capital].name), fac: [old], type: 'capital' });
+      s.log.push({ turn: s.turn, msg: M("{0} kehilangan ibu kota dan pindah ke {1}.", { fac: old }, { prov: of.capital }), fac: [old], type: 'capital' });
     } else of.capital = null;
   }
   checkDestroyed(s, old);
@@ -322,7 +366,7 @@ export function checkDestroyed(s, f) {
   for (const k of Object.keys(s.trade)) if (k.split('|').includes(f)) delete s.trade[k];
   delete s.vassals[f]; for (const v in s.vassals) if (s.vassals[v] === f) delete s.vassals[v];
   delete s.tributeMing[f];
-  s.log.push({ turn: s.turn, text: T("{0} telah runtuh.", FACTIONS[f].name), fac: [f], type: 'fall' });
+  s.log.push({ turn: s.turn, msg: M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });
   if (f === s.player) s.defeated = true;
   R.touch(s);
 }

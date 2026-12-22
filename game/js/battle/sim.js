@@ -3,6 +3,8 @@ import { T } from '../i18n.js';
 import { UNITS, RANGED, MOUNTED } from '../data/units.js';
 import * as TR from './terrain.js';
 import { makeRng, clamp } from '../core/util.js';
+import { factionMods } from '../data/factions.js';
+import { GEN_TRAITS, addFx } from '../data/traits.js';
 
 export const DT = 0.05;
 const K_MELEE = 0.05, K_RANGED = 0.2;
@@ -23,7 +25,12 @@ export class BattleSim {
     this.over = false; this.winner = null; this.retreated = null;
     this.sides = setup.sides.map((sd, i) => ({ ...sd, index: i, genDead: false, aiCtl: null }));
     this.rain = !!this.T.rain; this.fog = !!this.T.fog;
-    for (const sd of this.sides) sd.genTrait = sd.units.find(u => u.general)?.genTrait || null;
+    // effects of each side: realm traits (data/factions.js) plus the commander's traits (data/traits.js)
+    for (const sd of this.sides) {
+      const g = sd.units.find(u => u.general);
+      sd.fx = addFx(addFx({}, sd.fx || factionMods(sd.faction)), g?.genFx || (g?.genTrait ? GEN_TRAITS[g.genTrait]?.fx : null));
+      if (sd.traits?.includes('army')) sd.fx.mor = (sd.fx.mor || 0) + 6;
+    }
     for (const sd of this.sides) for (const u of sd.units) this.addUnit(sd.index, u);
     for (const sd of this.sides) this.autoDeploy(sd.index);
     for (const sd of this.sides) if (!sd.isPlayer) sd.aiCtl = new BattleAI(this, sd.index);
@@ -35,16 +42,18 @@ export class BattleSim {
     const [sx, sy] = SPACING[mount];
     const men = Math.max(1, Math.round(src.men));
     const sd = this.sides[side];
-    let mor = def.mor + (src.xp || 0) * 4 + (sd.techs?.includes('formasi') ? 5 : 0) + (sd.faction === 'ashikaga' ? 5 : 0);
+    const fx = sd.fx || {}, mounted = MOUNTED.has(def.cls) || (def.cls === 'gen' && mount === 'horse');
+    const infantry = def.cls === 'spear' || def.cls === 'sword';
+    const vsRebels = this.sides.some(o => o.index !== side && o.faction === 'rebels');
+    let mor = def.mor + (src.xp || 0) * 4 + (sd.techs?.includes('formasi') ? 5 : 0) + (fx.mor || 0) + (mount === 'ele' ? fx.eleMor || 0 : 0) + (src.general ? fx.bodyguard || 0 : 0);
     let arm = def.arm + (sd.techs?.includes('zirah') && def.tier >= 2 ? 8 : 0);
-    const gt = sd.genTrait, mounted = MOUNTED.has(def.cls);
-    if (gt === 'morale') mor += 10;
-    if (sd.traits?.includes('army')) mor += 6;
+    const atkFx = (fx.atk || 0) + (infantry ? fx.infAtk || 0 : 0) + (mounted ? fx.cavAtk || 0 : 0) + (src.general ? fx.bodyguard || 0 : 0) + (vsRebels ? fx.rebelAtk || 0 : 0);
+    const accFx = 1 + (fx.acc || 0) + (def.cls === 'gun' ? fx.gunAcc || 0 : 0) + (def.cls === 'harcher' ? fx.harcherAcc || 0 : 0);
     const u = {
       id: UID++, side, def, cls: def.cls, mount, src, isGen: !!src.general, name: src.general ? `${def.name} (${src.genName || T("Panglima")})` : def.name,
       men, startMen: men, maxMen: def.men, xp: src.xp || 0, stars: src.stars || 0,
-      atk: def.atk + (src.xp || 0) * 3 + (gt === 'attack' ? 6 : 0) + (gt === 'cavalry' && mounted ? 4 : 0), defn: def.def + (src.xp || 0) * 3 + (gt === 'defense' ? 6 : 0), arm, mor,
-      chg: def.chg + (gt === 'cavalry' && mounted ? 12 : 0), accMul: gt === 'missile' ? 1.15 : 1, dmgMul: gt === 'siege' && (def.cls === 'art' || def.cls === 'rocket') ? 1.25 : 1,
+      atk: def.atk + (src.xp || 0) * 3 + atkFx, defn: def.def + (src.xp || 0) * 3 + (fx.def || 0), arm, mor,
+      chg: def.chg + (mounted ? fx.chg || 0 : 0), accMul: accFx, dmgMul: def.cls === 'art' || def.cls === 'rocket' ? 1 + (fx.siegeDmg || 0) : 1,
       x: 0, y: 0, a: side === 0 ? -Math.PI / 2 : Math.PI / 2, files: 1, ranks: 1, sx, sy,
       path: [], destA: null, run: false, order: null, fireAtWill: true,
       state: 'ready', morale: mor, shock: 0, recentLoss: 0, fatigue: 0, engaged: [], meleeTarget: null,
@@ -163,7 +172,11 @@ export class BattleSim {
       this.snapSoldiers(u);
     }
   }
-  begin() { this.phase = 'battle'; this.say(T("Pertempuran dimulai!")); this.ev({ t: 'begin' }); }
+  begin() {
+    this.phase = 'battle'; this.say(T("Pertempuran dimulai!")); this.ev({ t: 'begin' });
+    // a feared commander shakes the enemy before contact
+    for (const sd of this.sides) if (sd.fx?.terror) for (const u of this.units) if (u.side !== sd.index) u.mor -= sd.fx.terror;
+  }
 
   // ---------- orders (used by player view and AI) ----------
   orderMove(u, x, y, a = null, run = undefined) {
@@ -174,7 +187,8 @@ export class BattleSim {
       u.x = clamp(x, z.x0 + u.w / 2, z.x1 - u.w / 2); u.y = clamp(y, z.y0 + u.d / 2, z.y1 - u.d / 2);
       if (a !== null) u.a = a; this.snapSoldiers(u); return;
     }
-    u.order = { type: 'move' };
+    // riders may break off a melee to reposition (the infantry cannot)
+    u.order = { type: 'move', disengage: u.engaged.length > 0 && u.mount === 'horse' };
     u.path = TR.planPath(this.T, u.x, u.y, x, y);
     u.destA = a;
     if (run !== undefined) u.run = run;
@@ -405,7 +419,8 @@ export class BattleSim {
       let atk = u.atk + u.stars * 2 + (u.chargeT > 0 ? u.chg * 0.45 * (u.chargeT / 3.5) : 0) - u.fatigue * 8;
       if (u.def.antiCav && (MOUNTED.has(t.cls) || t.cls === 'gen' && t.mount === 'horse' || t.cls === 'ele')) atk += u.def.antiCav;
       let def = t.defn - t.fatigue * 10 + (t.state === 'routing' || t.state === 'shattered' ? -30 : 0);
-      if (t.inTown && !u.inTown) def += 8 + 4 * (this.T.town?.level || 0);
+      if (t.inTown && !u.inTown) def += (8 + 4 * (this.T.town?.level || 0)) * (1 + (this.sides[t.side].fx.wallHp || 0)) * (1 - 0.5 * (this.sides[u.side].fx.siegeDmg || 0));
+      if (TR.inForest(this.T, u.x, u.y)) atk += this.sides[u.side].fx.forestAtk || 0;
       const eu = TR.elevation(this.T, u.x, u.y), et = TR.elevation(this.T, t.x, t.y);
       atk += clamp((eu - et) * 14, -8, 8);
       const hit = clamp(0.4 + (atk - def) / 100, 0.08, 0.92);
@@ -442,7 +457,7 @@ export class BattleSim {
       u.rangedTarget = t;
       if (!t) continue;
       const want = Math.atan2(t.y - u.y, t.x - u.x);
-      if (Math.abs(angDiff(u.a, want)) > (u.cls === 'harcher' ? 2.5 : 1.0)) continue;
+      if (u.cls !== 'harcher' && Math.abs(angDiff(u.a, want)) > 1.0) continue; // horse archers shoot in any direction
       u.reload -= DT;
       if (u.reload > 0) continue;
       u.reload = u.def.reload * (0.9 + this.rng() * 0.2);
@@ -455,8 +470,9 @@ export class BattleSim {
     u.ammo--;
     const dist = Math.sqrt(this.d2(u, t));
     const R = this.rangeOf(u);
-    let acc = def.acc * u.accMul * (1 - 0.45 * dist / R);
+    let acc = def.acc * u.accMul * (1 - 0.45 * dist / R) * (u.cls === 'harcher' && u.path.length ? 0.8 : 1);
     if (TR.inForest(this.T, t.x, t.y)) acc *= 0.6;
+    if (t.mount === 'horse' && t.speedNow > 15) acc *= 1 - 0.35 * Math.min(1, t.speedNow / 55); // riders on the move are hard to hit
     if (t.path.length) acc *= 0.85;
     if (this.rain && !def.fire) acc *= 0.85;
     acc *= 1 + clamp((TR.elevation(this.T, u.x, u.y) - TR.elevation(this.T, t.x, t.y)) * 0.3, -0.2, 0.25);
@@ -557,11 +573,13 @@ export class BattleSim {
       u.shock = Math.max(0, u.shock - 3 * DT);
       u.flankedT = Math.max(0, (u.flankedT || 0) - DT);
       let m = u.mor + 6 + u.stars * 2 + (u.isGen ? 20 : 0);
-      const g = gens[u.side];
-      if (g && g !== u && this.d2(u, g) < 300 * 300) m += 10;
+      const g = gens[u.side]; const fx = this.sides[u.side].fx;
+      const aura = 300 * (1 + (fx.genAura || 0));
+      if (g && g !== u && this.d2(u, g) < aura * aura) m += 10;
       if (!g && this.sides[u.side].genDead) m -= 8;
       m += clamp(TR.elevation(this.T, u.x, u.y) * 6, 0, 6);
-      if (u.inTown && u.side === 1) m += 8;
+      if (u.inTown && u.side === 1) m += 8 + (fx.defendMor || 0);
+      if (this.T.coastal) m += fx.coastMor || 0;
       m -= (1 - u.men / Math.max(1, u.startMen)) * 50;
       m -= u.recentLoss * 85;
       m -= u.shock;
@@ -571,15 +589,15 @@ export class BattleSim {
       for (const o of this.units) if (o !== u && o.side === u.side && (o.state === 'routing' || o.state === 'shattered') && this.d2(u, o) < 260 * 260) routNear++;
       m -= Math.min(18, routNear * 5);
       if (u.engaged.some(e => e.state === 'routing' || e.state === 'shattered')) m += 8;
-      if (this.sides[u.side].faction === 'daiviet' && (TR.inForest(this.T, u.x, u.y) || TR.elevation(this.T, u.x, u.y) > 0.3)) m += 10;
+      if (fx.forestMor && (TR.inForest(this.T, u.x, u.y) || TR.elevation(this.T, u.x, u.y) > 0.3)) m += fx.forestMor;
       u.morale = m;
       if (u.state === 'ready') {
         if (u.mount === 'ele' && m < 12 && u.panicT <= 0 && this.rng() < 0.01) { u.panicT = 6 + this.rng() * 4; this.say(T("{0} panik dan mengamuk!", u.name), u.side); this.ev({ t: 'elephant', x: u.x, y: u.y }); }
         if (m < 0 || u.men < u.startMen * 0.12) this.rout(u);
       } else if (u.state === 'routing') {
         const near = this.units.some(e => e.side !== u.side && this.active(e) && this.d2(u, e) < 180 * 180);
-        if (near) u.rallyTimer = 0; else u.rallyTimer += DT;
-        const rallyBonus = g && this.d2(u, g) < 300 * 300 ? 15 : 0;
+        if (near) u.rallyTimer = 0; else u.rallyTimer += DT * Math.max(0.3, 1 + (fx.rally || 0));
+        const rallyBonus = (g && this.d2(u, g) < aura * aura ? 15 : 0) + 20 * (fx.rally || 0);
         if (u.rallyTimer > 7 && m + 30 + rallyBonus > 12 && u.men >= u.startMen * 0.15) {
           u.state = 'ready'; u.routCount++; u.mor -= 8; u.shock = 0; u.recentLoss = 0; u.path = []; u.order = null; u.rallyTimer = 0;
           this.say(T("{0} berhasil dihimpun kembali.", u.name), u.side);
@@ -706,13 +724,26 @@ export class BattleAI {
     if (anyFight) this.lastFight = S.time;
     if (S.time - (this.lastFight ?? this.started) > 45 && this.mode === 'defend') this.mode = 'attack';
     const alone = my.every(u => u.isGen);
+    // horse archers with arrows left fight a skirmish first
+    const horseArmy = my.filter(u => MOUNTED.has(u.cls)).length >= my.length * 0.7 && en.some(e => e.cls === 'spear' && e.state === 'ready' && e.morale > 15);
+    const skirmishPhase = my.filter(u => u.cls === 'harcher' && u.ammo > 3).length >= 2 && my.filter(u => u.cls === 'harcher').length >= my.length * 0.3;
     if (S.time - (this.lastFight ?? this.started) > 70) this.mode = 'attack';
     for (const u of my) {
-      if (u.engaged.length || u.panicT > 0) continue;
+      if (u.panicT > 0) continue;
+      if (u.engaged.length && !(u.cls === 'harcher' && u.engaged.some(e => e.state === 'ready'))) continue;
       const near = nearest(u, en); if (!near) continue;
       const dist = Math.sqrt(S.d2(u, near));
       const toward = (t, run) => { if (u.order?.type !== 'attack' || u.order.target !== t) S.orderAttack(u, t, run); else u.run = run; };
       const moveTo = (x, y, run) => { if (!u.path.length || Math.hypot(u.path[u.path.length - 1][0] - x, u.path[u.path.length - 1][1] - y) > 40) S.orderMove(u, x, y, null, run); };
+      if (u.isGen && horseArmy && !alone) {
+        // a khan leads from behind his riders: stay out of reach and keep the aura over the archers
+        const threat = nearest(u, en, e => !RANGED.has(e.cls) || e.cls === 'harcher');
+        if (threat && S.d2(u, threat) < 230 * 230) { const ax = u.x - threat.x, ay = u.y - threat.y, L = Math.hypot(ax, ay) || 1; moveTo(clamp(u.x + ax / L * 220, 60, TR.BW - 60), clamp(u.y + ay / L * 220, 60, TR.BH - 60), true); continue; }
+        const hs = my.filter(h => h.cls === 'harcher'); const [hx, hy] = centroid(hs.length ? hs : my);
+        const dx = hx - ecx, dy = hy - ecy, L = Math.hypot(dx, dy) || 1;
+        moveTo(clamp(hx + dx / L * 120, 60, TR.BW - 60), clamp(hy + dy / L * 120, 60, TR.BH - 60), false);
+        continue;
+      }
       if (u.isGen) {
         if (alone && en.reduce((t, e) => t + e.men, 0) > 90 && !u.engaged.length) { S.say(T("Panglima {0} meninggalkan medan perang.", S.sides[u.side].name), u.side); u.routCount = 2; S.rout(u); continue; }
         if (alone || (this.mode === 'attack' && S.time - (this.lastFight ?? this.started) > 60)) { toward(nearest(u, allEn) || near, true); continue; }
@@ -725,15 +756,7 @@ export class BattleAI {
         moveTo(base[0] + dx / L * 130, base[1] + dy / L * 130, false);
         continue;
       }
-      if (u.cls === 'harcher') {
-        const meleeNear = nearest(u, en, e => !RANGED.has(e.cls));
-        const md = meleeNear ? Math.sqrt(S.d2(u, meleeNear)) : 1e9;
-        if (md < 150) { const dx = u.x - meleeNear.x, dy = u.y - meleeNear.y, L = Math.hypot(dx, dy) || 1; moveTo(u.x + dx / L * 170, u.y + dy / L * 170, true); }
-        else if (u.ammo <= 0) toward(nearest(u, en, e => RANGED.has(e.cls)) || near, true);
-        else if (dist > S.rangeOf(u) * 0.9) { if (this.mode === 'attack' || dist < S.rangeOf(u) + 200) toward(near, true); }
-        else if (u.path.length) S.orderHalt(u);
-        continue;
-      }
+      if (u.cls === 'harcher') { this.skirmish(u, en, near, dist, moveTo, toward); continue; }
       if (RANGED.has(u.cls) && u.ammo > 0) {
         const meleeNear = nearest(u, en, e => !RANGED.has(e.cls));
         if (meleeNear && S.d2(u, meleeNear) < 75 * 75 && u.cls !== 'art') { const dx = u.x - meleeNear.x, dy = u.y - meleeNear.y, L = Math.hypot(dx, dy) || 1; moveTo(u.x + dx / L * 110, u.y + dy / L * 110, true); continue; }
@@ -747,6 +770,19 @@ export class BattleAI {
         continue;
       }
       if (MOUNTED.has(u.cls) || u.cls === 'ele') {
+        // horse-archer armies: the shock cavalry guards the skirmishers and waits for the enemy to waver
+        if ((skirmishPhase || horseArmy) && u.cls !== 'ele') {
+          const covered = e => en.some(x => (x.cls === 'spear' || x.cls === 'sword') && x.state === 'ready' && x !== e && S.d2(x, e) < 200 * 200);
+          const raider = nearest(u, en, e => (MOUNTED.has(e.cls) || e.cls === 'gen') && !covered(e) && my.some(h => h.cls === 'harcher' && S.d2(h, e) < 260 * 260));
+          const shaken = nearest(u, en, e => e.state === 'ready' && (e.cls === 'spear' ? e.morale < 10 : (e.morale < 22 || e.engaged.length > 0 || e.men < e.startMen * 0.45)));
+          const soft0 = nearest(u, en, e => RANGED.has(e.cls) && e.cls !== 'harcher' && !covered(e));
+          const tgt = raider && S.d2(u, raider) < 500 * 500 ? raider : shaken || (soft0 && S.d2(u, soft0) < 450 * 450 ? soft0 : null);
+          if (tgt) { toward(tgt, true); continue; }
+          const hs = my.filter(h => h.cls === 'harcher'); const [hx, hy] = centroid(hs.length ? hs : my);
+          const dx = hx - ecx, dy = hy - ecy, L = Math.hypot(dx, dy) || 1;
+          moveTo(clamp(hx + dx / L * 170, 60, TR.BW - 60), clamp(hy + dy / L * 170, 60, TR.BH - 60), false);
+          continue;
+        }
         // prefer exposed ranged units, then flanking engaged enemies
         const soft = nearest(u, en, e => (RANGED.has(e.cls) || e.cls === 'art') && !en.some(x => !RANGED.has(x.cls) && x !== e && S.d2(x, e) < 90 * 90));
         const busy = nearest(u, en, e => e.engaged.length > 0 && e.cls !== 'spear');
@@ -759,5 +795,77 @@ export class BattleAI {
       if (this.mode === 'defend' && dist > 210) { if (u.path.length && u.order?.type === 'attack') S.orderHalt(u); continue; }
       toward(near, dist < 230);
     }
+  }
+
+  // Horse archers: keep shooting range, wheel away from anything that can catch them, and circle the flanks.
+  skirmish(u, en, near, dist, moveTo, toward) {
+    const S = this.sim; const R = S.rangeOf(u);
+    const danger = e => {
+      if (RANGED.has(e.cls) && e.cls !== 'harcher') return 0;
+      if (e.cls === 'harcher') return 80;
+      const fast = e.mount === 'horse' || e.cls === 'ele';
+      const chasing = e.order?.type === 'attack' && e.order.target === u;
+      return (fast ? 170 : 165) + (chasing ? 40 : 0);
+    };
+    let worst = null, worstGap = 0;
+    for (const e of en) { const d = danger(e); if (!d) continue; const gap = d - Math.sqrt(S.d2(u, e)); if (gap > worstGap) { worstGap = gap; worst = e; } }
+    const inField = (x, y) => clamp(x, 50, TR.BW - 50) === x && clamp(y, 50, TR.BH - 50) === y;
+    if (worst) {
+      // flee at an angle so the riders can still loose arrows over the shoulder
+      const ax = u.x - worst.x, ay = u.y - worst.y, L = Math.hypot(ax, ay) || 1;
+      const nx = ax / L, ny = ay / L;
+      let best = null, bestScore = -1e9;
+      for (const sgn of [1, -1]) for (const mix of [0.55, 0.85]) {
+        const px = -ny * sgn, py = nx * sgn;
+        const tx = u.x + (nx * mix + px * (1 - mix * 0.4)) * 200, ty = u.y + (ny * mix + py * (1 - mix * 0.4)) * 200;
+        let score = 0;
+        for (const e of en) if (danger(e)) score += Math.min(260, Math.sqrt((e.x - tx) ** 2 + (e.y - ty) ** 2));
+        if (!inField(tx, ty)) score -= 5000;
+        if (score > bestScore) { bestScore = score; best = [tx, ty]; }
+      }
+      moveTo(clamp(best[0], 50, TR.BW - 50), clamp(best[1], 50, TR.BH - 50), true);
+      return;
+    }
+    if (u.ammo <= 0) {
+      // out of arrows: ride down stragglers and loose archers, otherwise stay behind the lines
+      const prey = this.preyOf(u, en);
+      if (prey) toward(prey, true);
+      else if (this.mode === 'attack' && S.time - (this.lastFight ?? this.started) > 40) toward(near, true);
+      return;
+    }
+    // pick a target we can shoot from a spot that enemy missiles cannot reach, the nearest first
+    const shooters = en.filter(e => RANGED.has(e.cls) && e.ammo > 0);
+    const spot = (e, k) => {
+      const ax = u.x - e.x, ay = u.y - e.y, L = Math.hypot(ax, ay) || 1;
+      const side = ((u.id % 2) ? 1 : -1) * 0.35;
+      const vx = ax / L - ay / L * side, vy = ay / L + ax / L * side, V = Math.hypot(vx, vy);
+      return [clamp(e.x + vx / V * R * k, 50, TR.BW - 50), clamp(e.y + vy / V * R * k, 50, TR.BH - 50)];
+    };
+    let tgt = null, tb = 1e18, tspot = null;
+    for (const e of en) {
+      if (e.cls === 'harcher') continue;
+      const p = spot(e, 0.9);
+      let exposed = 0;
+      for (const r of shooters) { const rr = S.rangeOf(r); if ((r.x - p[0]) ** 2 + (r.y - p[1]) ** 2 < rr * rr) exposed += r.men * (r.def.rdmg || 1); }
+      const score = Math.hypot(u.x - p[0], u.y - p[1]) * (e.mount === 'horse' ? 1.8 : 1) + exposed * 3;
+      if (score < tb) { tb = score; tgt = e; tspot = p; }
+    }
+    if (!tgt) { tgt = near; tspot = spot(near, 0.9); }
+    const d = Math.sqrt(S.d2(u, tgt));
+    if (d > R * 0.97 || d < R * 0.6 || Math.hypot(u.x - tspot[0], u.y - tspot[1]) > R * 0.5) {
+      moveTo(tspot[0], tspot[1], d > R * 1.6);
+    } else {
+      u.order = { type: 'attack', target: tgt };
+      if (u.path.length) u.path = [];
+    }
+  }
+  preyOf(u, en) {
+    const S = this.sim; let b = null, bd = 600 * 600;
+    for (const e of en) {
+      const soft = e.state === 'routing' || (RANGED.has(e.cls) && e.cls !== 'harcher' && !en.some(x => !RANGED.has(x.cls) && x !== e && S.d2(x, e) < 100 * 100)) || (e.engaged.length && e.cls !== 'spear');
+      if (!soft) continue;
+      const d = S.d2(u, e); if (d < bd) { bd = d; b = e; }
+    }
+    return b;
   }
 }

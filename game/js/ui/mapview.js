@@ -1,4 +1,5 @@
 // Campaign map rendering and input.
+import { cityStyle, citySprite } from './citysprites.js';
 import { MAP } from '../data/map.js';
 import { PROV, PROV_IDS, NB, SEA, WORLD_W, WORLD_H } from '../core/world.js';
 import { FACTIONS, RELIGIONS } from '../data/factions.js';
@@ -184,7 +185,7 @@ export class MapView {
         const d = this.dispOf(a);
         const [sx, sy] = this.toScreen(d.x, d.y);
         const off = d.moving ? 0 : i * 26;
-        out.push({ a, x: sx + 12 + off, y: sy - 36, moving: d.moving });
+        out.push({ a, x: sx + 24 + off, y: sy - 34, moving: d.moving });
       });
     }
     return out;
@@ -193,7 +194,7 @@ export class MapView {
   updateHover() {
     const [wx, wy] = this.toWorld(this.mouse.x, this.mouse.y);
     this.hoverArmy = null;
-    for (const t of this.armyTokens()) if (Math.abs(this.mouse.x - t.x) < 11 && this.mouse.y > t.y - 14 && this.mouse.y < t.y + 16) this.hoverArmy = t.a;
+    for (const t of this.armyTokens()) if (this.mouse.x > t.x - 13 && this.mouse.x < t.x + 22 && this.mouse.y > t.y - 30 && this.mouse.y < t.y + 26) this.hoverArmy = t.a;
     this.hover = this.provinceAt(wx, wy);
     this.game.onHover?.(this.hover, this.hoverArmy, this.mouse);
   }
@@ -284,15 +285,21 @@ export class MapView {
       ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); ctx.setLineDash([]);
       const [ex, ey] = pts[pts.length - 1]; ctx.beginPath(); ctx.arc(ex, ey, 6 / z, 0, 7); ctx.fillStyle = ctx.strokeStyle; ctx.fill();
     }
-    // cities
+    // cities: silhouettes in the owner's architecture (ui/citysprites.js), sized by city level
+    const capitals = new Set(Object.values(s.factions).filter(f => f.alive && f.capital).map(f => f.capital));
+    const k = clamp(z, 0.45, 1.35);
+    const [vx0, vy0] = this.toWorld(-60, -60), [vx1, vy1] = this.toWorld(this.W + 60, this.H + 60);
     for (const pid of PROV_IDS) {
       const p = PROV[pid]; const P = s.provinces[pid];
-      const rr = (2 + P.level * 1.1) / Math.max(0.6, z) * 1.0;
-      const isCap = Object.values(s.factions).some(f => f.alive && f.capital === pid);
-      ctx.fillStyle = 'rgba(14,20,38,0.85)'; ctx.beginPath(); ctx.arc(p.ax, p.ay, rr + 1.4 / z, 0, 7); ctx.fill();
-      ctx.fillStyle = isCap ? '#f1d595' : '#efe5cc'; ctx.beginPath(); ctx.arc(p.ax, p.ay, rr, 0, 7); ctx.fill();
-      if (isCap) { ctx.strokeStyle = '#d4ad5b'; ctx.lineWidth = 1.6 / z; ctx.beginPath(); ctx.arc(p.ax, p.ay, rr + 3.2 / z, 0, 7); ctx.stroke(); ctx.fillStyle = '#8c2a1e'; ctx.beginPath(); ctx.arc(p.ax, p.ay, rr * 0.45, 0, 7); ctx.fill(); }
-      if (P.buildings.tembok) { ctx.strokeStyle = 'rgba(30,26,20,0.85)'; ctx.setLineDash([2.2 / z, 1.6 / z]); ctx.lineWidth = (1 + P.buildings.tembok * 0.6) / z; ctx.beginPath(); ctx.arc(p.ax, p.ay, rr + (isCap ? 5.6 : 3.2) / z, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+      const F = FACTIONS[P.owner];
+      const isCap = capitals.has(pid);
+      const style = cityStyle(F?.culture || P.culture, F?.culture ? F.religion : P.religion);
+      const spr = citySprite(style, P.level, P.buildings.tembok || 0, isCap, F?.color || '#777');
+      const sw = (36 + 7 * P.level + (isCap ? 8 : 0)) * k / z, sh = sw * spr.h / spr.w;
+      const x0 = p.ax - sw / 2, y0 = p.ay + 2.5 / z - sh * spr.gy / spr.h;
+      if (x0 > vx1 || x0 + sw < vx0 || y0 > vy1 || y0 + sh < vy0) continue;
+      if (isCap) { ctx.fillStyle = 'rgba(241,213,149,0.22)'; ctx.beginPath(); ctx.ellipse(p.ax, p.ay, sw * 0.42, sw * 0.13, 0, 0, 7); ctx.fill(); }
+      ctx.drawImage(spr.c, x0, y0, sw, sh);
     }
     // ---- screen space overlays ----
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -329,33 +336,103 @@ export class MapView {
   drawToken(ctx, a, x, y, selected, hover, moving) {
     const s = this.game.state; const F = FACTIONS[a.faction];
     const col = F?.color || '#666';
-    const w = 22, h = 26, t = performance.now() / 1000;
+    const cul = a.faction === 'rebels' ? 'rebels' : R.armyCulture(a);
+    const t = performance.now() / 1000;
     const bob = moving ? Math.sin(t * 14) * 1.5 : 0;
-    ctx.save(); ctx.translate(x, y + bob);
-    // pole and shadow
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, h / 2 + 12 - bob, 9, 3, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -h / 2 - 5); ctx.lineTo(0, h / 2 + 12 - bob); ctx.stroke();
-    ctx.fillStyle = '#d4ad5b'; ctx.beginPath(); ctx.arc(0, -h / 2 - 6, 2.2, 0, 7); ctx.fill();
-    if (selected) { ctx.shadowColor = '#f1d595'; ctx.shadowBlur = 16; }
-    // banner cloth with a swallow-tail
     const wave = k => Math.sin(t * 3 + k * 3 + a.id.length) * 1.2 * k;
-    const shape = (pad) => { ctx.beginPath(); ctx.moveTo(-w / 2 - pad, -h / 2 - pad); ctx.lineTo(w / 2 + pad, -h / 2 - pad + wave(1)); ctx.lineTo(w / 2 + pad, h / 2 + pad + wave(1)); ctx.lineTo(0, h / 2 - 6 + pad); ctx.lineTo(-w / 2 - pad, h / 2 + pad); ctx.closePath(); };
-    shape(2); ctx.fillStyle = selected ? '#f1d595' : hover ? '#c9b27a' : '#131a2e'; ctx.fill();
+    ctx.save(); ctx.translate(x, y + bob);
+    // shadow and pole
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.ellipse(0, 25 - bob, 9, 3, 0, 0, 7); ctx.fill();
+    const top = cul === 'jepang' ? -22 : cul === 'nusantara' ? -24 : -19;
+    ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 2; ctx.beginPath();
+    if (cul === 'nusantara') { ctx.moveTo(0, 25 - bob); ctx.lineTo(0, top + 4); ctx.quadraticCurveTo(1, top - 2, 6, top - 4); } // bamboo pole bending over (umbul-umbul)
+    else { ctx.moveTo(0, 25 - bob); ctx.lineTo(0, top - 3); }
+    ctx.stroke();
+    if (selected) { ctx.shadowColor = '#f1d595'; ctx.shadowBlur = 16; }
+    const rim = selected ? '#f1d595' : hover ? '#c9b27a' : '#131a2e';
+    // banner cloth in the culture's form
+    const cloth = (path) => { path(2); ctx.fillStyle = rim; ctx.fill(); ctx.shadowBlur = 0; path(0); ctx.fillStyle = col; ctx.fill(); const gr = ctx.createLinearGradient(0, top, 0, 18); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)'); ctx.fillStyle = gr; ctx.fill(); };
+    let ex = 10, ey = -6; // emblem centre
+    switch (cul) {
+      case 'jepang': { // nobori: tall banner held by a crossbar at the top
+        ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(0, top); ctx.lineTo(13, top + wave(0.6)); ctx.stroke();
+        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(13 + p, top + wave(0.6) - p); ctx.lineTo(13 + p, 16 + wave(1) + p); ctx.lineTo(1 - p, 16 + p); ctx.closePath(); });
+        ex = 7; ey = -4; break;
+      }
+      case 'nusantara': { // umbul-umbul: a long curved pennant hanging from the bent pole, striped
+        cloth(p => { ctx.beginPath(); ctx.moveTo(6 - p, top - 4 - p); ctx.quadraticCurveTo(16 + p, top + 6, 13 + wave(1) + p, 18 + p); ctx.lineTo(8 + wave(1), 12); ctx.quadraticCurveTo(10 - p, top + 8, 1 - p, top - 1); ctx.closePath(); });
+        ctx.strokeStyle = 'rgba(255,248,230,0.75)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(6, top + 3); ctx.quadraticCurveTo(12, top + 10, 11 + wave(1), 16); ctx.stroke();
+        ex = 9; ey = -10; break;
+      }
+      case 'tiongkok': case 'korea': { // square war flag with a flame-tooth border
+        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(22 + p, top + wave(1) - p); ctx.lineTo(22 + p, 6 + wave(1) + p); ctx.lineTo(1 - p, 6 + p); ctx.closePath(); });
+        ctx.fillStyle = cul === 'korea' ? '#2a3a6a' : '#e2b64e';
+        for (let i = 0; i < 5; i++) { const xx = 3 + i * 4.2; ctx.beginPath(); ctx.moveTo(xx, 6 + wave(xx / 22)); ctx.lineTo(xx + 2.1, 10 + wave(xx / 22)); ctx.lineTo(xx + 4.2, 6 + wave((xx + 4) / 22)); ctx.fill(); }
+        ex = 11.5; ey = -6.5; break;
+      }
+      case 'tenggara': { // long vertical banner with a stepped tail (thong)
+        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(15 + p, top + wave(0.6) - p); ctx.lineTo(15 + p, 12 + wave(1)); ctx.lineTo(11, 9 + wave(1)); ctx.lineTo(8, 16 + wave(1) + p); ctx.lineTo(5, 9 + wave(0.5)); ctx.lineTo(1 - p, 12 + p); ctx.closePath(); });
+        ex = 8; ey = -6; break;
+      }
+      case 'stepa': case 'persia': { // tugh: horse-tail standard under a gilded finial, with a small banner
+        ctx.fillStyle = '#e2b64e'; ctx.beginPath(); if (cul === 'persia') { ctx.arc(0, top - 6, 2.6, 0.3, Math.PI * 2 - 0.3); ctx.lineTo(0, top - 6); } else { ctx.moveTo(0, top - 10); ctx.lineTo(2.4, top - 4); ctx.lineTo(-2.4, top - 4); } ctx.fill();
+        ctx.strokeStyle = cul === 'stepa' ? '#f2ecdc' : '#2a1c12'; ctx.lineWidth = 1.5;
+        for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.moveTo(0, top - 2); ctx.quadraticCurveTo(i * 2 + wave(0.6), top + 6, i * 2.4 + wave(1) * 1.4, top + 13); ctx.stroke(); }
+        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top + 4 - p); ctx.lineTo(19 + p, top + 7 + wave(1)); ctx.lineTo(1 - p, top + 18 + p); ctx.closePath(); });
+        ex = 7; ey = top + 11; break;
+      }
+      case 'rebels': {
+        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(18 + p, top + 2 + wave(1)); ctx.lineTo(14, top + 7); ctx.lineTo(18 + p, top + 12 + wave(1)); ctx.lineTo(1 - p, top + 14 + p); ctx.closePath(); });
+        ex = 8; ey = top + 7; break;
+      }
+      default: { // India and others: swallow-tailed pennant
+        cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(22 + p, top + 3 + wave(1)); ctx.lineTo(13, top + 10); ctx.lineTo(22 + p, top + 17 + wave(1) + p); ctx.lineTo(1 - p, top + 18 + p); ctx.closePath(); });
+        ex = 8; ey = top + 9;
+      }
+    }
     ctx.shadowBlur = 0;
-    shape(0); ctx.fillStyle = col; ctx.fill();
-    const gr = ctx.createLinearGradient(0, -h / 2, 0, h / 2); gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0.25)'); ctx.fillStyle = gr; ctx.fill();
-    ctx.fillStyle = '#fff8e6'; ctx.font = "700 13px 'Alegreya Sans', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 2.6; ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    drawEmblem(ctx, emblemOf(a.faction), ex, ey, 5.2);
+    // unit count badge and strength bar
     const n = a.faction === 'rebels' ? '!' : String(a.units.length);
-    ctx.strokeText(n, 0, -3); ctx.fillText(n, 0, -3);
-    // strength bar
+    ctx.fillStyle = '#131a2e'; ctx.beginPath(); ctx.arc(-6, 14, 7, 0, 7); ctx.fill(); ctx.strokeStyle = '#d4ad5b'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = '#fff8e6'; ctx.font = "700 10px 'Alegreya Sans', sans-serif"; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(n, -6, 14.5);
     const men = a.units.reduce((t2, u) => t2 + u.men, 0);
-    ctx.fillStyle = 'rgba(10,14,26,0.85)'; ctx.fillRect(-w / 2, h / 2 + 4, w, 4);
-    ctx.fillStyle = '#ece4cf'; ctx.fillRect(-w / 2 + 0.5, h / 2 + 4.5, (w - 1) * clamp(men / 2400, 0.06, 1), 3);
-    if (a.faction === s.player && a.moves > 0) { ctx.fillStyle = '#6cc092'; ctx.strokeStyle = '#0e1426'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(w / 2, -h / 2, 4, 0, 7); ctx.fill(); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(10,14,26,0.85)'; ctx.fillRect(2, 19, 18, 4);
+    ctx.fillStyle = '#ece4cf'; ctx.fillRect(2.5, 19.5, 17 * clamp(men / 2400, 0.06, 1), 3);
+    if (a.faction === s.player && a.moves > 0) { ctx.fillStyle = '#6cc092'; ctx.strokeStyle = '#0e1426'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(-6, top - 2, 3.6, 0, 7); ctx.fill(); ctx.stroke(); }
     const st = Math.floor(a.general?.stars || 0);
-    if (st) { ctx.fillStyle = '#f1d595'; ctx.font = '9px sans-serif'; ctx.fillText('★'.repeat(Math.min(5, st)), 0, -h / 2 - 13); }
+    if (st) { ctx.fillStyle = '#f1d595'; ctx.font = '9px sans-serif'; ctx.fillText('★'.repeat(Math.min(5, st)), 8, top - 9); }
+    if (a.general?.fig) { ctx.fillStyle = '#f1d595'; ctx.strokeStyle = '#131a2e'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-6, top + 6); ctx.lineTo(-2.5, top + 9.5); ctx.lineTo(-6, top + 13); ctx.lineTo(-9.5, top + 9.5); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     ctx.restore();
   }
+}
+
+// ---------- faction emblems ----------
+const EMBLEMS = {
+  majapahit: 'surya', malaka: 'crescent', demak: 'crescent', ayutthaya: 'chakra', daiviet: 'char:越', ava: 'star', ming: 'char:明', joseon: 'taeguk',
+  ashikaga: 'mon', hosokawa: 'mon', yamana: 'mon', timuriyah: 'rings', mongol: 'flame', vijayanagara: 'sun', bahmani: 'crescent', mughal: 'crescent',
+};
+const REL_EMBLEM = { islam: 'crescent', theravada: 'chakra', hindubuddha: 'lotus', mahayana: 'char:福', shinto: 'mon', stepa: 'flame' };
+function emblemOf(f) { return EMBLEMS[f] || REL_EMBLEM[FACTIONS[f]?.religion] || 'star'; }
+function drawEmblem(ctx, kind, x, y, r) {
+  ctx.save(); ctx.translate(x, y);
+  ctx.fillStyle = '#fff6dc'; ctx.strokeStyle = '#fff6dc'; ctx.lineWidth = 1.1;
+  const P2 = Math.PI * 2;
+  if (kind.startsWith('char:')) { ctx.font = `700 ${r * 2.1}px "Noto Serif CJK SC","Microsoft YaHei","SimSun",serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(kind.slice(5), 0, 0.5); ctx.restore(); return; }
+  switch (kind) {
+    case 'surya': // Surya Majapahit: an eight-rayed sun
+      for (let i = 0; i < 8; i++) { const a = i / 8 * P2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.5, Math.sin(a) * r * 0.5); ctx.lineTo(Math.cos(a + 0.2) * r * 1.05, Math.sin(a + 0.2) * r * 1.05); ctx.lineTo(Math.cos(a - 0.2) * r * 1.05, Math.sin(a - 0.2) * r * 1.05); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, P2); ctx.fill(); break;
+    case 'sun': for (let i = 0; i < 12; i++) { const a = i / 12 * P2; ctx.beginPath(); ctx.moveTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.45, 0, P2); ctx.fill(); break;
+    case 'crescent': ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0.5, P2 - 0.5); ctx.arc(r * 0.35, 0, r * 0.68, P2 - 0.75, 0.75, true); ctx.fill(); ctx.beginPath(); ctx.arc(r * 0.65, 0, r * 0.22, 0, P2); ctx.fill(); break;
+    case 'chakra': ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, P2); ctx.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * P2; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, P2); ctx.fill(); break;
+    case 'taeguk': ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, Math.PI, 0); ctx.fill(); ctx.fillStyle = '#2a4a9a'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#c0242a'; ctx.beginPath(); ctx.arc(r * 0.42, 0, r * 0.43, 0, Math.PI); ctx.fill(); ctx.fillStyle = '#2a4a9a'; ctx.beginPath(); ctx.arc(-r * 0.42, 0, r * 0.43, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#fff6dc'; ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, P2); ctx.stroke(); break;
+    case 'mon': ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, P2); ctx.stroke(); for (let i = 0; i < 3; i++) { const a = i / 3 * P2 - Math.PI / 2; ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.38, Math.sin(a) * r * 0.38, r * 0.3, 0, P2); ctx.fill(); } break;
+    case 'rings': for (const [dx, dy] of [[0, -0.45], [-0.45, 0.32], [0.45, 0.32]]) { ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.34, 0, P2); ctx.stroke(); } break; // Timur's three rings
+    case 'flame': ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.6, -r * 0.2, 0, r * 0.1); ctx.quadraticCurveTo(-r * 0.6, -r * 0.2, 0, -r); ctx.fill(); ctx.beginPath(); ctx.arc(0, r * 0.45, r * 0.32, 0, P2); ctx.fill(); ctx.fillRect(-r * 0.7, r * 0.85, r * 1.4, r * 0.18); break;
+    case 'lotus': for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -r * 0.35, r * 0.22, r * 0.6, 0, 0, P2); ctx.fill(); ctx.restore(); } break;
+    default: for (let i = 0; i < 5; i++) { const a = i / 5 * P2 - Math.PI / 2, b = a + Math.PI / 5; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.lineTo(Math.cos(b) * r * 0.45, Math.sin(b) * r * 0.45); } ctx.fill();
+  }
+  ctx.restore();
 }
 export { RES_ICON, REL_COLORS, RELIGIONS, RESOURCES, NB, SEA };

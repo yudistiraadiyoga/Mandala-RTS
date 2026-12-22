@@ -1,5 +1,6 @@
 // Battlefield generation, terrain queries and pre-rendering.
 import { makeRng, clamp } from '../core/util.js';
+import { drawTown, townStyle } from './townart.js';
 
 export const BW = 2000, BH = 1400;
 
@@ -14,9 +15,10 @@ const PALETTE = {
   gunung: { ground: '#a39c7c', dark: '#857d60' },
 };
 
-export function generateTerrain({ terrain = 'dataran', walls = 0, seed = 1, season = 'timur' }) {
+// culture / religion: the city owner's tradition, for the look of the town; coastal: battle on a coast.
+export function generateTerrain({ terrain = 'dataran', walls = 0, seed = 1, season = 'timur', culture = 'tiongkok', religion = null, coastal = false }) {
   const rng = makeRng(seed);
-  const T = { type: terrain, walls, seed, season, hills: [], forests: [], marsh: [], river: null, fords: [], wallSegs: [], gates: [], town: null, rocks: [] };
+  const T = { type: terrain, walls, seed, season, culture: culture || 'tiongkok', religion, coastal: !!coastal, hills: [], forests: [], marsh: [], river: null, fords: [], wallSegs: [], gates: [], town: null, rocks: [] };
   const nHills = { bukit: 6, gunung: 9, dataran: 2, sawah: 1, stepa: 3, gurun: 3, hutan: 3, rawa: 1 }[terrain] ?? 2;
   for (let i = 0; i < nHills; i++) T.hills.push({ x: rng.int(150, BW - 150), y: rng.int(250, BH - 250), r: rng.int(140, terrain === 'gunung' ? 320 : 260), h: 0.5 + rng() * 0.5 });
   const nForest = { hutan: 10, rawa: 4, bukit: 4, gunung: 3, dataran: 3, sawah: 2, stepa: 1, gurun: 0 }[terrain] ?? 2;
@@ -61,10 +63,11 @@ export function generateTerrain({ terrain = 'dataran', walls = 0, seed = 1, seas
       [x1, y0, x1, cy - gw / 2], [x1, cy + gw / 2, x1, y1], // east
     ];
     T.houses = [];
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 130; i++) {
       const hx = x0 + 40 + rng() * (tw - 80), hy = y0 + 40 + rng() * (th - 80);
       if (Math.abs(hx - cx) < 60 || Math.abs(hy - cy) < 50) continue;
-      T.houses.push({ x: hx, y: hy, w: rng.int(22, 46), h: rng.int(16, 30), a: rng() < 0.5 ? 0 : Math.PI / 2 });
+      const ger = culture === 'stepa', r = rng.int(16, 24);
+      T.houses.push(ger ? { x: hx, y: hy, w: r, h: r, a: 0 } : { x: hx, y: hy, w: rng.int(22, 46), h: rng.int(16, 30), a: rng() < 0.5 ? 0 : Math.PI / 2 });
     }
   }
   T.rain = season === 'barat' && ['sawah', 'rawa', 'hutan', 'bukit'].includes(terrain) ? rng() < 0.45 : rng() < 0.08;
@@ -97,6 +100,7 @@ export function inRiver(T, x, y) {
   for (const f of T.fords) if (Math.abs(x - f.x) < f.w / 2) return false;
   return true;
 }
+export { townStyle };
 export function insideTown(T, x, y) { const t = T.town; return !!t && x > t.x && x < t.x + t.w && y > t.y && y < t.y + t.h; }
 
 export function speedMul(T, x, y, mount) {
@@ -284,35 +288,8 @@ export function renderTerrain(T, canvas) {
       }
     }
   }
-  // town
-  if (T.town) {
-    const t = T.town;
-    ctx.fillStyle = 'rgba(160,140,100,0.55)'; ctx.fillRect(t.x, t.y, t.w, t.h);
-    ctx.strokeStyle = 'rgba(120,100,70,0.5)'; ctx.lineWidth = 16;
-    ctx.beginPath(); ctx.moveTo(t.x + t.w / 2, t.y); ctx.lineTo(t.x + t.w / 2, t.y + t.h); ctx.moveTo(t.x, t.y + t.h / 2); ctx.lineTo(t.x + t.w, t.y + t.h / 2); ctx.stroke();
-    for (const h of T.houses) {
-      ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.a);
-      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(-h.w / 2 + 3, -h.h / 2 + 3, h.w, h.h);
-      ctx.fillStyle = '#8b5a3c'; ctx.fillRect(-h.w / 2, -h.h / 2, h.w, h.h);
-      ctx.fillStyle = '#a86e48'; ctx.fillRect(-h.w / 2, -h.h / 2, h.w, h.h / 2);
-      ctx.restore();
-    }
-    // central keep
-    ctx.fillStyle = '#9b8c72'; ctx.fillRect(t.x + t.w / 2 - 50, t.y + 30, 100, 70);
-    ctx.fillStyle = '#7a3b2b'; ctx.fillRect(t.x + t.w / 2 - 56, t.y + 26, 112, 22);
-    const wallW = 8 + t.level * 4;
-    ctx.lineCap = 'square';
-    for (const w of T.wallSegs) {
-      ctx.strokeStyle = '#4e463a'; ctx.lineWidth = wallW + 4; ctx.beginPath(); ctx.moveTo(w[0], w[1]); ctx.lineTo(w[2], w[3]); ctx.stroke();
-      ctx.strokeStyle = t.level === 1 ? '#8a6a42' : '#b3a688'; ctx.lineWidth = wallW; ctx.beginPath(); ctx.moveTo(w[0], w[1]); ctx.lineTo(w[2], w[3]); ctx.stroke();
-    }
-    // towers
-    if (t.level >= 2) {
-      const tw = [[t.x, t.y], [t.x + t.w, t.y], [t.x, t.y + t.h], [t.x + t.w, t.y + t.h]];
-      for (const g of T.gates) { const off = g.w / 2 + 12; if (g.side === 'S') tw.push([g.x - off, g.y], [g.x + off, g.y]); else tw.push([g.x, g.y - off], [g.x, g.y + off]); }
-      for (const [x, y] of tw) { ctx.fillStyle = '#4e463a'; ctx.fillRect(x - 14, y - 14, 28, 28); ctx.fillStyle = '#c2b596'; ctx.fillRect(x - 11, y - 11, 22, 22); }
-    }
-  }
+  // town, in the owner's architecture (battle/townart.js)
+  if (T.town) drawTown(ctx, T);
   // map edge vignette
   const g = ctx.createRadialGradient(BW / 2, BH / 2, BH * 0.45, BW / 2, BH / 2, BW * 0.75);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(30,20,5,0.35)');

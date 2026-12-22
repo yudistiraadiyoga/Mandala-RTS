@@ -6,6 +6,7 @@ import { autoResolve } from '../game/js/core/military.js';
 import { runEvents } from '../game/js/core/events.js';
 import * as R from '../game/js/core/rules.js';
 import { FACTIONS } from '../game/js/data/factions.js';
+import { msgText } from '../game/js/i18n.js';
 
 const player = process.argv[2] || 'majapahit';
 const turns = +(process.argv[3] || 60);
@@ -29,4 +30,4 @@ console.log('faction provs gold armies wibawa techs net');
 for (const r of rows.sort((a, b) => b[1] - a[1])) console.log(r.join(' '));
 console.log('rebel provinces', R.ownedProvinces(s, 'rebels').length, 'vassals', Object.keys(s.vassals).length, 'trade', Object.keys(s.trade).length);
 console.log('victory', JSON.stringify(victoryProgress(s)));
-console.log(s.log.slice(-8).map(l => l.text).join('\n'));
+console.log(s.log.slice(-8).map(l => l.msg ? msgText(l.msg) : l.text).join('\n'));

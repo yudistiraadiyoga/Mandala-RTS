@@ -1,9 +1,11 @@
 // Historical figures in the campaign: succession, commanders joining armies, court talents.
-import { FIGURES, FIG, REALM_TRAITS, GEN_TRAITS } from '../data/figures.js';
+import { FIGURES, FIG, REALM_TRAITS } from '../data/figures.js';
+import { GEN_TRAITS, FIG_SIGNATURE, fxLines } from '../data/traits.js';
 import { FACTIONS } from '../data/factions.js';
 import { generalName } from './state.js';
+import { newGeneral } from './generals.js';
 import { PROV } from './world.js';
-import { T, L } from '../i18n.js';
+import { T, L, M, msgText, REFS } from '../i18n.js';
 
 const yearOfTurn = turn => 1405 + Math.floor(turn / 2);
 export function figState(s, id) { s.figures ||= {}; return (s.figures[id] ||= { st: 'wait' }); }
@@ -21,14 +23,20 @@ export function realmCount(s, f, key) {
   return n;
 }
 export function realmTraitText(key) { return L(REALM_TRAITS[key] || REALM_TRAITS.none); }
-export function genTraitText(key) { return key ? L(GEN_TRAITS[key]) : ''; }
+// A commander's basic talent and, for great figures, his signature trait, with their effects.
+export function genTraitText(key, figId = null) {
+  return [key, FIG_SIGNATURE[figId]].filter(k => k && GEN_TRAITS[k]).map(k => `${L(GEN_TRAITS[k].name)}: ${fxLines(GEN_TRAITS[k].fx).join(', ')}`).join(' · ');
+}
 export function figOfArmy(a) { return a?.general?.fig ? FIG[a.general.fig] : null; }
 
-function note(s, text, f, type = 'figure') { s.log.push({ turn: s.turn, text, fac: [f], type }); }
+function note(s, msg, f, type = 'figure') { s.log.push({ turn: s.turn, msg, fac: [f], type }); }
 function popup(s, f, title, text, prov) { if (f === s.player) s.popups.push({ title, text, kind: 'news', prov }); }
 
 function releaseFromArmy(s, x) {
-  for (const a of Object.values(s.armies)) if (a.general?.fig === x.id) { a.general = { name: generalName(s, a.faction), stars: Math.min(1, a.general.stars) }; }
+  for (const a of Object.values(s.armies)) if (a.general?.fig === x.id) {
+    const st = figState(s, x.id); st.traits = a.general.traits || []; st.rec = a.general.rec || {};
+    a.general = { ...newGeneral(s, a.faction), stars: Math.min(1, a.general.stars) };
+  }
 }
 function assign(s, x) {
   const f = x.faction;
@@ -37,8 +45,8 @@ function assign(s, x) {
   const power = a => a.units.reduce((t, u) => t + u.men, 0);
   armies.sort((a, b) => power(b) - power(a));
   const a = armies[0];
-  a.general = { name: x.name, stars: Math.max(a.general?.stars || 0, x.stars || 2), fig: x.id };
-  const st = figState(s, x.id); st.st = 'army'; st.army = a.id;
+  const st = figState(s, x.id);
+  a.general = { name: x.name, stars: Math.max(a.general?.stars || 0, x.stars || 2), fig: x.id, traits: [...(st.traits || [])], rec: { ...(st.rec || {}) } }; st.st = 'army'; st.army = a.id;
   return a;
 }
 
@@ -61,8 +69,9 @@ export function updateFigures(s, quiet = false) {
         if (st.st === 'army') releaseFromArmy(s, next);
         st.st = 'ruler';
         if (!quiet) {
-          const text = old ? T('{0} mangkat. {1} naik takhta {2}.', figTitle(old), figTitle(next), FACTIONS[f].name) : T('{0} naik takhta {1}.', figTitle(next), FACTIONS[f].name);
-          if (FACTIONS[f].playable) note(s, text, f, 'event');
+          const msg = old ? M('{0} mangkat. {1} naik takhta {2}.', { fig: old.id }, { fig: next.id }, { fac: f }) : M('{0} naik takhta {1}.', { fig: next.id }, { fac: f });
+          const text = msgText(msg);
+          if (FACTIONS[f].playable) note(s, msg, f, 'event');
           popup(s, f, T('Takhta berganti'), `${text} ${next.bio ? L(next.bio) : ''}<br><br><b>${realmTraitText(next.rt)}</b>`);
         }
       }
@@ -76,12 +85,12 @@ export function updateFigures(s, quiet = false) {
         if (st.st === 'wait' && active) {
           st.st = 'court';
           const a = assign(s, x);
-          if (!quiet) popup(s, f, T('Tokoh baru: {0}', x.name), `${x.bio ? L(x.bio) + '<br><br>' : ''}${a ? T('{0} kini memimpin pasukan di {1}.', x.name, provName(a.prov)) : T('{0} menunggu di istana sampai ada pasukan untuk dipimpin.', x.name)}<br><b>${genTraitText(x.gt)}</b>`);
+          if (!quiet) popup(s, f, T('Tokoh baru: {0}', x.name), `${x.bio ? L(x.bio) + '<br><br>' : ''}${a ? T('{0} kini memimpin pasukan di {1}.', x.name, provName(a.prov)) : T('{0} menunggu di istana sampai ada pasukan untuk dipimpin.', x.name)}<br><b>${genTraitText(x.gt, x.id)}</b>`);
           continue;
         }
         if ((st.st === 'court' || st.st === 'army') && !active) {
           releaseFromArmy(s, x); st.st = 'gone';
-          if (!quiet && f === s.player) note(s, T('{0} meninggalkan dinas: wafat atau pensiun karena usia.', x.name), f);
+          if (!quiet && f === s.player) note(s, M('{0} meninggalkan dinas: wafat atau pensiun karena usia.', x.name), f);
           continue;
         }
         if (st.st === 'court') assign(s, x);
@@ -95,7 +104,7 @@ export function updateFigures(s, quiet = false) {
           if (!quiet) popup(s, f, T('Tokoh baru: {0}', x.name), `${x.bio ? L(x.bio) + '<br><br>' : ''}${T('{0} bergabung dengan istana.', x.name)}<br><b>${realmTraitText(x.rt)}</b>`);
         } else if (st.st === 'adv' && !active) {
           st.st = 'gone';
-          if (!quiet && f === s.player) note(s, T('{0} meninggalkan istana.', x.name), f);
+          if (!quiet && f === s.player) note(s, M('{0} meninggalkan istana.', x.name), f);
         }
       }
     }
@@ -106,8 +115,8 @@ export function updateFigures(s, quiet = false) {
 export function figureFalls(s, figId) {
   const x = FIG[figId]; if (!x) return;
   const st = figState(s, figId); st.st = 'dead';
-  const text = T('{0} gugur di medan perang.', x.name);
-  note(s, text, x.faction, x.faction === s.player ? 'bad' : 'figure');
+  const msg = M('{0} gugur di medan perang.', x.name), text = msgText(msg);
+  note(s, msg, x.faction, x.faction === s.player ? 'bad' : 'figure');
   if (x.faction === s.player) s.popups.push({ title: T('Panglima gugur'), text, kind: 'bad' });
 }
 
@@ -119,3 +128,5 @@ export function upcomingOf(s, f) {
   return (FIGURES[f] || []).filter(x => figState(s, x.id).st === 'wait').map(x => ({ x, year: Math.min(...[x.reign?.[0], x.gen?.[0], x.adv?.[0]].filter(v => v !== undefined)) }))
     .filter(o => o.year > year).sort((a, b) => a.year - b.year);
 }
+
+REFS.fig = v => FIG[v.fig] ? figTitle(FIG[v.fig]) : '';

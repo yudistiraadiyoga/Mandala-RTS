@@ -1,5 +1,5 @@
 // Historical and random events. Events fire on conditions, not fixed dates.
-import { T } from '../i18n.js';
+import { T, M } from '../i18n.js';
 import { PROV, PROV_IDS } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { UNITS_BY_CULTURE } from '../data/units.js';
@@ -74,7 +74,7 @@ const EVENTS = [
       s.factions[f].mem.ming ||= {};
       s.factions.ming.mem[f] ||= {};
       s.factions.ming.mem[f].zhenghe = { text: T("Menyambut armada harta"), v: 10 };
-      s.log.push({ turn: s.turn, text: T("Armada harta Zheng He singgah di {0}.", PROV[port].name), fac: [f, 'ming'], type: 'event' });
+      s.log.push({ turn: s.turn, msg: M("Armada harta Zheng He singgah di {0}.", { prov: port }), fac: [f, 'ming'], type: 'event' });
       if (f === s.player) popup(s, T("Armada Harta Zheng He"), T("Ratusan kapal jung raksasa Ming berlabuh di {0}. Para pedagang mendapat untung besar: +250 emas, dan istana Ming memandang kita lebih baik.", PROV[port].name), 'good');
       if (s.player === 'ming' && s.turn === 1) popup(s, T("Armada Harta Berlayar"), T("Laksamana Zheng He memimpin armada harta ke Samudra Barat. Selama 30 tahun ke depan, armada ini akan singgah di pelabuhan-pelabuhan Asia dan menambah Wibawa Ming."), 'good');
     },

@@ -1,11 +1,13 @@
 // Battle rendering, camera, mouse/keyboard controls, sound and HUD.
-import { T } from '../i18n.js';
+import { T, L } from '../i18n.js';
+import { GEN_TRAITS, fxLines } from '../data/traits.js';
 import { BattleSim, DT } from './sim.js';
 import * as TR from './terrain.js';
 import { RANGED, MOUNTED, CLASS_NAMES } from '../data/units.js';
 import { drawIcon, iconSVG, uiIcon } from '../ui/icons.js';
 import { el, clamp, shade, rgba, fmt } from '../core/util.js';
 import { audio } from '../audio.js';
+import { lookOf, getSprite, frameOf, getRotSprite, getAtlas, DIRS } from './sprites.js';
 
 const MORALE_STATE = u => u.state === 'routing' ? T("Kabur") : u.state === 'shattered' ? T("Bubar") : u.state === 'gone' ? (u.escaped ? T("Lolos") : T("Hancur")) : u.panicT > 0 ? T("Mengamuk") : u.morale < 12 ? T("Goyah") : u.engaged.length ? T("Bertempur") : T("Siap");
 const TAU = Math.PI * 2;
@@ -126,7 +128,7 @@ export class BattleView {
     const mine = this.sim.units.filter(u => u.side === this.player);
     const order = u => u.isGen ? 0 : MOUNTED.has(u.cls) ? 3 : RANGED.has(u.cls) ? 2 : u.mount === 'gun' ? 4 : 1;
     for (const u of mine.sort((a, b) => order(a) - order(b))) {
-      const card = el('div', { class: 'ucard' + (u.isGen ? T(" gen") : ''), title: u.name },
+      const card = el('div', { class: 'ucard' + (u.isGen ? ' gen' : ''), title: u.name },
         el('div', { class: 'ic', html: iconSVG(u.isGen ? 'gen' : u.cls, 'currentColor', 24) }),
         el('div', { class: 'nm' }, u.name.replace(/ \(.*\)/, '')),
         el('div', { class: 'men' }), el('div', { class: 'mor' }, el('i')));
@@ -209,7 +211,7 @@ export class BattleView {
       this.tip.classList.remove('hidden');
       this.tip.style.left = (this.mouse.x + 16) + 'px'; this.tip.style.top = (this.mouse.y + 12) + 'px';
       const mf = u.state === 'ready' ? clamp(u.morale / 60, 0, 1) : 0;
-      this.tip.innerHTML = T("<b>{0}</b><div class=\"dim\">{1}, {2}</div>\n        <div class=\"tip-row\"><span>Prajurit</span><b>{3} / {4}</b></div>\n        <div class=\"tip-row\"><span>Moral</span><b>{5}</b></div><div class=\"tip-bar\"><i style=\"width:{6}%\"></i></div>\n        {7}", u.name, CLASS_NAMES[u.cls], this.sim.sides[u.side].name, u.mount === 'ele' ? u.men + T(" gajah") : u.men, u.startMen, MORALE_STATE(u), Math.round(mf * 100), u.def.range ? T("<div class=\"tip-row\"><span>Amunisi</span><b>{0}</b></div>", u.ammo) : '');
+      this.tip.innerHTML = T("<b>{0}</b><div class=\"dim\">{1}, {2}</div>\n        <div class=\"tip-row\"><span>Prajurit</span><b>{3} / {4}</b></div>\n        <div class=\"tip-row\"><span>Moral</span><b>{5}</b></div><div class=\"tip-bar\"><i style=\"width:{6}%\"></i></div>\n        {7}", u.name, CLASS_NAMES[u.cls], this.sim.sides[u.side].name, u.mount === 'ele' ? u.men + T(" gajah") : u.men, u.startMen, MORALE_STATE(u), Math.round(mf * 100), u.def.range ? T("<div class=\"tip-row\"><span>Amunisi</span><b>{0}</b></div>", u.ammo) : '') + (u.isGen ? genTraitHtml(u) : '');
     } else this.tip.classList.add('hidden');
   }
   onMouseUp(e) {
@@ -593,96 +595,78 @@ export class BattleView {
       ctx.fillStyle = col; ctx.beginPath(); for (const [x, y] of P) ctx.rect(x - r + 0.7, y - r + 0.7, r * 2 - 1.4, r * 2 - 1.4); ctx.fill();
       ctx.globalAlpha = 1; return;
     }
-    if (u.mount === 'foot') {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath();
-      for (const [x, y] of P) { ctx.moveTo(x + 3.4, y + 1.4); ctx.arc(x + 1.1, y + 1.4, 2.3, 0, TAU); } ctx.fill();
-      if (lod >= 1) { // stepping feet
-        ctx.fillStyle = 'rgba(45,35,25,0.85)'; ctx.beginPath();
+    // detailed soldiers come from the sprite cache (battle/sprites.js): one drawImage per man
+    const look = u._look || (u._look = lookOf(u, col));
+    const m = ctx.getTransform();
+    // sprite detail follows the zoom: about two sprite pixels per screen pixel
+    const res = Math.min(6, Math.max(2, Math.ceil(m.a * 1.5)));
+    // mid zoom: pre-rotated copies at screen scale (zoom rounded to steps so the cache stays small)
+    const flat = lod >= 1 && !m.b && !m.c;
+    const scale = flat ? Math.round(m.a * 8) / 8 : 0;
+    const putFlat = (Lk, fr, x, y, h) => {
+      const dir = ((Math.round(h / TAU * DIRS) % DIRS) + DIRS) % DIRS;
+      const r = getRotSprite(Lk, fr, dir, scale);
+      ctx.drawImage(r.c, Math.round(m.a * x + m.e - r.half), Math.round(m.d * y + m.f - r.half));
+    };
+    if (flat) {
+      // weapons are drawn as one batch of lines; the sprites (without them) stay small
+      const lite = lod === 1 ? (u._lite || (u._lite = { ...look, lite: u.mount === 'foot' || u.mount === 'horse' })) : look;
+      if (lite.lite) this.drawWeaponsBatch(ctx, u, P);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (lod === 1 && (u.mount === 'foot' || u.mount === 'horse')) {
+        const at = getAtlas(lite, scale), cell = at.cell;
         for (const [x, y, h, sp, s] of P) {
-          if (sp < 6) continue;
-          const st = Math.sin(s.wp) * 1.4, c = Math.cos(h), sn = Math.sin(h);
-          const lx = -sn * 0.9, ly = c * 0.9;
-          ctx.moveTo(x + lx + c * st + 0.55, y + ly + sn * st); ctx.arc(x + lx + c * st, y + ly + sn * st, 0.55, 0, TAU);
-          ctx.moveTo(x - lx - c * st + 0.55, y - ly - sn * st); ctx.arc(x - lx - c * st, y - ly - sn * st, 0.55, 0, TAU);
+          const dir = ((Math.round(h / TAU * DIRS) % DIRS) + DIRS) % DIRS;
+          ctx.drawImage(at.c, frameOf(sp, s) * cell, dir * cell, cell, cell, Math.round(m.a * x + m.e - at.half), Math.round(m.d * y + m.f - at.half), cell, cell);
         }
-        ctx.fill();
+        ctx.setTransform(m); ctx.globalAlpha = 1; return;
       }
-      ctx.fillStyle = dark; ctx.beginPath(); for (const [x, y, h] of P) { ctx.moveTo(x + 2.7, y); ctx.ellipse(x, y, 1.9, 2.7, h, 0, TAU); } ctx.fill();
-      ctx.fillStyle = col; ctx.beginPath(); for (const [x, y, h] of P) { ctx.moveTo(x + 2.1, y); ctx.ellipse(x, y, 1.35, 2.1, h, 0, TAU); } ctx.fill();
-      if (lod >= 1 && WEAPON[u.cls]) {
-        const len = u.cls === 'spear' ? 7.5 : u.cls === 'gun' ? 5 : u.cls === 'sword' ? 3.6 : 3;
-        ctx.strokeStyle = WEAPON[u.cls]; ctx.lineWidth = u.cls === 'spear' ? 0.7 : 0.9; ctx.lineCap = 'round'; ctx.beginPath();
-        for (const [x, y, h, , s] of P) {
-          const sw = u.cls === 'sword' ? Math.sin(s.ph * 2) * s.lunge * 1.2 : 0;
-          const ha = h + sw, c = Math.cos(ha), sn = Math.sin(ha);
-          const bx = x - Math.sin(h) * 1.5, by = y + Math.cos(h) * 1.5;
-          const ext = s.lunge * (u.cls === 'spear' ? 2.4 : 1);
-          ctx.moveTo(bx - c * (1 - ext), by - sn * (1 - ext)); ctx.lineTo(bx + c * (len + ext), by + sn * (len + ext));
-        }
-        ctx.stroke();
-        if (u.cls === 'spear' && lod >= 2) {
-          ctx.fillStyle = '#d8d4c8'; ctx.beginPath();
-          for (const [x, y, h, , s] of P) { const c = Math.cos(h), sn = Math.sin(h), ext = s.lunge * 2.4; const tx = x - sn * 1.5 + c * (len + ext), ty = y + c * 1.5 + sn * (len + ext); ctx.moveTo(tx + c * 1.4, ty + sn * 1.4); ctx.lineTo(tx - sn * 0.5, ty + c * 0.5); ctx.lineTo(tx + sn * 0.5, ty - c * 0.5); }
-          ctx.fill();
-        }
-      }
-      if (u.def.shield) { ctx.fillStyle = light; ctx.strokeStyle = dark; ctx.lineWidth = 0.4; ctx.beginPath(); for (const [x, y, h] of P) { const bx = x + Math.cos(h) * 1.4 + Math.sin(h) * 1.6, by = y + Math.sin(h) * 1.4 - Math.cos(h) * 1.6; ctx.moveTo(bx + 1.3, by); ctx.arc(bx, by, 1.3, 0, TAU); } ctx.fill(); if (lod >= 2) ctx.stroke(); }
-      ctx.fillStyle = SKIN; ctx.beginPath(); for (const [x, y, h] of P) { const hx = x + Math.cos(h) * 0.5, hy = y + Math.sin(h) * 0.5; ctx.moveTo(hx + 0.95, hy); ctx.arc(hx, hy, 0.95, 0, TAU); } ctx.fill();
-      if (lod >= 2) { ctx.fillStyle = shade(col, -0.2); ctx.beginPath(); for (const [x, y, h] of P) { const hx = x + Math.cos(h) * 0.3, hy = y + Math.sin(h) * 0.3; ctx.moveTo(hx + 0.7, hy); ctx.arc(hx, hy, 0.7, 0, TAU); } ctx.fill(); }
-    } else if (u.mount === 'horse') {
-      ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.beginPath(); for (const [x, y, h] of P) { ctx.moveTo(x + 7, y + 2.2); ctx.ellipse(x + 2, y + 2.2, 5.4, 2.6, h, 0, TAU); } ctx.fill();
-      if (lod >= 1) { // legs
-        ctx.strokeStyle = '#3e2a18'; ctx.lineWidth = 0.8; ctx.beginPath();
-        for (const [x, y, h, sp, s] of P) {
-          const c = Math.cos(h), sn = Math.sin(h), g = sp > 8 ? Math.sin(s.wp * 1.6) : 0;
-          for (const [f, side, ph] of [[3, 1, 0], [3, -1, 0.5], [-3, 1, 0.25], [-3, -1, 0.75]]) {
-            const sw = sp > 8 ? Math.sin(s.wp * 1.6 + ph * TAU) * 2 : 0; void g;
-            const ax = x + c * f - sn * side * 1.6, ay = y + sn * f + c * side * 1.6;
-            ctx.moveTo(ax, ay); ctx.lineTo(ax + c * sw - sn * side * 1.4, ay + sn * sw + c * side * 1.4);
-          }
-        }
-        ctx.stroke();
-      }
-      ctx.fillStyle = '#6b4a2e'; ctx.beginPath(); for (const [x, y, h] of P) { ctx.moveTo(x + 5, y); ctx.ellipse(x, y, 5, 2.3, h, 0, TAU); } ctx.fill();
-      ctx.fillStyle = '#4a3220'; ctx.beginPath(); for (const [x, y, h, sp, s] of P) { const bob = sp > 8 ? Math.sin(s.wp * 1.6) * 0.5 : 0; const hx = x + Math.cos(h) * (5.3 + bob), hy = y + Math.sin(h) * (5.3 + bob); ctx.moveTo(hx + 1.5, hy); ctx.ellipse(hx, hy, 1.9, 1.2, h, 0, TAU); } ctx.fill();
-      ctx.fillStyle = dark; ctx.beginPath(); for (const [x, y] of P) { ctx.moveTo(x + 2.4, y); ctx.arc(x, y, 2.4, 0, TAU); } ctx.fill();
-      ctx.fillStyle = col; ctx.beginPath(); for (const [x, y] of P) { ctx.moveTo(x + 1.7, y); ctx.arc(x, y, 1.7, 0, TAU); } ctx.fill();
-      ctx.fillStyle = SKIN; ctx.beginPath(); for (const [x, y, h] of P) { const hx = x + Math.cos(h) * 0.4, hy = y + Math.sin(h) * 0.4; ctx.moveTo(hx + 0.9, hy); ctx.arc(hx, hy, 0.9, 0, TAU); } ctx.fill();
-      if (lod >= 1 && (u.cls === 'cav' || u.cls === 'hcav' || u.cls === 'gen')) { ctx.strokeStyle = '#d0c4a8'; ctx.lineWidth = 0.7; ctx.beginPath(); for (const [x, y, h, , s] of P) { const c = Math.cos(h), sn = Math.sin(h), e = s.lunge * 2; ctx.moveTo(x - sn * 1.6, y + c * 1.6); ctx.lineTo(x - sn * 1.6 + c * (9 + e), y + c * 1.6 + sn * (9 + e)); } ctx.stroke(); }
-      if (lod >= 1 && u.cls === 'harcher') { ctx.strokeStyle = '#5a3e1c'; ctx.lineWidth = 0.6; ctx.beginPath(); for (const [x, y, h] of P) { const c = Math.cos(h), sn = Math.sin(h); ctx.moveTo(x + sn * 2.4 + c * 0.5, y - c * 2.4 + sn * 0.5); ctx.arc(x + sn * 2.4, y - c * 2.4, 1.8, h - 1.2, h + 1.2); } ctx.stroke(); }
-    } else if (u.mount === 'ele') {
-      const t = performance.now() / 1000;
-      for (const [x, y, h, sp, s] of P) {
-        ctx.save(); ctx.translate(x, y); ctx.rotate(h);
-        const walk = sp > 5 ? Math.sin(s.wp * 0.8) : 0, ear = Math.sin(t * 2 + s.ph) * 0.25;
-        ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(3, 3, 12.5, 8, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#6f6d69'; for (const [lx, ly] of [[6, 5.5], [6, -5.5], [-6, 5.5], [-6, -5.5]]) { ctx.beginPath(); ctx.ellipse(lx + walk * (lx * ly > 0 ? 1.5 : -1.5), ly, 2.2, 1.8, 0, 0, TAU); ctx.fill(); }
-        ctx.fillStyle = '#8c8a86'; ctx.beginPath(); ctx.ellipse(0, 0, 12, 7.5, 0, 0, TAU); ctx.fill();
-        ctx.fillStyle = '#7a7874'; ctx.beginPath(); ctx.ellipse(10, 0, 5, 4.5, 0, 0, TAU); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(7, -5.5, 3.5, 2.5, 0.4 - ear, 0, TAU); ctx.ellipse(7, 5.5, 3.5, 2.5, -0.4 + ear, 0, TAU); ctx.fill();
-        ctx.strokeStyle = '#6f6d69'; ctx.lineWidth = 1.8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(14, 0); ctx.quadraticCurveTo(18, Math.sin(t * 1.5 + s.ph) * 3, 20 + s.lunge * 3, Math.sin(t * 1.1 + s.ph) * 4); ctx.stroke();
-        ctx.strokeStyle = '#f4efe2'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(13, -2); ctx.lineTo(17, -3.5); ctx.moveTo(13, 2); ctx.lineTo(17, 3.5); ctx.stroke();
-        ctx.fillStyle = dark; ctx.fillRect(-5, -4, 8, 8); ctx.fillStyle = col; ctx.fillRect(-4, -3, 6, 6);
-        ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(-1, 0, 1.2, 0, TAU); ctx.fill();
-        if (u.panicT > 0) { ctx.strokeStyle = '#ff5030'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 15, 0, TAU); ctx.stroke(); }
-        ctx.restore();
-      }
-    } else {
-      const guns = u.guns || 1;
-      const ox = u.rx - u.x, oy = u.ry - u.y;
-      for (let g = 0; g < guns; g++) {
-        const [x, y] = this.sim.slot(u, g);
-        ctx.save(); ctx.translate(x + ox, y + oy); ctx.rotate(u.ra);
-        ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(-6, -3, 16, 8);
-        if (u.cls === 'rocket') { ctx.fillStyle = '#6b4a2e'; ctx.fillRect(-7, -5, 12, 10); ctx.fillStyle = '#3a2a1a'; for (let i = -4; i <= 4; i += 2) ctx.fillRect(-6, i - 0.5, 12, 1); }
-        else { ctx.fillStyle = '#4a3a26'; ctx.beginPath(); ctx.arc(-3, -5, 2.6, 0, TAU); ctx.arc(-3, 5, 2.6, 0, TAU); ctx.fill(); ctx.fillStyle = '#5a4a32'; ctx.fillRect(-7, -4, 8, 8); ctx.fillStyle = '#a07a3a'; ctx.fillRect(-4, -2, 15, 4); ctx.fillStyle = '#7a5a28'; ctx.fillRect(9, -2.5, 2.5, 5); }
-        ctx.restore();
-      }
-      ctx.fillStyle = dark; ctx.beginPath(); for (const [x, y, h] of P) { ctx.moveTo(x + 2.4, y); ctx.ellipse(x, y, 1.7, 2.4, h, 0, TAU); } ctx.fill();
-      ctx.fillStyle = col; ctx.beginPath(); for (const [x, y, h] of P) { ctx.moveTo(x + 1.8, y); ctx.ellipse(x, y, 1.2, 1.8, h, 0, TAU); } ctx.fill();
-      ctx.fillStyle = SKIN; ctx.beginPath(); for (const [x, y] of P) { ctx.moveTo(x + 0.9, y); ctx.arc(x, y, 0.9, 0, TAU); } ctx.fill();
+      if (u.mount === 'gun') {
+        const guns = u.guns || 1, ox = u.rx - u.x, oy = u.ry - u.y;
+        for (let g = 0; g < guns; g++) { const [x, y] = this.sim.slot(u, g); putFlat(look, 0, x + ox, y + oy, u.ra); }
+        const crew = u._crew || (u._crew = { ...look, mount: 'foot', cls: 'crew', shield: null, machine: null });
+        for (const [x, y, h, sp, s] of P) putFlat(crew, frameOf(sp, s), x, y, h);
+      } else for (const [x, y, h, sp, s] of P) putFlat(look, frameOf(sp, s), x, y, h);
+      ctx.setTransform(m); ctx.globalAlpha = 1;
+      if (u.mount === 'ele' && u.panicT > 0) { ctx.strokeStyle = '#ff5030'; ctx.lineWidth = 1.5; ctx.beginPath(); for (const [x, y] of P) { ctx.moveTo(x + 15, y); ctx.arc(x, y, 15, 0, TAU); } ctx.stroke(); }
+      return;
     }
+    const put = (spr, x, y, h) => {
+      const c = Math.cos(h), sn = Math.sin(h);
+      ctx.setTransform(m.a * c + m.c * sn, m.b * c + m.d * sn, -m.a * sn + m.c * c, -m.b * sn + m.d * c, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f);
+      ctx.drawImage(spr.c, -spr.ox, -spr.oy, spr.w, spr.h);
+    };
+    if (u.mount === 'gun') {
+      const guns = u.guns || 1, ox = u.rx - u.x, oy = u.ry - u.y;
+      const mspr = getSprite(look, 0, res);
+      for (let g = 0; g < guns; g++) { const [x, y] = this.sim.slot(u, g); put(mspr, x + ox, y + oy, u.ra); }
+      const crew = u._crew || (u._crew = { ...look, mount: 'foot', cls: 'crew', shield: null, machine: null });
+      for (const [x, y, h, sp, s] of P) put(getSprite(crew, frameOf(sp, s), res), x, y, h);
+    } else {
+      for (const [x, y, h, sp, s] of P) put(getSprite(look, frameOf(sp, s), res), x, y, h);
+      if (u.mount === 'ele' && u.panicT > 0) { ctx.setTransform(m); ctx.strokeStyle = '#ff5030'; ctx.lineWidth = 1.5; ctx.beginPath(); for (const [x, y] of P) { ctx.moveTo(x + 15, y); ctx.arc(x, y, 15, 0, TAU); } ctx.stroke(); }
+    }
+    ctx.setTransform(m);
     ctx.globalAlpha = 1;
+  }
+  // Weapons for the mid zoom, in world coordinates: spears, lances, swords, guns and bows as batched lines.
+  drawWeaponsBatch(ctx, u, P) {
+    const cls = u.cls;
+    if (u.mount === 'horse') {
+      if (cls === 'harcher') return;
+      ctx.strokeStyle = '#d6cbb0'; ctx.lineWidth = 0.6; ctx.beginPath();
+      for (const [x, y, h, , s] of P) { const c = Math.cos(h), sn = Math.sin(h), e = s.lunge * 2; ctx.moveTo(x - sn * 1.6 - c * 1.5, y + c * 1.6 - sn * 1.5); ctx.lineTo(x - sn * 1.6 + c * (10 + e), y + c * 1.6 + sn * (10 + e)); }
+      ctx.stroke(); return;
+    }
+    const len = cls === 'spear' ? 9 : cls === 'gun' ? 5.5 : cls === 'sword' ? 3.6 : cls === 'xbow' ? 3.2 : 0;
+    if (!len) return;
+    ctx.strokeStyle = cls === 'sword' ? '#e2e0d8' : cls === 'gun' ? '#3a3a3a' : '#6a4a26'; ctx.lineWidth = cls === 'spear' ? 0.55 : 0.8; ctx.lineCap = 'round'; ctx.beginPath();
+    for (const [x, y, h, , s] of P) {
+      const ext = s.lunge * (cls === 'spear' ? 2.6 : 1), c = Math.cos(h), sn = Math.sin(h);
+      const bx = x - sn * 1.5, by = y + c * 1.5;
+      ctx.moveTo(bx - c * (2.3 - ext), by - sn * (2.3 - ext)); ctx.lineTo(bx + c * (len + ext), by + sn * (len + ext));
+    }
+    ctx.stroke();
   }
   bannerPos(u) {
     const x = u.rx ?? u.x, y = u.ry ?? u.y, a = u.ra ?? u.a;
@@ -743,7 +727,7 @@ export class BattleView {
       card.querySelector('.men').textContent = u.mount === 'ele' ? T("{0} gajah", u.men) : u.men;
       const mf = u.state === 'ready' ? clamp(u.morale / 60, 0.05, 1) : 0;
       const bar = card.querySelector('.mor i'); bar.style.width = (mf * 100) + '%'; bar.style.background = mf > 0.5 ? '#79c86a' : mf > 0.25 ? '#e8c04a' : '#e0702a';
-      card.title = `${u.name}: ${MORALE_STATE(u)}${u.def.range ? T(", amunisi {0}", u.ammo) : ''}`;
+      card.title = `${u.name}: ${MORALE_STATE(u)}${u.def.range ? T(", amunisi {0}", u.ammo) : ''}${u.isGen ? '\n' + genTraitLines(u).join('\n') : ''}`;
     }
     const recent = S.messages.slice(-5);
     this.msgs.innerHTML = recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(1 - (S.time - m.t) / 30, 0.2, 1), m.text)).join('');
@@ -773,3 +757,11 @@ export class BattleView {
 }
 function angd(a, b) { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; }
 const TR_NAMES = { sawah: T("Sawah"), dataran: T("Dataran"), rawa: T("Rawa"), bukit: T("Perbukitan"), hutan: T("Hutan"), gurun: T("Gurun"), stepa: T("Stepa"), gunung: T("Pegunungan") };
+
+// The commander's traits, for the bodyguard unit's tooltip and card.
+function genTraitLines(u) { return (u.src.genTraits || []).filter(id => GEN_TRAITS[id]).map(id => `${L(GEN_TRAITS[id].name)}: ${fxLines(GEN_TRAITS[id].fx).join(', ')}`); }
+function genTraitHtml(u) {
+  const ids = (u.src.genTraits || []).filter(id => GEN_TRAITS[id]);
+  if (!ids.length) return '';
+  return `<div class="tip-traits"><div class="dim">${T('Sifat panglima')}</div>${ids.map(id => `<div class="tip-trait${GEN_TRAITS[id].bad ? ' bad' : ''}"><b>${L(GEN_TRAITS[id].name)}</b> <span>${fxLines(GEN_TRAITS[id].fx).join(' · ')}</span></div>`).join('')}</div>`;
+}

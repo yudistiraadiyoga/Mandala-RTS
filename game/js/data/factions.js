@@ -1,5 +1,5 @@
 // Factions, cultures and religions.
-import { LANG, localize } from '../i18n.js';
+import { LANG, localize, REFS } from '../i18n.js';
 import { CULTURES_EN, RELIGIONS_EN, FACTIONS_EN, DIFF_EN } from '../lang/en_data.js';
 export const CULTURES = {
   nusantara: { name: 'Nusantara', gov: 'Keraton', region: 'Nusantara' },
@@ -245,3 +245,82 @@ if (LANG === 'en') {
   localize(CULTURES, CULTURES_EN); localize(RELIGIONS, RELIGIONS_EN); localize(FACTIONS, FACTIONS_EN);
   for (const f in FACTIONS) if (FACTIONS[f].difficulty) FACTIONS[f].difficulty = DIFF_EN[FACTIONS[f].difficulty] || FACTIONS[f].difficulty;
 }
+REFS.fac = v => FACTIONS[v.fac]?.name || '';
+REFS.cul = v => v.cul === 'nusantara' ? CULTURES.nusantara.name : (CULTURES[v.cul]?.name || '');
+
+// ---------- faction traits (data-driven) ----------
+// bonuses / malus are effect sets (see data/traits.js); every effect is read through factionMods().
+// name: the trait's title, shown with the list of its effects.
+const FT = (name, bonuses, malus = {}) => ({ name: { id: name[0], en: name[1] }, bonuses, malus });
+export const FACTION_TRAITS = {
+  majapahit: FT(['Armada Jung & Cetbang', 'Junk Fleets & Cetbang'], { seaRange: 1, portIncome: 0.15, vassalTax: 0.2, artCost: -0.25, cetbang: 1 }, { research: -0.1 }),
+  malaka: FT(['Bandar Selat', 'Port of the Strait'], { portIncome: 0.5, tradeIncome: 0.3, diplo: 10 }, { unitCost: 0.1 }),
+  ayutthaya: FT(['Lumbung Padi & Gajah Raja', 'Rice Bowl & Royal Elephants'], { sawahIncome: 0.15, eleMor: 8 }, { seaRange: -1 }),
+  daiviet: FT(['Benteng Rimba', 'Jungle Fortress'], { forestMor: 10, forestAtk: 4, gunAcc: 0.15 }, { diplo: -10 }),
+  ava: FT(['Wajib Militer', 'Levy Rolls'], { levyCost: -0.2, replen: 0.25 }, { corruption: 0.05 }),
+  ming: FT(['Kekaisaran Langit', 'Celestial Empire'], { tribute: 60, garrison: 0.25, gunAcc: 0.1 }, { corruption: 0.1 }),
+  joseon: FT(['Akademi & Busur Komposit', 'Academy & Composite Bow'], { research: 0.25, acc: 0.1 }, { income: -0.05 }),
+  ashikaga: FT(['Kehormatan Samurai', 'Samurai Honour'], { mor: 5, bodyguard: 6 }, { order: -1 }),
+  timuriyah: FT(['Warisan Timur', 'Legacy of Timur'], { chg: 8, cavAtk: 4, siegeDmg: 0.25 }, { order: -1 }),
+  mongol: FT(['Ordu Pengembara', 'Nomad Horde'], { mountedMoves: 1, steppeStride: 1, harcherAcc: 0.1 }, { research: -0.25, buildCost: 0.15 }),
+  vijayanagara: FT(['Kota Kemenangan', 'City of Victory'], { garrison: 0.3, wallHp: 0.4, defendMor: 8, gemIncome: 0.6 }, { seaRange: -1 }),
+  bahmani: FT(['Kavaleri Afaqi', 'Afaqi Horse'], { mercCost: -0.25, cavAtk: 2 }, { order: -1 }),
+  // event factions
+  demak: FT(['Semangat Wali Songo', 'Zeal of the Wali Songo'], { mor: 4, order: 1, portIncome: 0.15 }),
+  mughal: FT(['Meriam & Tulughma', 'Guns & Tulughma'], { gunAcc: 0.2, siegeDmg: 0.2, chg: 6 }, { order: -1 }),
+  hosokawa: FT(['Kapal Kangō', 'Kangō Ships'], { tradeIncome: 0.25, mor: 3 }),
+  yamana: FT(['Tuan Sebelas Provinsi', 'Lord of Eleven Provinces'], { garrison: 0.2, mor: 3 }),
+  // minor factions
+  sunda: FT(['Dataran Tinggi Pasundan', 'Sundanese Highlands'], { forestMor: 6, defendMor: 4 }),
+  pagaruyung: FT(['Emas Minangkabau', 'Minangkabau Gold'], { gemIncome: 0.4 }),
+  pasai: FT(['Bandar Lada', 'Pepper Port'], { tradeIncome: 0.25 }),
+  daha: FT(['Berlian Kalimantan', 'Bornean Diamonds'], { gemIncome: 0.3, order: 1 }),
+  kutai: FT(['Pedalaman Mahakam', 'Mahakam Interior'], { forestMor: 6, forestAtk: 3 }),
+  brunei: FT(['Bandar Kalimantan Utara', 'North Borneo Harbour'], { portIncome: 0.25 }),
+  gowa: FT(['Pelaut Bugis-Makassar', 'Bugis-Makassar Sailors'], { seaRange: 1, coastMor: 5 }),
+  ternate: FT(['Pulau Cengkih', 'Clove Island'], { resIncome: 0.4 }),
+  tondo: FT(['Pasar Manila', 'Manila Market'], { tradeIncome: 0.2 }),
+  sulu: FT(['Perompak Laut Sulu', 'Sulu Sea Raiders'], { seaRange: 1, mor: 3 }),
+  lanka: FT(['Kayu Manis & Permata', 'Cinnamon & Gems'], { resIncome: 0.3 }),
+  lanna: FT(['Kerajaan Sejuta Sawah', 'Kingdom of a Million Fields'], { forestMor: 6, sawahIncome: 0.1 }),
+  khmer: FT(['Warisan Angkor', 'Angkorian Heritage'], { sawahIncome: 0.1, eleMor: 6 }),
+  champa: FT(['Pelaut Cham', 'Cham Seafarers'], { seaRange: 1, mor: 3 }),
+  lanxang: FT(['Negeri Sejuta Gajah', 'Land of a Million Elephants'], { eleMor: 8 }),
+  arakan: FT(['Pesisir Teluk Benggala', 'Bay of Bengal Coast'], { seaRange: 1, portIncome: 0.15 }),
+  hanthawaddy: FT(['Pelabuhan Pegu', 'Port of Pegu'], { portIncome: 0.2, def: 2 }),
+  jurchen: FT(['Pemburu Hutan Manchuria', 'Manchurian Hunters'], { chg: 4, forestMor: 4 }),
+  ryukyu: FT(['Jembatan Bangsa-Bangsa', 'Bridge of Nations'], { tradeIncome: 0.3 }),
+  oirat: FT(['Empat Oirat', 'Four Oirat'], { harcherAcc: 0.1, chg: 4 }),
+  moghulistan: FT(['Khan Chagatai', 'Chagatai Khans'], { cavAtk: 3 }),
+  tibet: FT(['Biara di Atap Dunia', 'Monasteries on the Roof of the World'], { wibawa: 1, defendMor: 6 }),
+  ulusjochi: FT(['Gerombolan Emas', 'Golden Horde'], { chg: 4, horseUpkeep: -0.1 }),
+  hormuz: FT(['Gerbang Teluk Persia', 'Gate of the Persian Gulf'], { portIncome: 0.4 }),
+  delhi: FT(['Takhta Delhi', 'Throne of Delhi'], { cavAtk: 3 }, { order: -1 }),
+  kashmir: FT(['Lembah Bertembok Gunung', 'Mountain-Walled Valley'], { defendMor: 6 }),
+  jaunpur: FT(['Shiraz dari Timur', 'Shiraz of the East'], { research: 0.15 }),
+  nepal: FT(['Benteng Himalaya', 'Himalayan Fortress'], { defendMor: 8 }),
+  bengala: FT(['Delta Gangga', 'Ganges Delta'], { sawahIncome: 0.15 }),
+  ahom: FT(['Penjaga Brahmaputra', 'Brahmaputra Guardians'], { forestMor: 8 }),
+  orissa: FT(['Gajah Gajapati', 'Gajapati Elephants'], { eleMor: 6 }),
+  gond: FT(['Raja-Raja Hutan', 'Forest Kings'], { forestMor: 8 }),
+  malwa: FT(['Mandu yang Megah', 'Splendid Mandu'], { buildCost: -0.1 }),
+  mewar: FT(['Rajput Sisodia', 'Sisodia Rajputs'], { mor: 6 }),
+  sindh: FT(['Muara Indus', 'Indus Delta'], { tradeIncome: 0.15 }),
+  gujarat: FT(['Pedagang Gujarat', 'Gujarati Merchants'], { portIncome: 0.3 }),
+  velama: FT(['Benteng Telingana', 'Telangana Forts'], { defendMor: 6 }),
+  reddi: FT(['Sawah Godavari', 'Godavari Paddies'], { sawahIncome: 0.1 }),
+  zamorin: FT(['Raja Laut Malabar', 'Sea King of Malabar'], { portIncome: 0.35 }),
+};
+// Every faction of a culture shares these.
+export const CULTURE_TRAITS = { stepa: { horseUpkeep: -0.35 } };
+const MODS = {};
+// All effects of a faction (culture + bonuses + malus), cached. Unknown keys read as 0.
+export function factionMods(f) {
+  if (MODS[f]) return MODS[f];
+  const F = FACTIONS[f] || {}; const t = FACTION_TRAITS[f] || {};
+  const m = { ...(CULTURE_TRAITS[F.culture] || {}) };
+  for (const src of [t.bonuses, t.malus]) for (const k in src || {}) m[k] = (m[k] || 0) + src[k];
+  return (MODS[f] = m);
+}
+export const fmod = (f, k) => factionMods(f)[k] || 0;
+for (const f in FACTION_TRAITS) if (FACTIONS[f]) FACTIONS[f].traits = FACTION_TRAITS[f];

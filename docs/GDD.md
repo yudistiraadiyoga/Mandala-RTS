@@ -1,0 +1,578 @@
+# MANDALA: Perang Kerajaan Asia — Game Design Document
+
+Dec 18, 2026 · @fefe
+
+## Ringkasan & visi
+
+MANDALA adalah game grand strategy untuk PC dengan tampilan 2D top-down. Pemain memimpin satu kerajaan Asia mulai tahun 1405, membangun dan memperluas wilayah di peta kampanye turn-based, lalu memimpin langsung pertempuran real-time dengan formasi, moral, dan medan.
+
+**Kalimat jual:** “Total War untuk Asia — dari armada jung Majapahit sampai kavaleri stepa Mongol, dalam satu peta.”
+
+### Pilar desain
+
+1. **Asia yang beragam.** Setiap kelompok budaya bermain berbeda: gajah perang, pemanah berkuda, armada jung, prajurit samurai, meriam awal. Tidak ada faksi yang sekadar ganti warna.
+2. **Kekuasaan ala Mandala.** Kekuatan memancar dari ibu kota dan melemah di pinggiran. Upeti, vassal, dan pengaruh sama penting dengan merebut kota.
+3. **Laut dan musim.** Angin monsun menentukan kapan armada bisa berlayar. Jalur rempah dan jalur sutra menjadi urat nadi ekonomi.
+4. **Pertempuran yang terbaca.** Kamera top-down membuat keputusan taktis jelas: formasi, sayap, cadangan, moral. Kemenangan datang dari rencana, bukan klik cepat.
+
+### Target & platform
+
+| Aspek | Keputusan |
+| --- | --- |
+| Pemain | Usia 16+, penggemar Total War, Crusader Kings, Age of Empires; pemain Asia yang ingin melihat sejarah kawasannya sendiri |
+| Platform | PC (Windows, Linux, macOS) lewat Steam dan itch.io |
+| Mode | Single-player kampanye dan custom battle; multiplayer battle setelah rilis |
+| Durasi | Kampanye penuh 20–40 jam; satu pertempuran 10–25 menit |
+| Bahasa | Indonesia dan Inggris sejak awal |
+
+## Status prototipe (v0.3)
+
+Prototipe yang bisa dimainkan sudah ada di versi 0.3: file Mandala.exe untuk Windows 10/11, dimainkan lokal tanpa internet. Game dibuat dengan HTML5 Canvas dan JavaScript, dibungkus launcher Go yang membuka jendela aplikasi Edge dan menyimpan save di %AppData%\\MANDALA\\saves.
+
+| Versi | Isi utama |
+| --- | --- |
+| v0.3 | Bahasa Inggris sebagai bawaan dan Bahasa Indonesia sebagai pilihan; 74 pasukan khas di 41 wilayah ala Rome 2; 164 tokoh sejarah untuk 27 kerajaan |
+| v0.2 | Gerakan prajurit lebih halus, UI baru bergaya naskah lontar dan prada emas, musik latar per budaya, efek suara, narator dan jawaban pasukan |
+| v0.1 | Kampanye 153 provinsi dengan 12 kerajaan yang bisa dimainkan, pertempuran real-time 2D, AI, simpan/muat, pertempuran kustom |
+
+Belum ada: agen, pertempuran laut real-time, event kedatangan Portugis, dan multiplayer.
+
+## Latar & era
+
+Kampanye dimulai tahun 1405 dan berakhir paling lambat 1555. Tahun 1405 dipilih karena Asia sedang berubah serentak: Timur wafat saat bergerak ke Tiongkok, armada Zheng He mulai berlayar, dan Majapahit terbelah oleh Perang Paregreg. Setiap faksi langsung punya krisis dan peluang.
+
+### Waktu
+
+- **1 giliran = 1 musim monsun (6 bulan):** Musim Barat (Okt–Mar) dan Musim Timur (Apr–Sep).
+- **Maksimum 300 giliran.** Kondisi kemenangan normalnya tercapai di giliran 150–200.
+- Karakter menua satu tahun setiap dua giliran.
+
+### Cakupan peta
+
+Peta membentang dari Herat dan Samarkand di barat sampai Jepang di timur, dari stepa Mongolia di utara sampai Maluku dan Timor di selatan. Peta dibagi ke empat kawasan:
+
+| Kawasan | Isi utama | Karakter medan |
+| --- | --- | --- |
+| Nusantara | Jawa, Sumatra, Semenanjung Malaya, Kalimantan, Sulawesi, Maluku | Kepulauan, selat, hutan hujan, gunung api |
+| Asia Tenggara daratan | Lembah Irawadi, Chao Phraya, Mekong, pesisir Dai Viet dan Champa | Sungai besar, sawah, hutan, perbukitan |
+| Asia Timur | Tiongkok Ming, Korea, Jepang | Dataran padat kota, tembok, pegunungan, laut pedalaman |
+| Asia Selatan & Tengah | Dekkan, India Utara, Khorasan, Transoksania, stepa Mongolia | Gurun, stepa, dataran tinggi, sungai Indus–Gangga |
+
+### Event sejarah dinamis
+
+Event di bawah dipicu oleh kondisi, bukan tanggal pasti. Jika pemain sudah mengubah sejarah, event bisa batal atau berubah bentuk.
+
+| Perkiraan tahun | Event | Dampak gameplay |
+| --- | --- | --- |
+| 1405 | Wafatnya Timur | Faksi Timuriyah mulai dengan perang suksesi; ketertiban turun |
+| 1404–1406 | Perang Paregreg | Majapahit mulai dengan pemberontak Blambangan di wilayah timur |
+| 1405–1433 | Pelayaran Zheng He | Armada Ming singgah di pelabuhan; peluang upeti dan dagang |
+| 1406–1407 | Ming menyerbu Dai Viet | Dai Viet terancam diduduki; peluang gerakan perlawanan |
+| 1467 | Perang Ōnin | Jepang pecah menjadi klan-klan; faksi baru muncul |
+| 1475 | Bangkitnya Demak | Pesisir utara Jawa memberontak dari pusat Majapahit |
+| 1526 | Babur menyeberang ke India | Faksi Mughal muncul di utara jika India Utara lemah |
+| 1511 (opsional) | Kedatangan armada Portugis | Ancaman dari luar di Selat Malaka; bisa dimatikan agar game murni Asia |
+
+## Faksi
+
+Game rilis dengan 12 faksi yang dapat dimainkan, tiga per kawasan, ditambah faksi yang muncul lewat event dan sekitar 30 faksi kecil yang dikendalikan AI.
+
+### Faksi yang dapat dimainkan
+
+| Faksi | Kawasan | Ibu kota awal | Gaya main | Ciri khas | Kesulitan |
+| --- | --- | --- | --- | --- | --- |
+| Majapahit | Nusantara | Trowulan | Kekaisaran maritim, jaringan vassal | Armada jung besar; bonus upeti dari vassal | Sedang |
+| Kesultanan Malaka | Nusantara | Malaka | Dagang dan diplomasi | Pajak pelabuhan tertinggi; bonus pengaruh di Selat Malaka | Sulit |
+| Ayutthaya | AT daratan | Ayutthaya | Ekspansi darat lembah sungai | Gajah perang; panen padi berlimpah | Mudah |
+| Dai Viet | AT daratan | Thăng Long | Bertahan, lalu ekspansi ke selatan | Senjata api awal; bonus bertahan di hutan dan bukit | Sulit |
+| Ava | AT daratan | Inwa | Perang panjang dengan tetangga | Pasukan sungai; gajah; bonus rekrut cepat | Sedang |
+| Ming | Asia Timur | Nanjing | Raksasa birokrasi | Pasukan terbesar dan senjata api; korupsi tinggi | Sedang |
+| Joseon | Asia Timur | Hanseong | Bertahan dan teknologi | Pemanah terbaik; kapal tempur berlapis | Sedang |
+| Keshogunan Ashikaga | Asia Timur | Kyōto | Mempertahankan kesatuan Jepang | Samurai elit; risiko pecah menjadi klan | Sulit |
+| Timuriyah | Asia Tengah | Samarkand | Penaklukan cepat | Kavaleri berat dan pengepungan; mulai dengan perang suksesi | Sulit |
+| Mongol Utara | Asia Tengah | Karakorum | Nomaden penyerbu | Pemanah berkuda; tanpa kota tetap, pasukan adalah ibu kota | Sulit |
+| Vijayanagara | Asia Selatan | Vijayanagara | Kaya dan berbenteng | Kota benteng terkuat; gajah; kekayaan berlian | Mudah |
+| Kesultanan Bahmani | Asia Selatan | Gulbarga | Perang terus-menerus di Dekkan | Kavaleri bayaran; bonus rekrut tentara bayaran | Sedang |
+
+### Faksi yang muncul lewat event
+
+- **Demak** — muncul dari pesisir utara Jawa jika Majapahit lemah.
+- **Mughal** — muncul di Kabul lalu menyerbu India Utara sekitar 1526.
+- **Klan-klan Jepang** — muncul setelah Perang Ōnin jika Ashikaga gagal menjaga ketertiban.
+- **Gerakan perlawanan** — muncul di wilayah mana pun yang diduduki dengan ketertiban sangat rendah.
+
+### Faksi kecil (AI saja)
+
+Contoh: Hanthawaddy, Champa, Lan Xang, Samudera Pasai, Ternate, Gowa, Kesultanan Delhi, Oirat, Ryukyu. Faksi kecil memberi pemain sasaran awal, calon vassal, dan sekutu.
+
+## Peta kampanye
+
+Peta kampanye adalah peta 2D bergaya peta kuno yang terbagi menjadi sekitar 180 provinsi. Pasukan bergerak bebas di atas medan, dengan biaya gerak tergantung jenis medan dan musim.
+
+### Struktur wilayah
+
+- **Provinsi** berisi 1 kota utama dan 1–3 pemukiman kecil (desa, pelabuhan, tambang, pos dagang).
+- **Kota utama** punya tembok dan slot bangunan; pemukiman kecil tanpa tembok tapi menghasilkan sumber daya khusus.
+- **Menguasai semua pemukiman** dalam satu provinsi memberi bonus provinsi dan bisa mengeluarkan dekret lokal.
+- **Zona laut** menghubungkan pelabuhan; jalur dagang laut digambar di peta dan bisa diblokade.
+
+### Urutan satu giliran
+
+1. Laporan awal giliran: pendapatan, event, perubahan musim.
+2. Pengelolaan kota: bangunan, pajak, rekrutmen.
+3. Diplomasi: tawaran dari dan ke faksi lain.
+4. Gerak pasukan, armada, dan agen.
+5. Pertempuran: dimainkan real-time, atau diselesaikan otomatis.
+6. Akhir giliran: AI faksi lain bergerak.
+
+### Pasukan & armada
+
+- Satu pasukan berisi maksimal 20 unit dan wajib dipimpin jenderal. Satu armada berisi maksimal 20 kapal.
+- **Sikap pasukan:** berbaris biasa, berbaris paksa (gerak +40%, tidak bisa menyerang), menyergap, menjarah, dan berkemah berbenteng.
+- Pasukan bisa naik kapal di pelabuhan. Pasukan di laut tanpa armada pengawal sangat rentan.
+
+### Musim monsun
+
+- **Musim Barat (Okt–Mar):** angin ke timur. Hujan lebat di Jawa dan Asia Tenggara daratan; musim dingin di Asia Timur dan stepa.
+- **Musim Timur (Apr–Sep):** angin ke barat. Musim kering di Nusantara; banjir sungai besar di Asia Tenggara daratan dan India.
+- Berlayar searah angin menambah jarak tempuh 50%; melawan angin mengurangi 50%.
+- Badai musiman bisa merusak armada di zona laut terbuka.
+
+### Logistik & atrisi
+
+- Pasukan di wilayah sendiri atau sekutu mendapat suplai penuh.
+- Di wilayah musuh, persediaan berkurang tiap giliran. Saat habis, unit kehilangan prajurit setiap giliran.
+- Atrisi tambahan: hutan tropis saat musim hujan, gurun, dan stepa saat musim dingin. Unit lokal kebal terhadap atrisi medan asalnya.
+
+### Kondisi kemenangan
+
+| Jenis kemenangan | Syarat |
+| --- | --- |
+| Penaklukan | Menguasai 60 provinsi termasuk ibu kota tiga faksi besar saingan |
+| Mandala | Memiliki 10 vassal aktif dan pengaruh tertinggi di dua kawasan |
+| Perdagangan | Menguasai 50% jalur dagang dan menyimpan 100.000 keping emas |
+
+Setiap faksi juga punya satu tujuan sejarah unik, misalnya Majapahit menyatukan Nusantara atau Dai Viet mengusir pasukan Ming.
+
+## Ekonomi, pembangunan & teknologi
+
+Ekonomi berjalan dengan dua mata uang utama, emas dan pangan, ditambah sumber daya strategis yang membuka unit tertentu. Dagang antarkawasan adalah sumber kekayaan terbesar, sehingga jalur laut dan jalur sutra layak diperebutkan.
+
+### Sumber daya
+
+| Sumber daya | Kegunaan | Contoh asal |
+| --- | --- | --- |
+| Emas | Membangun, merekrut, membayar upkeep, suap | Pajak, dagang, upeti |
+| Pangan | Pertumbuhan penduduk dan suplai pasukan | Sawah, ladang, perikanan |
+| Kuda | Syarat unit kavaleri | Stepa Mongolia, Khorasan, Dekkan |
+| Gajah | Syarat unit gajah perang | Ayutthaya, Ava, Vijayanagara, Sri Lanka |
+| Besi | Syarat infanteri dan kavaleri berat | Tambang di Tiongkok, India, Jawa |
+| Sendawa | Syarat unit dan bangunan mesiu | Tiongkok, India Utara |
+| Kayu jati | Syarat kapal besar | Jawa, Burma, Siam |
+| Barang dagang | Dijual lewat jalur dagang | Rempah Maluku, lada Sumatra, sutra dan porselen Tiongkok, kain India |
+
+Sumber daya strategis bisa didapat dari wilayah sendiri atau lewat perjanjian dagang. Memutus pasokan kuda atau sendawa lawan adalah strategi yang sah.
+
+### Pendapatan
+
+- **Pajak tanah** dari penduduk; makin tinggi pajak, makin rendah ketertiban.
+- **Pajak pelabuhan** dari kapal dagang yang singgah; dipengaruhi monsun.
+- **Jalur dagang** dengan faksi lain; nilainya tergantung barang dan jarak.
+- **Upeti** dari vassal setiap giliran.
+
+### Bangunan
+
+Setiap kota punya 4–8 slot bangunan sesuai ukuran penduduknya. Bangunan naik dari tingkat 1 sampai 5.
+
+| Rantai | Contoh bangunan | Fungsi |
+| --- | --- | --- |
+| Pemerintahan | Keraton, istana, kantor gubernur | Membuka tingkat kota, mengurangi korupsi |
+| Militer | Barak, kandang kuda, kandang gajah, bengkel mesiu | Merekrut dan meningkatkan unit |
+| Maritim | Dermaga, galangan jung, pelabuhan dagang | Kapal, pendapatan pelabuhan |
+| Pertanian | Sawah irigasi, lumbung, bendungan | Pangan dan pertumbuhan |
+| Kepercayaan | Candi, masjid, vihara, kuil, pura | Menyebarkan kepercayaan, ketertiban |
+| Pertahanan | Pagar kayu, tembok batu, benteng meriam | Kekuatan saat dikepung |
+
+Nama dan gambar bangunan berbeda per kelompok budaya, tetapi fungsinya memakai data yang sama.
+
+### Teknologi
+
+- Tiga pohon teknologi: **Militer**, **Pemerintahan**, dan **Maritim**, masing-masing sekitar 25 teknologi.
+- Tiap kelompok budaya punya 5 teknologi unik, misalnya kapal berlapis untuk Joseon atau pemanah berkuda lanjutan untuk Mongol.
+- **Difusi:** teknologi yang sudah dimiliki tetangga atau mitra dagang menjadi 30% lebih murah. Mesiu menyebar dari Tiongkok ke seluruh Asia lewat mekanik ini.
+- Tiga era: **Era Kerajaan** (awal), **Era Mesiu** (sekitar 1450), dan **Era Kekaisaran** (sekitar 1500). Era baru membuka bangunan tingkat 4–5 dan unit akhir.
+
+## Diplomasi, kepercayaan & Sistem Mandala
+
+Sistem Mandala adalah mekanik inti yang membedakan game ini dari Total War: kekuasaan melemah makin jauh dari ibu kota, jadi kerajaan besar lebih stabil bila memakai vassal daripada menguasai langsung semua kota.
+
+### Sistem Mandala
+
+Jarak diukur dalam giliran gerak dari ibu kota, bukan garis lurus. Jalur laut dan jalan yang dibangun memperpendek jarak.
+
+| Lingkar | Jarak dari ibu kota | Efek pada kota yang dikuasai langsung |
+| --- | --- | --- |
+| Inti | 0–2 giliran | Korupsi rendah, ketertiban +, rekrut unit elite |
+| Tengah | 3–5 giliran | Korupsi sedang, ketertiban normal |
+| Luar | 6+ giliran | Korupsi tinggi, ketertiban −, risiko pemberontakan |
+
+**Wibawa** adalah nilai prestise faksi. Wibawa naik dari kemenangan, bangunan monumen, dan upeti yang diterima. Wibawa turun karena kekalahan, kehilangan ibu kota, dan gagal melindungi vassal.
+
+**Vassal** membayar upeti tiap giliran dan bisa diminta mengirim pasukan. Kesetiaan vassal tergantung Wibawa pusat. Jika Wibawa jatuh, vassal di lingkar luar bisa memisahkan diri atau pindah ke pusat lain.
+
+### Diplomasi
+
+- Aksi: perjanjian dagang, pakta non-agresi, aliansi militer, pernikahan politik, minta atau tawarkan upeti, jadikan vassal, nyatakan perang, tawarkan damai.
+- Sikap setiap faksi terhadap pemain terlihat sebagai angka dengan daftar alasan (misalnya “+20 mitra dagang”, “−30 merebut kota kami”), supaya keputusan AI bisa dibaca.
+- **Misi upeti ke Ming:** faksi mana pun bisa mengirim misi upeti ke Ming. Hasilnya bonus dagang besar dengan Tiongkok, tetapi Wibawa sendiri turun. Ming mendapat Wibawa setiap misi yang diterima.
+
+### Kepercayaan & budaya
+
+- Kepercayaan di game: Hindu–Buddha, Islam, Buddha Theravada, Buddha Mahayana dan Konfusianisme, Shinto–Buddha, serta kepercayaan stepa.
+- Setiap provinsi punya campuran kepercayaan dan budaya penduduk. Kepercayaan dan budaya yang sama dengan penguasa menambah ketertiban.
+- Kepercayaan menyebar lewat bangunan ibadah, jalur dagang, dan agen. Toleransi bisa dipilih sebagai kebijakan untuk menahan penurunan ketertiban.
+- Semua kepercayaan dirancang setara dan dihormati: tidak ada yang lebih kuat secara mekanik, dan tidak ada konten yang merendahkan kepercayaan mana pun.
+
+### Ketertiban publik
+
+| Menaikkan ketertiban | Menurunkan ketertiban |
+| --- | --- |
+| Garnisun di kota | Pajak tinggi |
+| Bangunan ibadah dan balai hukum | Kelaparan |
+| Kepercayaan dan budaya yang sama | Kepercayaan atau budaya berbeda |
+| Gubernur dengan sifat adil | Lingkar Mandala luar dan korupsi |
+| Kemenangan dan perayaan | Penjarahan dan kekalahan |
+
+Ketertiban di bawah −50 memicu kerusuhan. Jika berlangsung 3 giliran, pemberontak muncul sebagai pasukan dan bisa membentuk gerakan perlawanan.
+
+## Pertempuran real-time
+
+Pertempuran dimainkan dari atas dengan hingga 20 unit per pihak, masing-masing berisi 40–160 prajurit. Kemenangan ditentukan oleh moral: pasukan jarang dibantai habis, mereka kabur saat semangatnya patah.
+
+### Alur pertempuran
+
+1. **Penempatan:** pemain menata unit di zona awal, memilih formasi dan taktik jenderal.
+2. **Pertempuran:** pemain memberi perintah secara real-time. Single-player bisa dijeda kapan saja dan dipercepat 0,5× sampai 3×.
+3. **Akhir:** satu pihak kabur seluruhnya atau batas waktu habis (default 40 menit; jika habis, pihak bertahan menang).
+4. **Hasil:** tawanan, korban, pengalaman unit, dan Wibawa kembali ke peta kampanye.
+
+### Medan
+
+Peta pertempuran dibuat dari medan di titik pertemuan pasukan di peta kampanye.
+
+| Medan | Efek |
+| --- | --- |
+| Sawah dan rawa | Semua unit lambat; kavaleri kehilangan daya hantam |
+| Hutan | Pemanah kurang akurat; unit tersembunyi bisa menyergap |
+| Bukit | Unit di tempat tinggi dapat bonus serangan dan jangkauan |
+| Sungai | Hanya bisa diseberangi di arungan atau jembatan |
+| Stepa dan gurun | Terbuka, ideal untuk kavaleri; stamina cepat habis di gurun |
+| Kota | Jalan sempit, tembok, menara; kavaleri lemah |
+
+### Statistik unit
+
+Setiap unit punya: serangan jarak dekat, pertahanan, daya hantam, zirah, kerusakan senjata (biasa dan tembus zirah), jangkauan dan amunisi, kecepatan, stamina, dan moral.
+
+### Hubungan antarunit
+
+- **Tombak** mengalahkan kavaleri dari depan.
+- **Kavaleri** mengalahkan pemanah dan unit yang diserang dari samping atau belakang.
+- **Pemanah dan senapan** melemahkan infanteri lambat sebelum bentrok.
+- **Gajah perang** menghancurkan kavaleri dan barisan infanteri, tetapi bisa panik oleh api atau suara mesiu dan mengamuk ke pasukan sendiri.
+- **Meriam** kuat melawan tembok dan barisan padat, lemah jika didekati.
+
+### Moral
+
+Moral punya empat tahap: **Siap**, **Goyah**, **Kabur**, dan **Bubar**. Unit yang kabur bisa dihimpun kembali oleh jenderal; unit yang bubar keluar dari pertempuran.
+
+| Menaikkan moral | Menurunkan moral |
+| --- | --- |
+| Jenderal berada dekat | Diserang dari samping atau belakang |
+| Berada di tempat tinggi | Jenderal tewas |
+| Unit elite atau berpengalaman | Unit kawan di dekatnya kabur |
+| Lawan mulai kabur | Kelelahan dan korban besar |
+
+### Formasi & taktik jenderal
+
+- Formasi dasar: barisan, barisan longgar, baji untuk kavaleri, lingkaran tombak, dan kotak bertahan.
+- Taktik budaya bisa dipilih saat penempatan dan memberi bonus jika pasukan ditata sesuai bentuknya. Contoh: **Supit Urang** (Jawa, menjepit dari dua sayap), **Garuda Nglayang** (Jawa, inti kuat di tengah dengan sayap lebar), dan **tulughma** (Mongol dan Timuriyah, kavaleri memutar ke belakang lawan).
+
+### Cuaca & waktu
+
+- **Hujan:** senjata mesiu sering gagal menembak; jangkauan busur turun.
+- **Kabut:** jarak pandang pendek, sergapan lebih mudah.
+- **Malam:** hanya bisa dipilih oleh jenderal dengan sifat tertentu; moral semua unit turun.
+
+### Pengepungan
+
+- Di peta kampanye, kota yang dikepung kehabisan pangan dalam beberapa giliran dan bisa menyerah tanpa bertempur.
+- Penyerang bisa membangun tangga, pendobrak, dan menara kepung. Di Era Mesiu, meriam bisa meruntuhkan tembok.
+- Pertahanan kota: tembok, gerbang, menara pemanah, dan titik kendali di pusat kota. Penyerang menang jika menguasai titik pusat.
+
+### Pertempuran laut
+
+- Arah angin memengaruhi kecepatan kapal layar; kapal dayung tidak terpengaruh tetapi cepat lelah.
+- Taktik: menabrak, memanah atau menembak dari jauh, dan merapat untuk pertempuran di atas dek.
+
+### Penyelesaian otomatis
+
+Pertempuran bisa diselesaikan otomatis. Hasil dihitung dari kekuatan unit, kemampuan jenderal, medan, dan sedikit unsur acak. Hasil otomatis sedikit lebih buruk daripada bermain bagus secara manual, agar memimpin langsung tetap bernilai.
+
+## Roster unit
+
+Unit dikelompokkan ke 8 kelompok budaya. Setiap kelompok punya 12–16 unit darat dan 4–6 kapal, terbagi ke tiga tingkat: milisi, reguler, dan elite. Faksi dalam satu kelompok berbagi sebagian besar unit, ditambah 2–3 unit khusus faksi.
+
+| Kelompok budaya | Faksi | Inti pasukan | Unit khas | Kelemahan |
+| --- | --- | --- | --- | --- |
+| Nusantara | Majapahit, Malaka, Demak | Infanteri tombak dan perisai, pemanah | Bhayangkara (pengawal elite), meriam cetbang, kapal jung dan penjajap | Kavaleri sedikit dan lemah |
+| Asia Tenggara daratan | Ayutthaya, Ava, Dai Viet | Infanteri tombak, pemanah busur silang | Gajah perang, pendekar pedang ganda, senapan awal Dai Viet | Kavaleri ringan saja; gajah mahal |
+| Tiongkok | Ming | Tombak, busur silang, perisai rotan | Senapan tangan, roket panah api, kapal harta | Moral unit milisi rendah |
+| Korea | Joseon | Pemanah busur komposit | Hwacha (peluncur roket banyak), kapal berlapis | Infanteri jarak dekat sedang |
+| Jepang | Ashikaga, klan-klan | Ashigaru tombak dan pemanah | Samurai pedang, samurai pemanah berkuda, senapan teppo (setelah 1543) | Jumlah pasukan kecil, upkeep mahal |
+| India Selatan & Dekkan | Vijayanagara, Bahmani | Infanteri pedang dan perisai, pemanah | Gajah berzirah, kavaleri bayaran Persia dan Arab | Kuda harus diimpor |
+| Persia–Turkik | Timuriyah, Mughal | Kavaleri berat dan pemanah berkuda | Ahli pengepungan, meriam dan senapan Mughal | Infanteri lemah; armada nyaris tidak ada |
+| Stepa | Mongol Utara, Oirat | Pemanah berkuda ringan | Kavaleri bangsawan berat, pengintai stepa | Tidak bisa mengepung kota dengan baik; tanpa kapal |
+
+### Prinsip keseimbangan
+
+- Setiap faksi punya satu kekuatan jelas dan satu kelemahan yang bisa dimanfaatkan lawan.
+- Unit khas mahal dan dibatasi jumlahnya (misalnya maksimal 4 unit gajah per pasukan).
+- Angka statistik disimpan di file data, bukan di kode, supaya penyeimbangan bisa diubah tanpa membangun ulang game.
+- Nama unit memakai istilah asli dengan keterangan bahasa Indonesia dan Inggris di tooltip.
+
+### Pasukan khas wilayah
+
+Peta dibagi menjadi 41 wilayah rekrutmen, mengikuti sistem Rome 2. Setiap wilayah punya 1–2 prajurit khas, total 74 unit, sehingga roster lengkap berisi 158 unit (84 unit inti budaya dan 74 unit khas wilayah).
+
+- Siapa pun yang menguasai provinsi di wilayah itu bisa merekrut prajurit khasnya, termasuk kerajaan penakluk. Contohnya, Majapahit yang merebut Palembang dapat merekrut Pendekar Silek Minang dan Gajah Sumatra.
+- Unit khas tidak membutuhkan sumber daya strategis, tetapi tetap membutuhkan bangunan dan teknologi yang sesuai.
+- Jika budaya penduduk provinsi berbeda dengan budaya kerajaan, ketertiban provinsi harus 0 atau lebih.
+- Mode peta “Wilayah pasukan” menunjukkan batas wilayah dan unit khas masing-masing.
+- AI ikut merekrut unit khas; dalam uji 60 giliran, sekitar 16% pasukan AI adalah unit khas wilayah.
+
+| Kawasan | Contoh wilayah dan unit khas |
+| --- | --- |
+| Nusantara | Kalimantan: Pengayau Dayak, Penyumpit Dayak; Sumatra: Pendekar Silek Minang, Gajah Sumatra; Bali: Penombak Bali |
+| Asia Tenggara daratan | Siam, Lanna, Khmer, Champa, Đại Việt, Burma, Shan, Mon |
+| Asia Timur | Tiongkok Selatan, Utara, dan Barat; Manchuria; Korea; Jepang Barat (Wakō) dan Timur; Ryukyu |
+| Asia Tengah | Mongolia, Oirat, Turkestan, Tibet, Kipchak, Transoxiana, Iran, Afganistan |
+| Asia Selatan | Hindustan, Rajputana (Kavaleri Rajput), Himalaya, Bengala, Odisha, Dekkan, Karnataka, Malabar (Prajurit Nair), Lanka |
+
+## Karakter
+
+Karakter adalah tokoh yang menua, mendapat sifat, dan bisa berkhianat. Tokoh sejarah yang hidup pada 1405 muncul sebagai karakter awal; generasi berikutnya dibuat secara prosedural.
+
+### Tokoh sejarah
+
+Setiap kerajaan memiliki tokoh sejarah nyata: 164 tokoh untuk 27 kerajaan, terdiri dari 125 raja, 31 panglima, dan 14 penasihat (beberapa tokoh memegang lebih dari satu peran). Contohnya Wikramawardhana, Suhita, dan Raden Gajah (Majapahit); Yongle, Zheng He, dan Zhang Fu (Ming); Sejong (Joseon); Shah Rukh dan Ulugh Beg (Timuriyah); Lê Lợi (Đại Việt); Deva Raya II (Vijayanagara); serta Mahmud Gawan (Bahmani).
+
+- Raja naik takhta dan mangkat sesuai tahun sejarahnya. Jika raja historis sudah wafat atau kerajaannya runtuh, suksesi berpindah ke tokoh berikutnya.
+- Panglima muncul di istana pada tahun sejarahnya, lalu memimpin pasukan dengan bakatnya sendiri. Panglima bisa gugur dalam pertempuran dan tidak kembali.
+- Penasihat dan raja memberi bonus untuk seluruh kerajaan.
+- Dialog Kerajaan (K) menampilkan raja, penasihat, panglima, tokoh yang akan datang, dan tokoh yang telah gugur, lengkap dengan biografi singkat.
+
+| Bakat kerajaan (raja/penasihat) | Efek |
+| --- | --- |
+| Pendapatan | +10% pendapatan provinsi |
+| Riset | +25% kecepatan riset |
+| Ketertiban | +10 ketertiban di semua provinsi |
+| Wibawa | +1 wibawa per giliran |
+| Diplomasi | +10 hubungan dengan kerajaan lain |
+| Militer | +6 moral pasukan di pertempuran |
+| Laut | +1 jangkauan pelayaran |
+| Tiran | −10 ketertiban |
+
+| Bakat panglima | Efek pada pasukan yang dipimpin |
+| --- | --- |
+| Moral | +10 moral |
+| Serangan | +6 serangan |
+| Pertahanan | +6 pertahanan |
+| Kavaleri | +12 daya terjang, +4 serangan unit berkuda |
+| Pemanah | Akurasi tembakan ×1,15 |
+| Laut | +2 jangkauan pelayaran |
+| Pengepungan | Kerusakan artileri dan roket ×1,25 |
+
+### Penguasa & suksesi
+
+- Penguasa punya keluarga dengan pewaris. Aturan suksesi berbeda per budaya: anak tertua, pilihan dewan bangsawan, atau suksesi terbuka ala stepa yang rawan perang saudara.
+- Pernikahan politik dengan faksi lain memperkuat hubungan dan bisa memberi klaim atas takhta mereka.
+
+### Jenderal
+
+- Setiap pasukan dipimpin jenderal dengan pohon keahlian berisi tiga jalur: **Panglima** (bonus pertempuran), **Ahli logistik** (gerak dan suplai), dan **Penguasa wilayah** (ketertiban dan pajak saat menjadi gubernur).
+- Sifat didapat dari tindakan, misalnya “Penakluk Kota” setelah tiga pengepungan berhasil, atau “Pengecut” setelah sering mundur.
+- Jenderal punya nilai **Kesetiaan** dan **Ambisi**. Jenderal ambisius yang tidak setia bisa memberontak bersama pasukannya.
+
+### Agen
+
+| Agen | Peran | Contoh aksi |
+| --- | --- | --- |
+| Telik sandi | Mata-mata | Mengintai, menyabotase gerbang, membunuh |
+| Duta | Diplomasi | Membuka hubungan, menyuap kota, menghasut vassal lawan |
+| Pemuka agama | Kepercayaan | Menyebarkan kepercayaan, menaikkan ketertiban |
+| Saudagar | Ekonomi | Membuka jalur dagang, menguasai sumber daya di wilayah netral |
+
+Jumlah agen dibatasi oleh bangunan dan tingkat teknologi, supaya tidak terjadi spam agen.
+
+## AI
+
+AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian faksi, dan AI pertempuran yang punya rencana taktis, bukan sekadar menyerbu unit terdekat. Target: giliran semua faksi AI selesai di bawah 30 detik.
+
+### AI kampanye
+
+- **Berbasis utilitas:** setiap giliran AI menilai pilihan (serang, bangun, bersekutu, berdagang) dengan skor, lalu memilih yang terbaik.
+- **Kepribadian faksi:** ekspansionis, pedagang, bertahan, atau oportunis. Contoh: Malaka condong pedagang, Timuriyah ekspansionis.
+- AI diplomasi memakai daftar alasan sikap yang sama dengan yang dilihat pemain, jadi keputusannya bisa dipahami.
+- AI menghormati Sistem Mandala: AI kerajaan besar lebih suka menjadikan kota jauh sebagai vassal.
+
+### AI pertempuran
+
+- **Lapis komandan** memilih rencana sesuai komposisi pasukan dan medan: menahan garis, menjepit dari sayap, menunggu pemanah melemahkan lawan, atau mundur.
+- **Lapis unit** memakai behavior tree: mempertahankan formasi, menghindari tombak jika kavaleri, melindungi jenderal.
+- AI mengenali bahaya khusus, misalnya menjauhkan gajah dari meriam.
+
+### Tingkat kesulitan
+
+| Tingkat | Bonus AI |
+| --- | --- |
+| Mudah | AI pasif, tanpa bonus |
+| Normal | Tanpa bonus |
+| Sulit | Pendapatan AI +20%, AI lebih agresif |
+| Maharaja | Pendapatan AI +40%, moral unit AI +10% |
+
+Bonus AI ditampilkan terbuka di menu, supaya pemain tahu persis apa yang dihadapinya.
+
+## UI, visual & audio
+
+Arah visualnya adalah 2D top-down yang dilukis tangan: peta kampanye bergaya peta kuno Asia, dan medan pertempuran yang mudah dibaca dari atas dengan ribuan sprite prajurit kecil.
+
+### Peta kampanye
+
+- Gaya ilustrasi peta kuno: kertas tua, tinta, gunung dan ombak bergaya lukisan Asia.
+- Pasukan tampil sebagai figur jenderal dengan panji faksi; kota tampil sebagai ikon yang membesar sesuai tingkatnya.
+- Lapisan peta yang bisa dinyalakan: wilayah politik, lingkar Mandala, jalur dagang, kepercayaan, dan ketertiban.
+
+### Medan pertempuran
+
+- Sprite prajurit berukuran sekitar 32–48 piksel dengan animasi 8 arah: diam, jalan, lari, menyerang, menembak, tewas.
+- Satu unit digambar sebagai kerumunan prajurit, dengan panji unit dan bar moral di atasnya.
+- Warna faksi tampil di perisai, panji, dan cincin seleksi, sehingga kawan dan lawan terbedakan sekilas.
+- Efek: debu kavaleri, asap mesiu, panah melengkung dengan bayangan, kobaran api di kota.
+
+### Antarmuka
+
+- **Kampanye:** bar sumber daya di atas, panel faksi di kiri, panel pasukan atau kota terpilih di bawah, peta mini dan notifikasi event di kanan.
+- **Pertempuran:** kartu unit di bawah, tombol formasi dan perintah, peta mini, timer, tombol jeda dan kecepatan.
+- Bingkai UI memakai ornamen budaya faksi yang dimainkan, misalnya motif batik dan ukiran untuk Nusantara.
+- Aksesibilitas: palet ramah buta warna, ukuran UI bisa diubah, tombol bisa diatur ulang, teks bisa dibaca dengan ukuran besar.
+
+### Audio
+
+- Musik per kawasan: gamelan untuk Nusantara, piphat untuk Siam, erhu dan guqin untuk Tiongkok, gayageum untuk Korea, shakuhachi untuk Jepang, sitar dan tabla untuk India, morin khuur untuk stepa.
+- Musik dinamis saat bertempur: genderang perang makin cepat saat pasukan bentrok.
+- Suara perintah unit dalam bahasa daerah yang disederhanakan, dengan subtitle.
+
+### Bahasa
+
+- Bahasa bawaan adalah Inggris; Bahasa Indonesia bisa dipilih di menu utama atau menu Pengaturan.
+- Saat bahasa diganti di tengah kampanye, game menyimpan otomatis lalu membuka kampanye lagi pada giliran yang sama.
+- Semua teks diterjemahkan, termasuk nama unit, bangunan, provinsi, faksi, peristiwa, biografi tokoh, dan panduan.
+- Narator memakai suara sesuai bahasa. Suara Inggris bawaan Windows jalan tanpa internet; suara Indonesia (Ardi, Gadis) memerlukan Edge yang daring atau paket ucapan bahasa Indonesia.
+
+## Teknis
+
+Rekomendasi engine adalah **Godot 4** dengan C# untuk simulasi dan GDScript untuk UI. Godot gratis dan open source, kuat untuk 2D, dan punya MultiMesh untuk menggambar ribuan sprite prajurit sekaligus. Unity adalah alternatif jika tim sudah terbiasa dengan C# di Unity.
+
+*Diagram: Simulasi terpisah dari tampilan; semua angka dibaca dari file data (arsitektur teknis · data, dua simulasi, lapisan tampilan)*
+
+Simulasi kampanye dan pertempuran tidak tahu apa-apa soal grafis. Karena itu, penyelesaian otomatis, save, replay, dan pengujian tanpa layar bisa memakai kode yang sama.
+
+### Prinsip teknis
+
+- **Deterministik:** simulasi memakai seed acak yang tersimpan, sehingga pertempuran bisa diputar ulang dan multiplayer lockstep bisa ditambahkan nanti.
+- **Berbasis data:** semua faksi, unit, bangunan, teknologi, dan event ada di file JSON atau CSV. Ini juga membuka jalan untuk mod.
+- **Peta provinsi dari gambar:** satu file PNG di mana setiap warna mewakili satu provinsi; file data menyimpan nama, pemilik awal, dan sumber dayanya.
+- **Pencarian jalur:** A\* di grid medan untuk peta kampanye; flow field untuk unit di pertempuran.
+- **Save:** seluruh state kampanye diserialisasi ke JSON terkompresi.
+
+### Contoh data unit
+
+```json
+{
+  "id": "nus_bhayangkara",
+  "nama": "Bhayangkara",
+  "budaya": "nusantara",
+  "kelas": "infanteri_tombak",
+  "tingkat": "elite",
+  "prajurit": 80,
+  "biaya": 1100,
+  "upkeep": 220,
+  "serangan": 38,
+  "pertahanan": 46,
+  "daya_hantam": 14,
+  "zirah": 55,
+  "moral": 70,
+  "kecepatan": 30,
+  "syarat": ["keraton_t3", "besi"],
+  "sifat": ["bonus_lawan_kavaleri", "pengawal_jenderal"]
+}
+```
+
+### Pengujian
+
+- Unit test untuk semua rumus: pertempuran otomatis, ekonomi, moral, dan ketertiban.
+- Simulasi tanpa layar menjalankan ribuan pertempuran otomatis untuk mengecek keseimbangan unit dan faksi.
+- Kampanye AI-lawan-AI selama 300 giliran dijalankan tiap build untuk mendeteksi crash, kebuntuan, dan faksi yang terlalu kuat.
+- Smoke test UI otomatis untuk alur utama: mulai kampanye, akhiri giliran, bertempur, save, dan load.
+
+## Roadmap produksi
+
+Produksi dibagi empat fase selama sekitar 30 bulan, dengan target early access di bulan 18. Setiap fase baru dimulai setelah lolos gerbangnya, supaya tidak ada sistem besar yang dibangun di atas fondasi yang belum seru.
+
+*Diagram: Rilis bertahap: satu kawasan seru dulu, baru seluruh Asia (roadmap · 4 fase, 3 gerbang)*
+
+Fase MVP sengaja dibatasi ke dua kawasan dan 4 faksi: Majapahit, Malaka, Ayutthaya, dan Dai Viet. Empat faksi ini cukup untuk menguji armada, gajah, senjata api awal, dan Sistem Mandala.
+
+### Tim minimal
+
+| Peran | Jumlah | Tanggung jawab utama |
+| --- | --- | --- |
+| Programmer | 2 | Simulasi, AI, tampilan, tools |
+| Artist 2D | 2 | Sprite unit, peta kampanye, UI |
+| Game designer | 1 | Sistem, data keseimbangan, event sejarah |
+| QA dan produser | 1 | Rencana uji, otomasi tes, jadwal |
+
+Musik, suara, dan penulisan event bisa dialihdayakan per paket.
+
+### Setelah rilis 1.0
+
+- Multiplayer pertempuran dan kampanye dua pemain.
+- Pertempuran laut real-time yang lebih lengkap.
+- Alat modding: editor peta provinsi dan editor unit.
+- Paket kawasan tambahan, misalnya Asia Barat atau Filipina dan Ryukyu.
+
+## Risiko & keputusan terbuka
+
+Risiko terbesar adalah cakupan: game seperti ini biasanya dibuat tim besar selama bertahun-tahun. Strateginya adalah membuat MVP satu kawasan yang benar-benar seru dulu, lalu memperluas.
+
+### Risiko
+
+| Risiko | Dampak | Mitigasi |
+| --- | --- | --- |
+| Cakupan terlalu besar | Proyek tidak pernah selesai | MVP: 4 faksi Nusantara dan Asia Tenggara daratan; kawasan lain menyusul |
+| Performa ribuan sprite | Pertempuran patah-patah | Simulasi per unit, sprite digambar dengan batching; batas 4.000 prajurit di layar |
+| Akurasi sejarah dan kepekaan budaya | Kritik dari komunitas | Konsultasi sejarawan; review oleh pemain dari tiap kawasan sebelum rilis |
+| AI lemah | Kampanye terasa mudah dan membosankan | AI dikerjakan sejak prototype; playtest rutin melawan AI |
+| Keseimbangan 12 faksi | Satu faksi terlalu kuat | Semua angka di file data; telemetri dan beta tertutup |
+| Kebutuhan aset seni besar | Biaya dan waktu membengkak | Sprite modular: badan, zirah, senjata, dan warna dipisah lalu dirakit |
+| Kemiripan dengan Total War | Masalah hak cipta | Genre boleh sama, tetapi nama, UI, aset, dan teks semuanya orisinal |
+
+### Keputusan terbuka
+
+- [ ] Engine untuk rilis luas: lanjut dengan HTML5 + launcher Go seperti prototipe, atau pindah ke Godot 4.
+- [ ] Event kedatangan Portugis: aktif secara default, opsional, atau dihapus agar murni Asia.
+- [ ] Tahun akhir kampanye: 1555 atau diperpanjang sampai 1600.
+- [ ] Waktu pengerjaan multiplayer: saat rilis atau setelah rilis.
+- [ ] Nama final game: MANDALA atau alternatif lain.
+- [ ] Model rilis: early access atau langsung versi penuh.
+- [ ] Ukuran tim dan anggaran.

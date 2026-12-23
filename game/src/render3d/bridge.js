@@ -1,6 +1,6 @@
 // Jembatan ke simulasi Rust. JavaScript membaca memori WebAssembly lewat view, tanpa menyalin angkanya.
 // Kontrak bentuk array: crates/mandala-sim/src/render_buf.rs dan docs/architecture/engine-3d.md.
-import init, { BattleHandle, layout, dt } from '../../wasm/mandala_sim.js';
+import init, { BattleHandle, layout, ticks_per_second } from '../../wasm/mandala_sim.js';
 
 const MAX_STEPS = 4; // setelah macet panjang, permainan melambat sebentar daripada mengejar tanpa henti
 
@@ -15,7 +15,7 @@ export class SimBridge {
     this.memory = memory;
     this.sim = new BattleHandle(seed, units, men);
     this.soldiers = this.sim.soldiers();
-    this.dt = dt();
+    this.dt = 1 / ticks_per_second(); // bilangan bulat dari Rust: DT f32 sedikit lebih besar dari 0,05
     this.time = 0; // waktu nyata yang belum dijalankan simulasi
     this.refresh();
   }

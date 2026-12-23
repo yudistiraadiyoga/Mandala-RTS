@@ -79,6 +79,6 @@ pub fn layout() -> Vec<u32> {
 }
 
 #[wasm_bindgen]
-pub fn dt() -> f32 {
-    DT
+pub fn ticks_per_second() -> u32 {
+    (1.0 / DT).round() as u32
 }

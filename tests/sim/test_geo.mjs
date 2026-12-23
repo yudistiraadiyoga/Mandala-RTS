@@ -19,7 +19,7 @@ const { map } = await loadMap(readFileSync(new URL('../../game/wasm/mandala_sim_
 const hooks = { battle: async b => M.autoResolve(s0, b) }; let s0 = null;
 const TESTS = {
   peta() {
-    assert.equal(map.hash(), '8de66182c6684671', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');
+    assert.equal(map.hash(), '348965cdf5053276', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');
     const sites = map.sites(); let miss = 0;
     MAP.provinces.forEach((p, i) => {
       if (p.wild) return;

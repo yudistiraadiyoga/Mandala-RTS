@@ -8,6 +8,7 @@ pub mod movement;
 pub mod noise;
 pub mod raster;
 pub mod roads;
+pub mod rules;
 pub mod sites;
 
 pub mod terrain;

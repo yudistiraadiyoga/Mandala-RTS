@@ -3,6 +3,7 @@
 
 use crate::campaign_sim::fog::Fog;
 use crate::campaign_sim::movement::{Costs, Mover, Paths, Zone, bit};
+use crate::campaign_sim::rules::Rules;
 use crate::campaign_sim::sites::{self, TREE};
 use crate::campaign_sim::textures::Textures;
 use crate::campaign_sim::{Land, NO_PROV, Province, Source, World};
@@ -222,5 +223,55 @@ impl MapHandle {
     }
     pub fn hash(&self) -> String {
         format!("{:016x}", self.world.hash())
+    }
+}
+
+/// Hitungan populasi, pengepungan, diplomasi, dan politik. Dibuat dari `weights()` di formulas.js.
+#[wasm_bindgen]
+pub struct RuleBook(Rules);
+
+#[wasm_bindgen]
+impl RuleBook {
+    #[wasm_bindgen(constructor)]
+    pub fn new(weights: &[f64]) -> Result<RuleBook, JsError> {
+        Rules::read(weights)
+            .map(RuleBook)
+            .ok_or_else(|| JsError::new("Jumlah angka keseimbangan tidak cocok dengan rules.rs"))
+    }
+    pub fn pop_cap(&self, k: usize, level: f64, buildings: f64, capital: bool, foreign: bool) -> f64 {
+        self.0.pop_cap(k, level, buildings, capital, foreign)
+    }
+    pub fn pop_growth(&self, k: usize, now: f64, cap: f64, plenty: f64, restless: bool, besieged: bool) -> f64 {
+        self.0.pop_growth(k, now, cap, plenty, restless, besieged)
+    }
+    pub fn tax_loss(&self, now: f64, cap: f64) -> f64 {
+        self.0.tax_loss(now, cap)
+    }
+    pub fn siege_food(&self, farms: f64, level: f64) -> f64 {
+        self.0.siege_food(farms, level)
+    }
+    pub fn escalation(&self, walls: f64, guns: f64, bonus: f64) -> f64 {
+        self.0.escalation(walls, guns, bonus)
+    }
+    pub fn work_rate(&self, men: f64, guns: f64, bonus: f64) -> f64 {
+        self.0.work_rate(men, guns, bonus)
+    }
+    pub fn siege_step(&self, v: &[f64]) -> Result<Vec<f64>, JsError> {
+        Ok(self.0.siege_step(v.try_into()?).to_vec())
+    }
+    pub fn wall_worth(&self, stage: usize, ladder: f64, ram: f64, tower: f64, sap: f64) -> f64 {
+        self.0.wall_worth(stage, ladder, ram, tower, sap)
+    }
+    pub fn deal(&self, context: &[f64], items: &[f64]) -> Result<Vec<f64>, JsError> {
+        Ok(self.0.deal(context.try_into()?, items))
+    }
+    pub fn loyalty(&self, context: &[f64]) -> Result<Vec<f64>, JsError> {
+        Ok(self.0.loyalty(context.try_into()?).to_vec())
+    }
+    pub fn loyal_step(&self, now: f64, aim: f64) -> f64 {
+        self.0.loyal_step(now, aim)
+    }
+    pub fn rise_chance(&self, plotting: bool, turns: f64) -> f64 {
+        self.0.rise_chance(plotting, turns)
     }
 }

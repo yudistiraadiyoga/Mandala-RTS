@@ -1,6 +1,7 @@
 // Court politics: loyalty and ambition of commanders and governors, plots, rebellion and secession.
 // People: a commander is army.general; a governor is s.factions[f].governors[region]. Both carry
 // { name, loyal, amb, fav, titles, acted: { gift, title }, plot, traits, rec }. No random draw outside politicsTurn and act.
+import { N, LOYAL_CAUSES } from './formulas.js';
 import { PROV, PROV_IDS, NB, SEA } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { PROV_REGION, regionName } from '../data/regions.js';
@@ -52,31 +53,13 @@ export function initPolitics(s) { for (const f in s.factions) syncGovernors(s, f
 // ---------- loyalty ----------
 // Why this person is loyal, as [text, value]; the sum is where loyalty is heading.
 export function loyaltyParts(s, p) {
-  const { who, f } = p, fs = s.factions[f], parts = [], add = (t, v) => { v = Math.round(v); if (v) parts.push([t, v]); };
-  const n = R.ownedProvinces(s, f).length, amb = ambition(who);
-  add(T('Sumpah setia'), Y.base);
-  add(T('Wibawa takhta'), clamp((fs.wibawa - Y.wibawa.mid) / Y.wibawa.per, Y.wibawa.min, Y.wibawa.max));
-  add(T('Watak dan riwayat'), generalFx(who).loyal || 0);
-  add(T('Ambisi'), -Math.max(0, amb - Y.ambition.from) / Y.ambition.per);
-  add(T('Gelar kehormatan'), (who.titles || 0) * Y.title);
-  add(T('Hadiah'), who.fav || 0);
-  add(T('Dihasut pihak asing'), -(who.agit || 0));
-  if (p.kind === 'gen') {
-    add(T('Bintang tanpa gelar'), Math.max(0, Math.floor(who.stars) - (who.titles || 0)) * Y.star);
-    add(T('Menang bersama'), Math.min(Y.winsMax, (who.rec?.wins || 0) * Y.wins));
-    if (mightiest(s, f) === p.army.id) add(T('Pasukannya terlalu kuat'), Y.mighty.v);
-  } else {
-    const pr = regionProvs(s, f, p.region), avg = g => pr.reduce((t, x) => t + g(x), 0) / Math.max(1, pr.length);
-    add(T('Jarak dari pusat Mandala'), avg(x => Y.ring[R.mandalaRing(s, f, x)]));
-    if (pr.filter(x => s.provinces[x].culture !== FACTIONS[f].culture).length * 2 > pr.length) add(T('Rakyatnya berbudaya lain'), Y.foreign);
-    add(T('Pajak'), Y.tax[fs.tax] || 0);
-    add(T('Ketertiban wilayah'), clamp(avg(x => R.provinceOrder(s, x).total), Y.order.min, Y.order.max));
-  }
-  add(T('Kerajaan terlalu luas'), Math.max(Y.wide.max, -Math.max(0, n - Y.wide.from - Y.wide.techs.filter(t => fs.techs.includes(t)).length * Y.wide.tech) / Y.wide.per));
-  if (fs.gold < 0) add(T('Kas kosong'), Y.unpaid);
-  if (s.turn - (fs.lostCapital ?? -99) < Y.lostCapital.turns) add(T('Ibu kota jatuh'), Y.lostCapital.v);
-  if (s.turn - (fs.crown ?? -99) < Y.crown.turns) add(T('Takhta baru berganti'), Y.crown.v);
-  const r = rulerOf(s, f); if (r?.rt === 'order') add(r.name, Y.order_talent); else if (r?.rt === 'tyrant') add(r.name, Y.tyrant);
+  const { who, f } = p, fs = s.factions[f], gov = p.kind === 'gov', pr = gov ? regionProvs(s, f, p.region) : [], avg = g => pr.reduce((t, x) => t + g(x), 0) / Math.max(1, pr.length);
+  // Urutan LOYAL_CTX di formulas.js.
+  const sum = N.loyalty(Float64Array.from([gov, fs.wibawa, generalFx(who).loyal || 0, ambition(who), who.titles || 0, who.fav || 0, who.agit || 0, gov ? 0 : who.stars, who.rec?.wins || 0, !gov && mightiest(s, f) === p.army.id,
+    gov ? avg(x => Y.ring[R.mandalaRing(s, f, x)]) : 0, pr.filter(x => s.provinces[x].culture !== FACTIONS[f].culture).length * 2 > pr.length, Y.tax[fs.tax] || 0, gov ? avg(x => R.provinceOrder(s, x).total) : 0,
+    R.ownedProvinces(s, f).length, Y.wide.techs.filter(t => fs.techs.includes(t)).length, fs.gold < 0, s.turn - (fs.lostCapital ?? -99) < Y.lostCapital.turns, s.turn - (fs.crown ?? -99) < Y.crown.turns], Number));
+  const parts = []; LOYAL_CAUSES.forEach((t, i) => { if (sum[i]) parts.push([T(t), sum[i]]); });
+  const r = rulerOf(s, f); if (r?.rt === 'order') parts.push([r.name, Y.order_talent]); else if (r?.rt === 'tyrant') parts.push([r.name, Y.tyrant]);
   return parts;
 }
 export const loyaltyTarget = (s, p) => clamp(loyaltyParts(s, p).reduce((t, x) => t + x[1], 0), 0, 100);
@@ -85,7 +68,7 @@ function mightiest(s, f) {
   const pw = list.map(R.armyPower), sum = pw.reduce((a, b) => a + b, 0), i = pw.indexOf(Math.max(...pw)); return pw[i] > sum * Y.mighty.share ? list[i].id : null;
 }
 // Chance per turn that a plot turns into a rising (0 while he only grumbles).
-export function riseChance(s, p) { return isPlotting(p.who) && s.turn - p.who.plot >= PLOT.warn ? PLOT.chance : 0; }
+export function riseChance(s, p) { return N.riseChance(isPlotting(p.who), s.turn - (p.who.plot ?? 0)); }
 
 // ---------- what a ruler can do ----------
 const gross = (s, f) => { const i = R.factionIncome(s, f); return Math.max(0, i.prov + i.trade + i.tribute); };
@@ -124,7 +107,7 @@ export function politicsTurn(s) {
     const fs = s.factions[f]; if (!fs.alive || f === 'rebels') continue;
     syncGovernors(s, f);
     for (const p of people(s, f)) {
-      const who = p.who, aim = loyaltyTarget(s, p); who.loyal = clamp(who.loyal + clamp(aim - who.loyal, -Y.drift, Y.drift), 0, 100);
+      const who = p.who, aim = loyaltyTarget(s, p); who.loyal = N.loyalStep(who.loyal, aim);
       if (who.fav) who.fav = Math.max(0, who.fav - 1); if (who.agit) who.agit = Math.max(0, who.agit - 2);
       const r = (who.rec ||= {}); r.calm = who.loyal >= 75 ? (r.calm || 0) + 1 : 0; if (p.kind === 'gov') r.years = s.turn - who.since;
       gainTraits(who, p.kind === 'gen' ? 'earned' : 'govEarned');

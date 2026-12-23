@@ -1,7 +1,8 @@
 // Jembatan ke peta kampanye Rust. Satu mesin untuk seluruh halaman: petanya tidak berubah selama permainan.
-import init, { MapSource } from '../../wasm/mandala_sim.js';
+import init, { MapSource, RuleBook } from '../../wasm/mandala_sim.js';
 import { MAP } from '../data/map.js';
 import { RANGES, PLATEAUS, VOLCANOES, RIVERS, MOVE } from '../data/geo.js';
+import { useRules, weights } from '../core/formulas.js';
 import { project, setEngine, LANDS } from '../core/geo.js';
 
 export const PROV_INDEX = Object.fromEntries(MAP.provinces.map((p, i) => [p.id, i]));
@@ -27,5 +28,5 @@ export function buildMap() {
 // `source` hanya dipakai tes Node: isi berkas .wasm.
 export async function loadMap(source) {
   const { memory } = await init(source && { module_or_path: source }), map = buildMap();
-  setEngine(map); return { memory, map };
+  setEngine(map); useRules(new RuleBook(weights())); return { memory, map };
 }

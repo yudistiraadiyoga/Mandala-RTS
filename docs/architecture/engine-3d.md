@@ -65,7 +65,7 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 
 Jumlah LOD0 dan LOD1 dijaga Rust: bila kerumunan di dekat kamera terlalu padat, batas jaraknya maju otomatis.
 
-Yang terbukti paling berpengaruh di GPU acuan, dengan prajurit sementara:
+Yang terbukti paling berpengaruh di GPU acuan:
 
 - Biaya terbesar adalah mewarnai piksel, bukan jumlah segitiga. `MeshStandardMaterial` pada tanah seluas layar saja memakan 7–8 ms; `MeshLambertMaterial` sekitar separuhnya. LOD0 memakai kilap Blinn-Phong yang mengikuti kekasaran dan logam tiap bahan (`surface.js`); PBR penuh hanya untuk potret, karena di medan perang 4–5 ms lebih mahal.
 - Prajurit ditulis dari yang terdekat dan tanah digambar terakhir, supaya piksel yang tertutup tidak diwarnai.
@@ -77,15 +77,15 @@ Yang terbukti paling berpengaruh di GPU acuan, dengan prajurit sementara:
 - Bayangan memakai model satu LOD lebih sederhana.
 - LOD2 dan bayangan membaca satu frame VAT, tanpa penghalusan.
 
-Hasil Slice 1 dengan prajurit sementara (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23, beban CPU dari program lain sekitar 40% sebelum diukur):
+Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23). Diukur tepat setelah Slice 1, saat Blender dari proyek lain juga berjalan:
 
-| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU |
-| --- | --- | --- | --- | --- |
-| Jauh, semua prajurit terlihat | 59,9 | 1 | 6,6 ms | 12,0 ms |
-| Tengah | 59,9 | 2 | 8,2 ms | 13,8 ms |
-| Dekat, di tengah barisan | 60,1 | 0 | 11,3 ms | 17,0 ms |
+| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU | Slice 1: FPS, GPU |
+| --- | --- | --- | --- | --- | --- |
+| Jauh, semua prajurit terlihat | 60,1 | 0 | 3,8 ms | 8,0 ms | 60,1, 6,6 ms |
+| Tengah | 60,1 | 0 | 5,7 ms | 10,0 ms | 60,1, 9,0 ms |
+| Dekat, di tengah barisan | 59,9 | 1 | 9,9 ms | 15,8 ms | 58,9, 12,0 ms |
 
-Ruangnya tipis: pada pengukuran lain di hari yang sama, saat beban CPU lebih berat, adegan yang sama turun sampai 46 FPS (sekali 22 FPS).
+Ruang CPU tetap tipis di i7-5600U: pada pengukuran lain di hari yang sama, saat CPU 100% terpakai, adegan dekat turun sampai 44 FPS.
 
 `npm run bench:3d` mencetak dua angka: `kerja` (CPU dan GPU, ikut naik bila program lain sibuk) dan `GPU` (lebih tahan gangguan). Tutup program lain sebelum menyimpulkan FPS.
 

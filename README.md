@@ -64,6 +64,7 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 | `game/src/data/` | Data: faksi, trait, unit, bangunan, tokoh, wilayah, peta |
 | `game/src/ui/` | Menu, peta kampanye, dan dialog |
 | `game/src/i18n/` | Sistem bahasa dan terjemahan Inggris; teks sumber di kode berbahasa Indonesia |
+| `game/src/campaign3d/` | Peta kampanye 3D |
 | `game/src/render3d/`, `game/3d.html` | Tampilan 3D (Three.js), sedang dibangun |
 | `tools/blender/`, `game/assets/models/` | Skrip Blender untuk prajurit dan wajah, dan hasilnya (`npm run build:models`) |
 | `crates/mandala-sim/` | Simulasi Rust untuk 3D, dikompilasi ke WebAssembly |

@@ -6,6 +6,16 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Peta kampanye 3D (Slice 4)
+
+- Kampanye terbuka di peta Asia 3D: pegunungan, sungai dan jembatan, hutan, pantai, musim, serta Fog of War bergaya lukisan tinta. Peta 2.5D tetap bisa dipilih di menu utama atau di tengah permainan.
+- Pasukan, armada, dan agen bergerak bebas dengan Action Points. Medan, jalan, angin monsun, lumpur, dan salju memengaruhi biayanya.
+- Zone of Control: pasukan dan kota bergarnisun menahan musuh yang lewat di dekatnya.
+- Sawah, pelabuhan, tambang, tempat ibadah, dan pos dagang berdiri di luar kota dan bisa dijarah, dibakar, dan diperbaiki satu per satu.
+- Pasukan bisa bertempur di lapangan, di luar kota.
+- Hitungan populasi, pengepungan, diplomasi, dan politik di peta 3D berjalan di Rust, dengan hasil yang sama persis dengan versi JavaScript.
+- Belum ada: pertempuran laut. Pasukan di laut tidak menyerang dan tidak punya Zone of Control.
+
 ### Pertempuran 3D (Slice 3)
 
 - Laga Majapahit lawan Ashikaga di `3d.html` sekarang sungguhan: prajurit berpasangan satu lawan satu atau dua lawan satu, menyerang, menangkis, menahan dengan perisai, menghindar, terluka, dan gugur. Pasukan yang moralnya habis kabur dan dikejar.

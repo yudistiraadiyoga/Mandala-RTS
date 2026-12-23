@@ -56,8 +56,11 @@ jobs:
           echo "$HOME/bin" >> "$GITHUB_PATH"
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
       - run: cargo test --workspace --release
+        if: ${{ !cancelled() }}
       - run: npm run build:wasm
+        if: ${{ !cancelled() }}
       - run: npm run test:3d
 
   build:

@@ -157,13 +157,14 @@ mod tests {
     const LIM: LodLimits = LodLimits { near: 20.0, mid: 60.0, max_near: 100, max_mid: 800 };
 
     /// Kamera di `eye` melihat lurus ke -z, sudut pandang 90 derajat.
+    #[rustfmt::skip]
     fn camera(eye: [f32; 3]) -> [f32; 16] {
         let (n, f) = (0.1f32, 1000.0f32);
         let (a, b) = ((f + n) / (n - f), 2.0 * f * n / (n - f));
         [
-            1.0, 0.0, 0.0, 0.0, //
-            0.0, 1.0, 0.0, 0.0, //
-            0.0, 0.0, a, -1.0, //
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, a, -1.0,
             -eye[0], -eye[1], -eye[2] * a + b, eye[2],
         ]
     }

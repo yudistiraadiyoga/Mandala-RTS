@@ -269,10 +269,7 @@ fn facing(side: u8) -> f32 {
 fn slot_of(u: &Unit, slot: usize) -> (f32, f32) {
     let (file, rank) = (slot % u.files, slot / u.files);
     let dir = if u.side == 0 { 1.0 } else { -1.0 };
-    (
-        u.x + (file as f32 - (u.files as f32 - 1.0) / 2.0) * SPACING_X * dir,
-        u.z - rank as f32 * SPACING_Z * dir,
-    )
+    (u.x + (file as f32 - (u.files as f32 - 1.0) / 2.0) * SPACING_X * dir, u.z - rank as f32 * SPACING_Z * dir)
 }
 
 #[cfg(test)]

@@ -5,6 +5,7 @@ import { drawIcon, UI_ICONS } from '../ui/icons.js';
 import { FORMATIONS } from '../data/combat.js';
 import { drawStandard, drawEmblem, emblemOf, inkOn } from '../ui/heraldry.js';
 import { clamp, rgba, shade } from '../core/util.js';
+import { audio } from '../audio.js';
 import * as TR from './terrain.js';
 import { Ground, K, PAD } from './projection.js';
 import { paintGround, buildStatics, GS } from './terrainart.js';
@@ -196,13 +197,13 @@ export class Scene {
     for (; this.lastCorpse < cs.length; this.lastCorpse++) {
       const c = cs[this.lastCorpse], u = this.byId.get(c.unit), looks = u._looks || (u._looks = this.looks(u, this.v.colors[u.side]));
       this.dying.push({ ...c, born: rt, L: looks[0], dir: dirOf(c.a || 0) });
-      for (let k = 0; k < 3; k++) this.add({ k: 'blood', x: c.x, y: c.y, z: 7, vx: (Math.random() - 0.5) * 30 + (c.vx || 0) * 0.3, vy: (Math.random() - 0.5) * 20, vz: 20, life: 0.45, age: 0 });
+      const gore = audio.settings.gore; for (let k = gore === 'off' ? 3 : gore === 'penuh' ? -4 : 0; k < 3; k++) this.add({ k: 'blood', x: c.x, y: c.y, z: 7, vx: (Math.random() - 0.5) * 30 + (c.vx || 0) * 0.3, vy: (Math.random() - 0.5) * 20, vz: 20, life: 0.45, age: 0 });
     }
     let n = 0; const g = this.gctx;
     for (const c of this.dying) {
       if (rt - c.born < FALL) { this.dying[n++] = c; continue; }
       const x = c.x + (c.vx || 0) * 0.08, y = c.y + (c.vy || 0) * 0.08, X = x * GS, Y = (this.ground.sy(x, y) + PAD) * GS, k = lookCell(lookSheet(c.L, GS), c.L, 9, c.dir), big = c.mount === 'ele' ? 2.6 : c.mount === 'horse' ? 1.6 : 1;
-      g.fillStyle = 'rgba(88,20,12,0.3)'; g.beginPath(); g.ellipse(X, Y, 9 * big, 5 * big, 0, 0, TAU); g.fill();
+      if (audio.settings.gore !== 'off') { const r = audio.settings.gore === 'penuh' ? big * 1.4 : big; g.fillStyle = 'rgba(88,20,12,0.3)'; g.beginPath(); g.ellipse(X, Y, 9 * r, 5 * r, 0, 0, TAU); g.fill(); }
       g.globalAlpha = 0.9; g.drawImage(k.c, k.x, k.y, k.w, k.h, Math.round(X) - k.ox, Math.round(Y) - k.oy, k.w, k.h); g.globalAlpha = 1;
       const bx = Math.max(0, (Math.round(X) - 80) & ~1), by = Math.max(0, (Math.round(Y) - 80) & ~1); // the same patch in the far copy
       this.hctx.drawImage(this.canvas, bx, by, 160, 160, bx / 2, by / 2, 80, 80);

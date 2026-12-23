@@ -25,15 +25,15 @@ const args = [`--user-data-dir=${profile}`, '--no-first-run', '--no-default-brow
   `--window-size=${o.ukuran.replace('x', ',')}`, o.gpu === 'kencang' ? '--force_high_performance_gpu' : '--force_low_power_gpu', ...(o.jendela ? ['--start-fullscreen'] : ['--headless=new']),
   `http://127.0.0.1:${srv.address().port}/3d.html?bench=1&${o.query}`];
 const proc = spawn(chrome, args, { stdio: 'ignore' });
-const r = await Promise.race([result, new Promise(res => setTimeout(res, 90000, null))]);
+const r = await Promise.race([result, new Promise(res => setTimeout(res, 80000, null))]);
 proc.kill(); srv.close(); srv.closeAllConnections();
 await new Promise(res => setTimeout(res, 500));
 try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* folder sementara, dibersihkan Windows nanti */ }
-if (!r) { console.error('Tidak ada hasil dalam 90 detik. Buka 3d.html lewat npm run dev dan periksa konsolnya.'); process.exit(2); }
+if (!r) { console.error('Tidak ada hasil dalam 80 detik. Buka 3d.html lewat npm run dev dan periksa konsolnya.'); process.exit(2); }
 
 if (o.json) console.log(JSON.stringify(r, null, 1));
 else {
-  console.log(`${r.gpu}\n${r.ukuran.join('×')}, ${r.prajurit} prajurit, ${r.bertempur} berhadapan, galat WebGL ${r.galatGL}`);
+  console.log(`${r.gpu}\n${r.ukuran.join('×')}, ${r.prajurit} prajurit, ${r.bertempur} berhadapan, gore ${r.gore}, galat WebGL ${r.galatGL}`);
   for (const [k, s] of Object.entries(r.adegan)) console.log(`${k.padEnd(7)} ${String(s.fps).padStart(5)} FPS, ${s.telat} dari 300 frame telat | kerja ${s.kerjaMs.median} ms (p95 ${s.kerjaMs.p95}) | GPU ${s.gpuMs ? `${s.gpuMs.median} ms (p95 ${s.gpuMs.p95})` : 'tidak terukur'} | WASM ${s.wasmMs.median} ms | LOD ${s.lod.join('/')} | ${(s.segitiga / 1e6).toFixed(2)} juta segitiga, ${s.panggilan} panggilan`);
 }
 process.exit(Object.values(r.adegan).every(s => s.fps >= 59) && r.galatGL === 0 ? 0 : 1);

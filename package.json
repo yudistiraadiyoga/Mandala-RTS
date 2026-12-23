@@ -16,7 +16,8 @@
     "check:headless": "node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs",
     "check:skills": "node .claude/skills/studio-router/scripts/cek-skill.mjs",
     "test:rust": "cargo test --workspace --release",
-    "test:3d": "node tests/sim3d/test_models.mjs && node tests/sim3d/test_wasm.mjs",
+    "test:3d": "node tests/sim3d/test_models.mjs && node tests/sim3d/test_wasm.mjs && node tests/sim3d/test_combat3d.mjs",
+    "setup:3d": "node scripts/setup-3d.mjs",
     "bench:3d": "node tools/bench-3d.mjs",
     "verify": "npm test && npm run sim:battle && npm run sim:campaign && npm run check:i18n && npm run check:headless && npm run check:skills",
     "verify:3d": "npm run test:rust && npm run build:wasm && npm run test:3d"

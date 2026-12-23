@@ -5,7 +5,7 @@ import { register } from 'node:module';
 import { reorder, vertexCost } from '../../game/src/render3d/mesh-order.js';
 import { FIGURES } from '../../game/src/data/figures.js';
 
-const dir = new URL('../../game/assets/models/', import.meta.url), BUDGET = { 0: 7000, 1: 1000, 2: 140 }, CLIPS = ['fight', 'idle', 'walk'], EXPR = ['shout', 'pain', 'panic', 'dead'];
+const dir = new URL('../../game/assets/models/', import.meta.url), BUDGET = { 0: 7000, 1: 1000, 2: 140 }, CLIPS = ['idle', 'walk', 'run', 'guard', 'attack', 'parry', 'block', 'dodge', 'hurt', 'finish', 'die_back', 'die_front'].sort(), EXPR = ['shout', 'pain', 'panic', 'dead'];
 function glb(name) {
   const b = fs.readFileSync(new URL(name, dir)); assert.equal(b.toString('latin1', 0, 4), 'glTF', name);
   const n = b.readUInt32LE(12), g = JSON.parse(b.toString('utf8', 20, 20 + n));

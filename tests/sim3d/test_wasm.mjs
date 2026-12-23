@@ -27,7 +27,14 @@ assert.deepEqual([...b.matrix[2].slice(0, 3)], [...before.slice(0, 3)]);
 // 3. Macet panjang tidak membuat simulasi mengejar tanpa henti
 const t = b.sim.tick(); b.frame(10, cam, eye); assert.equal(b.sim.tick() - t, 4);
 
-// 4. Biaya, sebagai informasi. Mesin CI berbeda-beda, jadi tidak ada batas yang menggagalkan tes.
+// 4. Tingkat gore hanya tampilan: waktu mayat menghilang dan antrean kejadian yang tidak dibaca tidak mengubah laga
+{
+  const runs = [0, 6].map(secs => { const s = new SimBridge(memory, { seed: 9, units: 6 }); s.sim.set_corpse_secs(secs); let n = 0; for (let i = 0; i < 1600; i++) { s.sim.step(1); s.sim.write_frame(1); if (secs) { s.readEvents(); n += s.events.length; } } const r = [s.sim.hash(), n, s.sim.alive()]; s.dispose(); return r; });
+  assert.equal(runs[0][0], runs[1][0]); assert.ok(runs[1][1] > 100 && runs[1][2][1] < 600, 'laga harus menghasilkan kejadian dan korban');
+}
+assert.throws(() => new SimBridge(memory, { units: 0 }), /di luar batas/);
+
+// 5. Biaya, sebagai informasi. Mesin CI berbeda-beda, jadi tidak ada batas yang menggagalkan tes.
 b.sim.step(400); const t0 = performance.now(); for (let i = 0; i < 200; i++) b.sim.step(1);
 const t1 = performance.now(); for (let i = 0; i < 200; i++) b.sim.write_frame(0.5);
 console.log(`wasm ok: ${b.soldiers} prajurit, ${((t1 - t0) / 200).toFixed(2)} ms per langkah, ${((performance.now() - t1) / 200).toFixed(2)} ms per frame ditulis`);

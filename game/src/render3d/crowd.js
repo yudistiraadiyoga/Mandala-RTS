@@ -17,17 +17,18 @@ function shadowOf(mesh, model) {
 }
 
 // Isi kedalaman dulu untuk LOD0. Zirah, kain, badan, dan senjata bertumpuk, jadi tanpa ini piksel PBR yang mahal diwarnai berkali-kali.
-function depthOf(mesh, model) {
+function depthOf(mesh, model, gore) {
   const m = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  const s = new THREE.InstancedMesh(mesh.geometry, useVat(m, model, { smooth: true, more: lookOnly }), 0);
+  const s = new THREE.InstancedMesh(mesh.geometry, useVat(m, model, { smooth: true, more: lookOnly, parts: gore.parts }), 0);
   s.instanceMatrix = mesh.instanceMatrix; s.frustumCulled = false; s.renderOrder = -1;
   return s;
 }
-const lookOnly = shader => { shader.vertexShader = 'attribute vec2 look;\n' + shader.vertexShader; }; lookOnly.key = 'kedalaman';
+const lookOnly = shader => { shader.vertexShader = 'attribute vec3 look;\n' + shader.vertexShader; }; lookOnly.key = 'kedalaman';
 
 export class Crowd extends THREE.Group {
   // kinds: hasil loadArmies(). shadows: LOD paling jauh yang ikut membuat bayangan (-1 = tanpa bayangan).
-  constructor(bridge, kinds, { shadows = 1 } = {}) {
+  // gore: uniform { parts, stain } dari gore.js.
+  constructor(bridge, kinds, { shadows = 1, gore = { parts: { value: 0 }, stain: { value: 0 } } } = {}) {
     super();
     this.bridge = bridge;
     this.groups = kinds.flatMap(({ lods, skin }, kind) => lods.map((model, lod) => {
@@ -35,14 +36,14 @@ export class Crowd extends THREE.Group {
       const attr = (view, size) => { const a = new THREE.InstancedBufferAttribute(view[k], size); a.setUsage(THREE.DynamicDrawUsage); return a; };
       // Kilap dan pantulan hanya terlihat dari dekat; LOD jauh memakai pencahayaan difus yang jauh lebih murah per piksel.
       const surface = lod === 0 ? new THREE.MeshPhongMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true });
-      const mesh = new THREE.InstancedMesh(geometry, useVat(surface, model, { smooth: lod < 2, more: dress(skin, { rich: lod === 0 }) }), 0);
+      const mesh = new THREE.InstancedMesh(geometry, useVat(surface, model, { smooth: lod < 2, parts: gore.parts, more: dress(skin, { rich: lod === 0, stain: gore.stain, far: lod === 2 }) }), 0);
       mesh.instanceMatrix = attr(bridge.matrix, 16);
-      geometry.setAttribute('anim', attr(bridge.anim, 4)); geometry.setAttribute('look', attr(bridge.look, 2));
+      geometry.setAttribute('anim', attr(bridge.anim, 4)); geometry.setAttribute('look', attr(bridge.look, 3));
       mesh.receiveShadow = true; mesh.renderOrder = lod;
       mesh.frustumCulled = false; // simulasi sudah membuang yang di luar pandangan
       this.add(mesh);
       if (lod <= shadows) this.add(mesh.shadow = shadowOf(mesh, lods[Math.min(lod + 1, lods.length - 1)]));
-      if (lod === 0) this.add(mesh.depth = depthOf(mesh, model));
+      if (lod === 0) this.add(mesh.depth = depthOf(mesh, model, gore));
       return mesh;
     }));
   }

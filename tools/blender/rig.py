@@ -8,7 +8,9 @@ import numpy as np
 from meshkit import rot, smooth
 
 FRAMES = 16  # sama dengan FRAMES di game/src/render3d/vat.js; frame ke-16 sama dengan frame 0
-CLIPS = ('idle', 'walk', 'fight')
+CLIPS = ('idle', 'walk', 'run', 'guard', 'attack', 'parry', 'block', 'dodge', 'hurt', 'finish', 'die_back', 'die_front')
+GAP = 2.1  # jarak duel, sama dengan GAP di crates/mandala-sim/src/combat/duel.rs
+CONTACT = .41  # fase saat senjata menyentuh sasaran; gerak sinkron memuncak di sini
 EYE = np.array([0, 1.63, .022])  # titik asal kepala
 
 
@@ -80,14 +82,15 @@ def solve(p):
     out['head'] = mat(J['head'], at('chest', J['head']), rot('y', p.get('head_yaw', 0)) @ rot('x', p.get('head_pitch', 0)))
     Rw = turn([0, 1, 0], [0, 0, 1], p['shaft'], p.get('edge', (0, 0, 1)))
     out['weapon'] = mat(J['weapon'], p['grip'], Rw)
+    front = np.asarray(p.get('leg_front', (0, 0, 1)), float)
     for s, k in ((1, 'L'), (-1, 'R')):
         leg, shin, foot = J[f'leg_{k}'], J[f'shin_{k}'], J[f'foot_{k}']
         h = at('hips', leg)
         pitch = p.get(f'pitch_{k}', 0)
-        knee, ank = two_bone(h, np.asarray(p[f'foot_{k}'], float), np.linalg.norm(shin - leg), np.linalg.norm(foot - shin), (s * .22, 0, 1))
+        knee, ank = two_bone(h, np.asarray(p[f'foot_{k}'], float), np.linalg.norm(shin - leg), np.linalg.norm(foot - shin), front + [s * .22, 0, 0])
         toe = rot('y', s * p.get('splay', .22))
-        out[f'leg_{k}'] = mat(leg, h, turn(shin - leg, [0, 0, 1], knee - h, [s * .2, 0, 1]))
-        out[f'shin_{k}'] = mat(shin, knee, turn(foot - shin, [0, 0, 1], ank - knee, [s * .2, 0, 1]))
+        out[f'leg_{k}'] = mat(leg, h, turn(shin - leg, [0, 0, 1], knee - h, front + [s * .2, 0, 0]))
+        out[f'shin_{k}'] = mat(shin, knee, turn(foot - shin, [0, 0, 1], ank - knee, front + [s * .2, 0, 0]))
         out[f'foot_{k}'] = mat(foot, ank, toe @ rot('x', pitch))
         arm, fore, hand = J[f'arm_{k}'], J[f'fore_{k}'], J[f'hand_{k}']
         a = at('chest', arm)
@@ -129,6 +132,51 @@ def _walk_feet(t, half=.36, lift=.13):
     return p
 
 
+def _run_feet(t):
+    """Lari: kaki terangkat tinggi ke belakang dan badan melayang sebentar di antara dua tapak."""
+    p = _walk_feet(t, .55, .20)
+    for k, off in (('L', 0), ('R', .5)):
+        w = max(((t + off) % 1 - .5) * 2, 0)
+        x, y, z = p[f'foot_{k}']
+        p[f'foot_{k}'] = (x * .8, y + .24 * np.sin(np.pi * min(w * 1.7, 1)) + .02, z)
+        p[f'pitch_{k}'] += .9 * np.sin(np.pi * min(w * 1.5, 1))
+    return p
+
+
+def keys(t, *rows):
+    """Sikap di waktu t dari beberapa sikap kunci (waktu, sikap). Sikap berikutnya cukup menulis yang berubah."""
+    full, p = [], {}
+    for at, change in rows:
+        p = {**p, **change}
+        full.append((at, p))
+    for (t0, a), (t1, b) in zip(full, full[1:]):
+        if t <= t1:
+            k = smooth((t - t0) / (t1 - t0))
+            return {n: a.get(n, v) if v is None or isinstance(v, bool) else np.asarray(a.get(n, v), float) * (1 - k) + np.asarray(v, float) * k for n, v in b.items()}
+    return full[-1][1]
+
+
+def _fall(clip, t, start, weapon_y):
+    """Gugur. Senjata dilepas dan jatuh di samping badan; frame terakhir adalah sikap mayat."""
+    t = min(t * FRAMES / (FRAMES - 1), 1)
+    g = {k: v for k, v in start.items() if not k.startswith(('hold', 'flip', 'elbow'))}
+    g.update(fist_R=start['grip'], fist_L=start.get('fist_L', (.10, 1.10, .45)), leg_front=(0, 0, 1), pitch_L=0, pitch_R=0, head_yaw=0, head_pitch=0, elbow_R=(-.8, -.3, -.5), elbow_L=(.8, -.3, -.5))
+    shield = lambda y: dict(face_L=(.12, y, .1), axis_L=(-1, 0, .1)) if 'face_L' in g else {}  # perisai rebah rata di tanah
+    if clip == 'die_back':
+        return keys(t, (0, g),
+                    (.20, dict(hips=(0, -.12, -.16), hips_pitch=-.25, chest_pitch=-.35, head_pitch=-.45, fist_R=(-.42, 1.15, .22), fist_L=(.42, 1.22, .18), grip=(-.45, 1.05, .20), shaft=(-.35, .45, .8))),
+                    (.45, dict(hips=(.02, -.50, -.42), hips_pitch=-.85, chest_pitch=-.15, head_pitch=-.9, foot_L=(.17, .10, .22), foot_R=(-.20, .10, .02), fist_R=(-.60, .80, -.35), fist_L=(.58, .85, -.40), grip=(-.66, .50, .10), shaft=(-.42, .12, .9), leg_front=(0, .6, .7))),
+                    (.70, dict(hips=(.02, -.845, -.55), hips_pitch=-1.52, chest_pitch=-.02, chest_yaw=.10, hips_yaw=-.08, head_pitch=-1.62, foot_L=(.20, .16, .26), foot_R=(-.24, .30, .02), pitch_L=-.9, pitch_R=-.5, fist_R=(-.62, .10, -.95), fist_L=(.60, .14, -.86), grip=(-.74, weapon_y, .05), shaft=(-.30, 0, .95), leg_front=(0, 1, .15))),
+                    (.80, dict(**shield(1), hips=(.02, -.825, -.55), foot_R=(-.24, .18, .14), pitch_L=-1.1, pitch_R=-1.0)),
+                    (1, dict(**shield(1), hips=(.02, -.845, -.55), head_yaw=.35, head_pitch=-1.50, foot_L=(.22, .11, .29), foot_R=(-.26, .11, .24), pitch_L=-1.15, pitch_R=-1.2, splay=.7, fist_R=(-.64, .07, -.98), fist_L=(.62, .10, -.88))))
+    return keys(t, (0, g),
+                (.18, dict(hips=(0, -.16, -.05), chest_pitch=.35, head_pitch=.35, fist_R=(-.22, 1.05, .22), fist_L=(.16, 1.05, .24), grip=(-.42, 1.0, .25), shaft=(-.25, .5, .8))),
+                (.42, dict(hips=(0, -.46, .02), hips_pitch=.15, hips_yaw=-.1, chest_yaw=0, chest_pitch=.45, head_pitch=.6, foot_L=(.16, .10, -.38), foot_R=(-.16, .10, -.42), pitch_L=1.0, pitch_R=1.0, fist_R=(-.25, .70, .40), fist_L=(.20, .75, .38), grip=(-.62, .40, .40), shaft=(-.35, .10, .9), leg_front=(0, -.25, 1))),
+                (.70, dict(hips=(0, -.83, .30), hips_pitch=1.50, chest_pitch=.06, chest_yaw=.08, head_pitch=1.30, head_yaw=.3, foot_L=(.17, .13, -.52), foot_R=(-.18, .13, -.50), pitch_L=1.35, pitch_R=1.35, fist_R=(-.44, .10, .98), fist_L=(.46, .12, .80), grip=(-.72, weapon_y, .55), shaft=(-.28, 0, .95), leg_front=(0, -1, .1))),
+                (.80, dict(**shield(-1), hips=(0, -.815, .30), foot_L=(.17, .20, -.50))),
+                (1, dict(**shield(-1), hips=(0, -.835, .30), head_yaw=.55, head_pitch=1.25, foot_L=(.19, .12, -.53), foot_R=(-.20, .12, -.51), pitch_L=1.4, pitch_R=1.4)))
+
+
 def _stance(z=.20, x=.15, drop=.07):
     return dict(foot_L=(x, .085, z), foot_R=(-x, .085, -z), hips=(0, -drop, 0), splay=.35)
 
@@ -143,10 +191,59 @@ def spear_shield(clip, t):
     if clip == 'walk':
         bob = -.030 + .018 * np.cos(4 * np.pi * t)
         return dict(**_walk_feet(t), hips=(0, bob, 0), hips_yaw=-.10 * c, chest_yaw=.16 * c, chest_pitch=.07, head_yaw=-.05 * c, grip=(-.32, 1.02 + bob, .13 + .05 * c), shaft=(-.05, 1, .16), hold_R=0, fist_L=(.22, 1.12 + bob, .24 + .015 * c), **guard)
-    k = smooth(t / .22) * (1 - smooth((t - .34) / .40))  # tusuk cepat, tarik pelan
-    s = _stance(.24)
-    s['hips'] = (0, -.085 - .02 * k, -.03 + .13 * k)
-    return dict(**s, hips_yaw=-.45 + .35 * k, chest_yaw=-.20 + .40 * k, chest_pitch=.06 + .14 * k, head_yaw=.0, head_pitch=.02, grip=(-.27 + .10 * k, 1.27 + .05 * k, .02 + .46 * k), shaft=(.10 - .06 * k, .03 - .05 * k, 1), edge=(0, 1, 0), hold_R=0, elbow_R=(-.8, -.1, -.8), fist_L=(.17, 1.17 + .02 * w, .30 - .05 * k), **guard)
+    if clip == 'run':
+        bob = -.045 + .035 * np.cos(4 * np.pi * t)
+        return dict(**_run_feet(t), hips=(0, bob, .02), hips_pitch=.10, hips_yaw=-.14 * c, chest_yaw=.20 * c, chest_pitch=.14, head_pitch=.02, grip=(-.32, 1.04 + bob, .10 + .08 * c), shaft=(.02, .22, 1), edge=(0, 1, 0), hold_R=0, elbow_R=(-.7, -.1, -.9), fist_L=(.20, 1.14 + bob, .28 + .03 * c), **guard)
+    g = dict(**_stance(.24), hips_yaw=-.45, hips_pitch=0, chest_yaw=-.20, chest_pitch=.06, chest_roll=0, head_yaw=0, head_pitch=.02, grip=(-.27, 1.23, .05), shaft=(.10, .07, 1), edge=(0, 1, 0), hold_R=0, elbow_R=(-.8, -.1, -.8), fist_L=(.17, 1.17, .30), **guard)
+    g['hips'] = (0, -.085, -.03)
+    if clip == 'guard':
+        g.update(hips=(0, -.085 + .008 * w, -.03 + .012 * w), chest_yaw=-.20 + .03 * w, grip=(-.27, 1.23 + .012 * w, .05 + .03 * w), fist_L=(.17, 1.17 + .014 * w, .30))
+        return g
+    if clip in ('attack', 'finish'):
+        far = .10 if clip == 'finish' else 0
+        return keys(t, (0, g),
+                    (.22, dict(hips=(0, -.10, -.12), hips_yaw=-.62, chest_yaw=-.32, grip=(-.33, 1.22, -.08), shaft=(.14, .04, 1), foot_L=(.15, .12, .30))),
+                    (.36, dict(foot_L=(.15, .085, .52 + far))),
+                    (CONTACT, dict(hips=(0, -.15, .24 + far), hips_yaw=-.12, chest_yaw=.26, chest_pitch=.18 + far, grip=(-.15, 1.28, .46), shaft=(.075, -.02, 1), fist_L=(.24, 1.14, .30))),
+                    (.52, dict(hips=(0, -.17, .30 + far), grip=(-.14, 1.25, .54 + 1.4 * far))),
+                    (.60 + far, dict(grip=(-.14, 1.24, .50 + 1.4 * far))),
+                    (.80, dict(hips=(0, -.11, .06), hips_yaw=-.40, chest_yaw=-.18, chest_pitch=.08, grip=(-.27, 1.27, .06), shaft=(.10, .05, 1), foot_L=(.15, .11, .38), fist_L=(.17, 1.17, .34))),
+                    (1, g))
+    if clip == 'parry':
+        return keys(t, (0, g), (.30, dict(hips=(0, -.09, -.06), grip=(-.30, 1.02, .22), shaft=(.20, .80, .60))),
+                    (CONTACT, dict(hips_yaw=-.25, chest_yaw=.10, hips=(0, -.12, .02), grip=(-.12, .98, .38), shaft=(.42, .80, .50))),
+                    (.55, dict(grip=(-.05, 1.00, .36), shaft=(.62, .70, .45), chest_yaw=.24)), (1, g))
+    if clip == 'block':
+        return keys(t, (0, g), (.32, dict(hips=(0, -.13, .02), hips_yaw=-.30, fist_L=(.05, 1.26, .47), face_L=(.06, .10, 1), axis_L=(-1, 0, .06), grip=(-.33, 1.12, -.06), shaft=(.14, .30, 1))),
+                    (CONTACT, dict(hips=(0, -.15, .05), chest_pitch=.16, fist_L=(.03, 1.27, .52))), (.52, dict(hips=(0, -.17, -.07), chest_pitch=.02, fist_L=(.06, 1.25, .38))), (1, g))
+    if clip == 'dodge':
+        return _dodge(t, g)
+    if clip == 'hurt':
+        return _hurt(t, g, dict(fist_L=(.34, 1.02, .28)))
+    return _fall(clip, t, g, .035)
+
+
+def check_reach(name, pose, points):
+    """Senjata harus menyentuh permukaan badan lawan pada CONTACT, dan belum menyentuhnya sebelum ayunan maju."""
+    front = GAP - .14
+    def reach(clip, t):
+        M, g = solve(pose(clip, t))['weapon'], J['weapon']
+        return min((abs(p[2] - front) + max(.95 - p[1], 0, p[1] - 1.55) + max(abs(p[0]) - .18, 0), *p) for p in ((M @ np.append(g + [0, y, 0], 1))[:3] for y in np.linspace(*points, 9)))
+    for clip in ('attack', 'finish'):
+        off = reach(clip, CONTACT)
+        if off[0] > .07:
+            raise SystemExit(f'{name} {clip}: ujung senjata meleset {off[0]:.2f} m dari badan lawan, titik {np.round(off[1:], 2)}')
+
+
+def _dodge(t, g):
+    back = lambda k, z: tuple(np.add(g[k], (0, 0, z)))
+    return keys(t, (0, g), (.26, dict(foot_R=(-.18, .16, -.55), hips=(0, -.10, -.18))), (CONTACT, dict(foot_R=(-.18, .085, -.66), foot_L=(.15, .085, .02), hips=(0, -.16, -.40), hips_pitch=.10, chest_pitch=.22, chest_roll=.10, grip=back('grip', -.30), **({'fist_L': back('fist_L', -.30)} if 'fist_L' in g else {}))),
+                (.62, dict(hips=(0, -.14, -.36))), (.82, dict(foot_R=(-.16, .13, -.42), foot_L=(.15, .085, .14), hips=(0, -.10, -.18))), (1, g))
+
+
+def _hurt(t, g, arm):
+    return keys(t, (0, g), (CONTACT - .03, dict(hips=(0, -.09, -.02))), (.50, {**dict(hips=(0, -.13, -.20), hips_yaw=-.70, chest_yaw=-.35, chest_pitch=-.20, chest_roll=-.14, head_pitch=-.28, foot_R=(-.18, .085, -.42), grip=(-.32, 1.12, -.10), shaft=(.05, .35, 1)), **arm}),
+                (.68, dict(hips=(0, -.20, -.16), hips_yaw=-.50, chest_yaw=-.10, chest_pitch=.34, chest_roll=0, head_pitch=.30)), (1, g))
 
 
 def polearm(clip, t):
@@ -158,9 +255,29 @@ def polearm(clip, t):
     if clip == 'walk':
         bob = -.030 + .018 * np.cos(4 * np.pi * t)
         return dict(**_walk_feet(t), hips=(0, bob, 0), hips_yaw=-.10 * c, chest_yaw=.16 * c, chest_pitch=.08, head_yaw=-.05 * c, grip=(-.36, 1.02 + bob, .13 + .05 * c), shaft=(-.06, 1, -.18), hold_R=0, fist_L=(.29, .94 + bob, .04 - .20 * c), elbow_L=(.7, -.2, -.9))
-    up = 1 - smooth(t / .20) + smooth((t - .42) / .50)  # tebas dari atas, lalu angkat lagi
-    s = _stance(.25, .17)
-    s['hips'] = (0, -.09 - .03 * (1 - up), .05 * (1 - up))
-    angle = -.05 + 1.15 * up
-    shaft = np.array([.30 - .34 * up, np.sin(angle), np.cos(angle)])
-    return dict(**s, hips_yaw=-.40 + .25 * (1 - up), chest_yaw=-.18 + .30 * (1 - up), chest_pitch=.16 - .14 * up, head_pitch=.04, grip=(-.17 + .02 * up, 1.06 + .22 * up, .16 + .02 * up), shaft=shaft, edge=(0, -1, .2), hold_R=0, hold_L=.40, flip_L=-1, elbow_R=(-.9, -.4, -.4), elbow_L=(.8, -.7, .1))
+    g = dict(**_stance(.25, .17), hips_yaw=-.40, hips_pitch=0, chest_yaw=-.18, chest_pitch=.08, chest_roll=0, head_yaw=0, head_pitch=.04, grip=(-.20, 1.00, .12), shaft=(.12, .42, .90), edge=(0, -1, .4), hold_R=0, hold_L=.40, flip_L=-1, elbow_R=(-.9, -.4, -.4), elbow_L=(.8, -.7, .1))
+    g['hips'] = (0, -.10, 0)
+    if clip == 'run':
+        bob = -.050 + .035 * np.cos(4 * np.pi * t)
+        return dict(**_run_feet(t), hips=(0, bob, .02), hips_pitch=.10, hips_yaw=-.12 * c, chest_yaw=-.10 + .10 * c, chest_pitch=.14, head_pitch=.02, grip=(-.24, .98 + bob, .12 + .03 * c), shaft=(.24, .55, .80), edge=(0, -1, .5), hold_R=0, hold_L=.38, flip_L=-1, elbow_R=(-.9, -.4, -.4), elbow_L=(.8, -.7, .1))
+    if clip == 'guard':
+        g.update(hips=(0, -.10 + .008 * w, .012 * w), chest_yaw=-.18 + .03 * w, grip=(-.20, 1.00 + .012 * w, .12 + .02 * w), shaft=(.12, .42 + .03 * w, .90))
+        return g
+    if clip in ('attack', 'finish'):
+        big = 1. if clip == 'finish' else 0.
+        return keys(t, (0, g),
+                    (.22, dict(hips=(0, -.07, -.05), hips_yaw=-.62, chest_yaw=-.30, chest_pitch=-.06 - .06 * big, grip=(-.20, 1.30, .10), shaft=(-.30, 1, .10 - .35 * big), edge=(.2, -.2, 1), foot_L=(.17, .13, .38))),
+                    (.34, dict(foot_L=(.17, .085, .60), hips=(0, -.13, .22), shaft=(-.05, .60, .80), edge=(.2, -.8, .6), grip=(-.18, 1.26, .42))),
+                    (CONTACT, dict(hips=(0, -.17, .32), hips_yaw=-.16, chest_yaw=.14, chest_pitch=.20 + .06 * big, grip=(-.14, 1.20, .58), shaft=(.10, .06, 1), edge=(.1, -1, .1))),
+                    (.54, dict(hips=(0, -.20 - .05 * big, .34), chest_yaw=.30, chest_pitch=.30 + .10 * big, grip=(-.08, 1.02 - .10 * big, .54), shaft=(.42, -.42 - .12 * big, .86), edge=(.4, -.9, -.2))),
+                    (.66, dict(hips=(0, -.18 - .05 * big, .28))),
+                    (.84, dict(hips=(0, -.12, .08), hips_yaw=-.34, chest_yaw=-.08, chest_pitch=.10, grip=(-.18, .98, .20), shaft=(.18, .25, .95), edge=(0, -1, .3), foot_L=(.17, .11, .38))), (1, g))
+    if clip in ('parry', 'block'):
+        return keys(t, (0, g), (.30, dict(grip=(-.22, .92, .26), shaft=(.10, .86, .50), hips=(0, -.12, -.04))),
+                    (CONTACT, dict(hips_yaw=-.20, chest_yaw=.06, hips=(0, -.14, .03), grip=(-.10, .92, .38), shaft=(.26, .90, .34))),
+                    (.55, dict(grip=(-.02, .94, .36), shaft=(.48, .82, .30), chest_yaw=.20)), (1, g))
+    if clip == 'dodge':
+        return _dodge(t, g)
+    if clip == 'hurt':
+        return _hurt(t, g, dict(shaft=(.05, .60, .80)))
+    return _fall(clip, t, g, .045)

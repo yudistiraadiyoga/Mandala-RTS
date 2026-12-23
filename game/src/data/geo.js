@@ -152,9 +152,12 @@ export const MOVE = {
   ford: 30, // menyeberangi sungai kecil tanpa jembatan
   mud: 1.3, snow: 1.45, // musim Barat: lumpur di hutan tropis, salju di utara dan pegunungan
   stride: 0.5, // pasukan berkuda stepa di stepa dan gurun
+  armada: 0.75, // pengali laut bagi yang menguasai teknologi Armada Besar
+  far: 1500, // AP terjauh yang dicari untuk perjalanan beberapa giliran
+  mudProof: ['nusantara', 'tenggara'], snowProof: ['stepa'],
 };
-export const ZOC = { army: 16, city: 13, contact: 5, city_reach: 7, reinforce: 20, retreat: 34 };
-export const SIGHT = { city: 46, army: 40, agent: 34, spy: 58 };
+export const ZOC = { army: 16, city: 13, contact: 5, city_reach: 7, reinforce: 20, retreat: 34, join: 12 };
+export const SIGHT = { city: 46, army: 40, agent: 34, spy: 58, ambush: 0.45 }; // ambush: pasukan di hutan baru terlihat dari dekat
 
 // Bangunan ekonomi di luar kota. bld: bangunan kota yang mengisinya; mineral: tambang sumber daya.
 export const NODES = {
@@ -169,4 +172,8 @@ export const NODE_KINDS = Object.keys(NODES);
 export const RAID = {
   loot: { gold: 1.6, turns: 3, memory: -6 }, burn: { gold: 0.5, turns: 7, memory: -12 }, base: 60,
   order: -1, // ketertiban provinsi per bangunan yang rusak
+  temple: 45, repair: 30, reach: 9, // rampasan rumah ibadah per tingkat, emas per giliran untuk memperbaiki lebih cepat, jarak pasukan ke bangunan
 };
+// AI: nilai pasukan musuh di lapangan (home: di tanah sendiri), peluang menjarah dan membakar, jarak musuh yang dianggap berbahaya,
+// dan kekayaan (kali biaya) sebelum memperbaiki bangunan.
+export const AI_GEO = { foe: 14, home: 14, raid: 0.3, burn: 0.35, danger: 45, repair: 10 };

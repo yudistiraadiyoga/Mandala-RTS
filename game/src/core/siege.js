@@ -5,6 +5,7 @@ import { UNITS } from '../data/units.js';
 import { SIEGE, STAGES, GEAR, GEAR_ORDER, WALL_LOSS } from '../data/siege.js';
 import * as R from './rules.js';
 import * as M from './military.js';
+import { inCity, encamp } from './geo.js';
 import { L, M as Msg, REFS } from '../i18n/index.js';
 import { clamp } from './util.js';
 REFS.gear = v => L(GEAR[v.gear].name);
@@ -12,9 +13,9 @@ REFS.stage = v => L(STAGES[v.stage].name);
 
 export const siegeOf = R.siegeOf;
 export const stageOf = sg => Math.min(3, Math.floor(sg.meter + 1e-6));
-export const besiegers = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => a.prov === pid && a.faction === sg.by) : []; };
+export const besiegers = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => a.faction === sg.by && inCity(s, a, pid)) : []; };
 // Armies shut in with the garrison.
-export const shutIn = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => a.prov === pid && a.faction !== sg.by && R.friendly(s, a.faction, s.provinces[pid].owner) && R.atWar(s, a.faction, sg.by)) : []; };
+export const shutIn = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => inCity(s, a, pid) && a.faction !== sg.by && R.friendly(s, a.faction, s.provinces[pid].owner) && R.atWar(s, a.faction, sg.by)) : []; };
 const guns = list => list.reduce((t, a) => t + a.units.filter(u => UNITS[u.t]?.cls === 'art').length, 0);
 const menOf = list => list.reduce((t, a) => t + a.units.reduce((x, u) => x + u.men, 0), 0);
 
@@ -35,7 +36,8 @@ export function canBesiege(s, army, pid) {
 // The army moves in front of the walls. A battle is not fought; whoever is inside stays inside.
 export function besiege(s, army, pid) {
   if (!canBesiege(s, army, pid)) return false;
-  if (army.prov !== pid) { M.hooks.move?.(army, army.prov, pid); army.from = army.prov; army.prov = pid; }
+  if (s.geo) encamp(s, army, pid);
+  else if (army.prov !== pid) { M.hooks.move?.(army, army.prov, pid); army.from = army.prov; army.prov = pid; }
   army.moves = 0; army.pendingPath = null;
   if (!siegeOf(s, pid)) {
     const food = maxFood(s, pid), o = s.provinces[pid].owner;

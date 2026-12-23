@@ -924,4 +924,11 @@ export const EN_DICT = {
   "Panglima yang bersekongkol menolak bergabung": "A plotting commander refuses to join",
   "Janji melebihi {0} emas per giliran": "Promises exceed {0} gold per turn",
   "Tanda tangan saja tidak semahal itu": "A signature alone is not worth that much",
+  "Tidak ada lagi yang bisa diambil di sini": "There is nothing left to take here",
+  "Hanya milik musuh yang bisa dijarah": "Only enemy property can be raided",
+  "Pasukan harus berada di dekatnya": "The army has to be next to it",
+  "Bangunan luar kota dijarah": "Outlying buildings raided",
+  "Menjarah tanah kami": "Raided our lands",
+  "{0} membakar {1} di {2} dan membawa {3} emas.": "{0} burns the {1} in {2} and carries off {3} gold.",
+  "{0} menjarah {1} di {2} dan membawa {3} emas.": "{0} loots the {1} in {2} and carries off {3} gold.",
 };

@@ -52,7 +52,7 @@ pub fn place(t: &Terrain, c: &mut Cells, provinces: &[Province]) -> Vec<[f32; 2]
             }
             let mut best: Option<(f32, [f32; 2], usize)> = None;
             // Di pulau kecil jarak antarbangunan dirapatkan.
-            for gap in [13.0f32, 10.0, 7.5] {
+            for gap in [13.0f32, 10.0, 7.5, 5.0] {
                 for &i in &near {
                     let s = c.spot(i);
                     if taken.iter().any(|q| (q[0] - s[0]).powi(2) + (q[1] - s[1]).powi(2) < gap * gap) {

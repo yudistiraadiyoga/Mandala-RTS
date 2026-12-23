@@ -1,0 +1,81 @@
+// Kampanye di peta kontinu dengan mesin Rust. Butuh: npm run build:wasm. Dijalankan npm run test:3d.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { loadMap } from '../../game/src/campaign3d/engine.js';
+import * as G from '../../game/src/core/geo.js';
+import * as M from '../../game/src/core/military.js';
+import * as R from '../../game/src/core/rules.js';
+import * as D from '../../game/src/core/diplomacy.js';
+import * as S from '../../game/src/core/siege.js';
+import * as A from '../../game/src/core/agents.js';
+import { newGame, serialize, deserialize, createArmy, maxMoves } from '../../game/src/core/state.js';
+import { endTurn } from '../../game/src/core/turn.js';
+import { makeRng } from '../../game/src/core/util.js';
+import { PROV, PROV_IDS, NB } from '../../game/src/core/world.js';
+import { MAP } from '../../game/src/data/map.js';
+import { ZOC, MOVE, NODE_KINDS } from '../../game/src/data/geo.js';
+
+const { map } = await loadMap(readFileSync(new URL('../../game/wasm/mandala_sim_bg.wasm', import.meta.url)));
+const hooks = { battle: async b => M.autoResolve(s0, b) }; let s0 = null;
+const TESTS = {
+  peta() {
+    assert.equal(map.hash(), '8de66182c6684671', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');
+    const sites = map.sites(); let miss = 0;
+    MAP.provinces.forEach((p, i) => {
+      if (p.wild) return;
+      assert.equal(map.province_at(p.ax, p.ay), i, `kota ${p.id} tidak berada di provinsinya`); assert.ok(map.passable(p.ax, p.ay), p.id);
+      NODE_KINDS.forEach((k, j) => { if (k === 'pelabuhan' && !p.coastal) return; const x = sites[(i * 5 + j) * 2], y = sites[(i * 5 + j) * 2 + 1]; if (Number.isNaN(x)) { miss++; return; } assert.equal(map.province_at(x, y), i, `${k} ${p.id}`); assert.ok(map.passable(x, y)); });
+    });
+    assert.ok(miss <= 8, `${miss} tempat bangunan hilang`);
+    assert.ok(map.bridges().length / 5 > 50);
+  },
+  setiap_tetangga_darat_bisa_dicapai() {
+    const s = newGame('majapahit', { seed: 1, geo: true }), rng = makeRng(1), far = [];
+    for (const p of PROV_IDS) {
+      const a = { ...createArmy(s, 'rebels', p, ['nus_tombak'].filter(t => t), rng, 'nusantara') }; G.settle(s, a, p); G.explore(s, a, 700); delete s.armies[a.id];
+      for (const n of NB[p]) if (!(map.cost_at(PROV[n].ax, PROV[n].ay) >= 0)) far.push(p + '>' + n);
+    }
+    // Pemberontak berperang dengan semua orang, jadi kota di tengah jalan boleh menahan mereka; yang terputus harus sedikit.
+    assert.ok(far.length < 40, `${far.length}: ${far.slice(0, 12)}`);
+  },
+  celah_dijaga() {
+    const s = newGame('ming', { seed: 5, geo: true }), f = 'ming', o = 'daiviet'; D.declareWar(s, f, o, { noCascade: true });
+    const a = R.factionArmies(s, f)[0]; G.settle(s, a, 'guangxi'); a.moves = 3; const free = G.survey(s, a).cities.thanglong; assert.ok(free, 'Thăng Long terjangkau');
+    G.explore(s, a, 300); const t = map.trail(PROV.thanglong.ax, PROV.thanglong.ay, 7), mid = Math.floor(t.length / 6) * 3;
+    const e = R.factionArmies(s, o)[0]; G.place(s, e, t[mid], t[mid + 1]); e.at = null; R.touch(s);
+    const v = G.survey(s, a); assert.ok(!v.cities.thanglong || v.cities.thanglong.cost > free.cost * 1.15, 'pasukan di jalan harus menahan atau memaksa memutar');
+    assert.ok(map.cost_at(e.x, e.y) >= 0, 'penghadang bisa diserang');
+    const r = M.march(s, a, { foe: e.id }); assert.ok(r.battle?.field, 'pertempuran lapangan'); assert.equal(r.battle.walls, 0); assert.ok(G.gap(a, e) <= ZOC.army);
+    const before = { x: e.x, y: e.y }; M.applyBattle(s, r.battle, M.autoResolve(s, r.battle, 3)); const lost = s.armies[e.id] && s.armies[a.id] && (G.gap(e, before) > 5 ? e : a); if (lost) assert.equal(lost.moves, 0);
+  },
+  kepung_dan_jarah() {
+    const s = newGame('ming', { seed: 5, geo: true }), f = 'ming', o = 'daiviet', pid = 'thanglong'; D.declareWar(s, f, o, { noCascade: true });
+    for (const e of R.factionArmies(s, o)) delete s.armies[e.id]; s.provinces[pid].buildings.tembok = 2; s.provinces[pid].buildings.pasar = 2; R.touch(s);
+    const a = R.factionArmies(s, f)[0]; G.settle(s, a, 'guangxi'); a.moves = 9;
+    const r = M.moveArmyTo(s, a, pid); assert.equal(r.battle?.pid, pid); assert.equal(a.at, null, 'berhenti di depan kota'); assert.ok(S.besiege(s, a, pid)); assert.ok(R.siegeOf(s, pid)); assert.equal(a.at, pid);
+    const hit = Math.hypot(a.x - PROV[pid].ax, a.y - PROV[pid].ay); assert.ok(hit > 4 && hit <= ZOC.city + 3);
+    const inc = R.provinceIncome(s, pid).gross, gold = s.factions[f].gold; a.moves = 3; const n = G.nodesOf(s, pid).find(n => n.kind === 'dagang'); assert.ok(n);
+    M.march(s, a, { node: [pid, 'dagang'] }); assert.equal(G.raidBlock(s, a, pid, 'dagang'), ''); assert.equal(R.siegeOf(s, pid), null, 'kepungan lepas saat pasukan pergi');
+    const g = G.raid(s, a, pid, 'dagang', 'burn'); assert.ok(g.gold > 60); assert.equal(s.factions[f].gold, gold + g.gold); assert.ok(R.provinceIncome(s, pid).gross < inc - 50); assert.equal(s.provinces[pid].buildings.pasar, 1);
+    G.settle(s, a, 'guangxi'); const left = s.provinces[pid].raid.dagang.left; for (let i = 0; i < left; i++) G.geoTurn(s); assert.equal(s.provinces[pid].raid, undefined);
+  },
+  jalan_dan_musim() {
+    const s = newGame('majapahit', { seed: 3, geo: true }), a = R.factionArmies(s, 'majapahit')[0], from = a.at, near = NB[from].find(p => s.provinces[p].owner === 'majapahit'); a.moves = 9;
+    const c0 = G.survey(s, a).cities[near].cost; for (const p of [from, near]) s.provinces[p].buildings.jalan = 3; R.touch(s); assert.ok(G.survey(s, a).cities[near].cost < c0 * 0.85, 'jalan raya mempercepat');
+    const old = newGame('majapahit', { seed: 3 }); assert.ok(!R.buildOptions(old, from).some(o => o.type === 'jalan')); assert.ok(R.buildOptions(s, near).every(o => o.type !== 'jalan' || o.level <= 3));
+  },
+  perjalanan_panjang_agen_dan_kabut() {
+    const s = newGame('majapahit', { seed: 3, geo: true }), f = 'majapahit', a = R.factionArmies(s, f)[0]; a.moves = 0.4;
+    const goal = R.ownedProvinces(s, f).filter(p => p !== a.at).sort((x, y) => Math.hypot(PROV[y].ax - a.x, PROV[y].ay - a.y) - Math.hypot(PROV[x].ax - a.x, PROV[x].ay - a.y))[0], d0 = Math.hypot(PROV[goal].ax - a.x, PROV[goal].ay - a.y);
+    M.march(s, a, { city: goal }); assert.ok(a.goal, 'tujuan diingat'); a.moves = 9; G.marchOn(s, f, M.march); assert.ok(a.at === goal || Math.hypot(PROV[goal].ax - a.x, PROV[goal].ay - a.y) < d0);
+    s.factions[f].gold = 9999; const g = A.hire(s, f, 'telik'); g.moves = 3; const x0 = g.x; assert.ok(A.moveAgentTo(s, g, g.x + 40, g.y)); assert.ok(g.x > x0 + 5); assert.ok(g.moves < 3);
+    const foe = R.factionArmies(s, 'ming')[0]; assert.ok(!G.armySeen(s, f, foe)); assert.ok(G.armySeen(s, f, a));
+  },
+  async simpan_deterministik_dan_kembali_ke_25d() {
+    const run = async cut => { let s = newGame('ming', { seed: 77, geo: true }); for (let i = 0; i < 6; i++) { s0 = s; await endTurn(s, hooks); if (i === cut) s = deserialize(serialize(s)); } return serialize(s); };
+    const [x, y] = [await run(-1), await run(2)]; assert.equal(x.length, y.length); assert.equal(x, y);
+    const s = deserialize(x); G.leave(s); s0 = s; for (const a of Object.values(s.armies)) assert.ok(PROV[a.prov] && a.x === undefined); await endTurn(s, hooks); G.ready(s); assert.ok(Object.values(s.armies).every(a => Number.isFinite(a.x) && maxMoves(a) > 0)); void MOVE;
+  },
+};
+let bad = 0; const t0 = performance.now(); for (const [name, run] of Object.entries(TESTS)) try { await run(); console.log('  ok', name); } catch (e) { bad++; console.error('  GAGAL', name, e.message); }
+console.log(`${bad ? 'GAGAL' : 'ok'} ${Object.keys(TESTS).length - bad} dari ${Object.keys(TESTS).length} (${((performance.now() - t0) / 1000).toFixed(1)} detik)`); process.exit(bad ? 1 : 0);

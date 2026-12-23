@@ -100,7 +100,7 @@ pub struct Mover {
 pub struct Paths {
     cost: Vec<u32>,
     from: Vec<u32>,
-    zone: Vec<u32>,
+    zone: Vec<u64>,
     touched: Vec<u32>,
     heap: BinaryHeap<Reverse<(u32, u32)>>,
     zones: Vec<Zone>,
@@ -271,11 +271,11 @@ impl Paths {
         (self.sx, self.sy) = (m.x, m.y);
         let far = m.budget / (k.per_unit * k.sea.min(0.4) * 0.5);
         if !m.agent {
-            for z in zones {
-                if self.zones.len() < 32 && ((z.x - m.x).powi(2) + (z.y - m.y).powi(2)).sqrt() < far + z.r {
-                    self.zones.push(*z);
-                }
-            }
+            let gap = |z: &Zone| ((z.x - m.x).powi(2) + (z.y - m.y).powi(2)).sqrt() - z.r;
+            self.zones.extend(zones.iter().filter(|z| gap(z) < far));
+            // Paling banyak 64 penjagaan terdekat, satu bit untuk tiap penjagaan.
+            self.zones.sort_by(|a, b| gap(a).total_cmp(&gap(b)));
+            self.zones.truncate(64);
         }
         for (n, z) in self.zones.iter().enumerate() {
             let k = (z.r / STEP).ceil() as i32 + 1;
@@ -285,7 +285,7 @@ impl Paths {
                 for col in (mc - k).max(0)..(mc + k + 1).min(c.cols as i32) {
                     let i = row as usize * c.cols + col as usize;
                     let p = c.spot(i);
-                    if (p[0] - z.x).powi(2) + (p[1] - z.y).powi(2) < z.r * z.r {
+                    if c.is(i, bit::LAND) && (p[0] - z.x).powi(2) + (p[1] - z.y).powi(2) < z.r * z.r {
                         if self.zone[i] == 0 {
                             self.touched.push(i as u32);
                         }
@@ -304,7 +304,7 @@ impl Paths {
         let home = c.prov[start];
         let open = |i: usize| m.agent || c.prov[i] == NO_PROV || gate[c.prov[i] as usize] != 0 || c.prov[i] == home;
         // Di dalam penjagaan musuh sejak awal: boleh menjauh, tidak boleh lebih dekat.
-        let mut from_center = [0.0f32; 32];
+        let mut from_center = [0.0f32; 64];
         for (n, z) in self.zones.iter().enumerate() {
             from_center[n] = (z.x - m.x).powi(2) + (z.y - m.y).powi(2);
         }
@@ -337,26 +337,34 @@ impl Paths {
             if d > self.cost[i] {
                 continue;
             }
-            // Masuk ke penjagaan musuh menghentikan gerak.
+            // Di dalam penjagaan musuh orang hanya bisa mendekat ke penjaganya (untuk menyerang), tidak bisa lewat.
+            let mut held = 0u64;
             if i != start && self.zone[i] != 0 {
                 let p = c.spot(i);
-                let held = self.zones.iter().enumerate().any(|(n, z)| {
-                    self.zone[i] >> n & 1 == 1 && {
-                        let q = (z.x - p[0]).powi(2) + (z.y - p[1]).powi(2);
-                        from_center[n] >= z.r * z.r || q < from_center[n]
+                for (n, z) in self.zones.iter().enumerate() {
+                    let q = (z.x - p[0]).powi(2) + (z.y - p[1]).powi(2);
+                    // Yang memulai dari dalam penjagaan bebas selama menjauh di sisinya sendiri.
+                    let side = (p[0] - z.x) * (m.x - z.x) + (p[1] - z.y) * (m.y - z.y);
+                    if self.zone[i] >> n & 1 == 1 && (from_center[n] >= z.r * z.r || q < from_center[n] || side < 0.0) {
+                        held |= 1 << n;
                     }
-                });
-                if held {
-                    continue;
                 }
             }
             let dry = c.is(i, bit::LAND);
             let here = factor(i);
-            let (cost, from, touched, heap) = (&mut self.cost, &mut self.from, &mut self.touched, &mut self.heap);
+            let (cost, from, touched, heap, posts) =
+                (&mut self.cost, &mut self.from, &mut self.touched, &mut self.heap, &self.zones);
             c.around(i, |j, straight| {
                 let wet = c.is(j, bit::LAND);
                 if !(if wet { c.walkable(j) } else { c.sailable(j) }) || !open(j) {
                     return;
+                }
+                if held != 0 {
+                    let (p, q) = (c.spot(i), c.spot(j));
+                    let gap = |z: &Zone, s: [f32; 2]| (z.x - s[0]).powi(2) + (z.y - s[1]).powi(2);
+                    if !posts.iter().enumerate().any(|(n, z)| held >> n & 1 == 1 && gap(z, q) < gap(z, p)) {
+                        return;
+                    }
                 }
                 if !straight {
                     // Jangan menyelinap di antara dua petak yang tertutup.
@@ -460,5 +468,103 @@ impl Paths {
                 out[i as usize] = 255 - (v as f32 / b * 190.0) as u8;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const K: Costs = Costs {
+        per_unit: 1.0,
+        terrain: [1.0, 1.0, 2.0, 1.5, 1.5, 1.3, 1.0, 2.5],
+        sea: 0.4,
+        wind_with: 0.7,
+        wind_against: 1.4,
+        embark: 30.0,
+        port: 10.0,
+        ford: 25.0,
+        mud: 1.3,
+        snow: 1.4,
+        stride: 0.5,
+    };
+
+    /// Dataran 40 x 20 petak; dinding gunung di kolom 20 dengan satu celah berjalan di baris 10; laut di lima baris terbawah.
+    fn field() -> Cells {
+        let (cols, rows) = (40, 20);
+        let mut c = Cells { cols, rows, flags: vec![bit::LAND; 800], prov: vec![0; 800], land: vec![Land::Plain; 800] };
+        for i in 0..800 {
+            if i / cols >= 15 {
+                c.flags[i] = bit::SEA;
+                c.prov[i] = NO_PROV;
+            } else if i % cols == 20 {
+                c.flags[i] |= bit::WALL;
+            }
+        }
+        c.flags[10 * cols + 20] |= bit::ROAD;
+        c
+    }
+    fn at(col: usize, row: usize) -> (f32, f32) {
+        ((col as f32 + 0.5) * STEP, (row as f32 + 0.5) * STEP)
+    }
+    fn walker(col: usize, row: usize, budget: f32) -> Mover {
+        let (x, y) = at(col, row);
+        Mover { x, y, budget, west: false, agent: false, stride: false, sea: 1.0, mud_proof: false, snow_proof: false }
+    }
+    fn cost(c: &Cells, m: &Mover, gate: u8, zones: &[Zone], col: usize, row: usize) -> f32 {
+        let mut p = Paths::new(c);
+        p.explore(c, &K, m, &[gate], &[1.0], zones);
+        let (x, y) = at(col, row);
+        p.cost_at(c, x, y)
+    }
+
+    #[test]
+    fn celah_yang_dijaga_tidak_bisa_dilewati() {
+        let mut c = field();
+        c.flags.iter_mut().for_each(|f| *f &= !bit::SEA); // tanpa jalan memutar lewat laut
+        let m = walker(10, 10, 500.0);
+        assert!((cost(&c, &m, 1, &[], 30, 10) - 100.0).abs() < 1.0);
+        let (x, y) = at(20, 10);
+        let guard = [Zone { x, y, r: 16.0 }];
+        assert_eq!(cost(&c, &m, 1, &guard, 30, 10), -1.0);
+        assert!(cost(&c, &m, 1, &guard, 20, 10) > 0.0, "penjaganya sendiri tetap bisa diserang");
+        assert!(cost(&c, &Mover { agent: true, ..walker(10, 10, 500.0) }, 1, &guard, 30, 10) > 0.0);
+    }
+
+    #[test]
+    fn dari_dalam_penjagaan_hanya_bisa_menjauh() {
+        let c = field();
+        let (x, y) = at(12, 5);
+        let guard = [Zone { x, y, r: 16.0 }];
+        let m = walker(10, 5, 60.0);
+        assert!(cost(&c, &m, 1, &guard, 5, 5) > 0.0);
+        let straight = 25.0;
+        let around = cost(&c, &m, 1, &guard, 15, 5);
+        assert!(around < 0.0 || around > straight * 1.5, "{around}");
+    }
+
+    #[test]
+    fn laut_angin_dan_negeri_tertutup() {
+        let c = field();
+        let east = cost(&c, &walker(10, 14, 500.0), 1, &[], 30, 17);
+        let west = cost(&c, &walker(30, 14, 500.0), 1, &[], 10, 17);
+        assert!(east > west, "musim Timur mendorong kapal ke barat: {east} {west}");
+        assert!(cost(&c, &walker(10, 14, 500.0), 1, &[], 10, 15) > K.embark);
+        let mut two = field();
+        two.prov.iter_mut().enumerate().for_each(|(i, p)| {
+            if i % 40 > 12 && *p == 0 {
+                *p = 1;
+            }
+        });
+        let mut p = Paths::new(&two);
+        let m = walker(10, 5, 200.0);
+        let (x, y) = at(15, 5);
+        p.explore(&two, &K, &m, &[1, 0], &[1.0, 1.0], &[]);
+        assert_eq!(p.cost_at(&two, x, y), -1.0);
+        p.explore(&two, &K, &m, &[1, 2], &[1.0, 1.0], &[]);
+        assert_eq!(p.cost_at(&two, x, y), 25.0);
+        let near = p.nearest(&two, x, y, 1.0).unwrap();
+        let trail = p.trail(&two, near);
+        assert_eq!((trail.len(), trail[0][2], trail[5][2]), (6, 0.0, 25.0));
     }
 }

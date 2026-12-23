@@ -2,10 +2,8 @@
 import init, { MapSource } from '../../wasm/mandala_sim.js';
 import { MAP } from '../data/map.js';
 import { RANGES, PLATEAUS, RIVERS, MOVE } from '../data/geo.js';
-import { TERRAIN } from '../data/buildings.js';
-import { project } from '../core/geo.js';
+import { project, setEngine, LANDS } from '../core/geo.js';
 
-export const LANDS = Object.keys(TERRAIN); // urutannya sama dengan enum Land di Rust
 export const PROV_INDEX = Object.fromEntries(MAP.provinces.map((p, i) => [p.id, i]));
 
 const line = pts => new Float32Array(pts.flatMap(project));
@@ -27,6 +25,6 @@ export function buildMap() {
 
 // `source` hanya dipakai tes Node: isi berkas .wasm.
 export async function loadMap(source) {
-  const { memory } = await init(source && { module_or_path: source });
-  return { memory, map: buildMap() };
+  const { memory } = await init(source && { module_or_path: source }), map = buildMap();
+  setEngine(map); return { memory, map };
 }

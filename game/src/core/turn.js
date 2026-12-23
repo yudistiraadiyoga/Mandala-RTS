@@ -15,6 +15,7 @@ import { runEvents, spawnRebels } from './events.js';
 import { yearOf } from './state.js';
 import { updateFigures, realmCount } from './figures.js';
 import { clamp, makeRng } from './util.js';
+import { marchOn, geoTurn } from './geo.js';
 
 export const VICTORY = {
   conquest: { name: T("Kemenangan Penaklukan"), provinces: 55, capitals: 3 },
@@ -25,6 +26,7 @@ export const VICTORY = {
 REFS.victory = v => { const n = v.victory === 'goal' ? T("Tujuan Sejarah Tercapai") : VICTORY[v.victory].name; return v.lower ? n.toLowerCase() : n; };
 
 export async function endTurn(s, hooks) {
+  if (s.geo) marchOn(s, s.player, M.march);
   const order = Object.keys(s.factions).filter(f => s.factions[f].alive && f !== s.player && f !== 'rebels');
   // majors first so the world feels responsive, then minors
   order.sort((a, b) => (FACTIONS[b].playable ? 1 : 0) - (FACTIONS[a].playable ? 1 : 0));
@@ -147,6 +149,7 @@ export function worldUpdate(s) {
   }
   // armies: replenish, attrition, reset moves
   M.upkeepArmies(s);
+  if (s.geo) geoTurn(s);
   // vassal loyalty
   const rng = makeRng(s.seed + turn * 17);
   for (const v of Object.keys(s.vassals)) {

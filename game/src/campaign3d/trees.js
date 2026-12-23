@@ -25,15 +25,18 @@ float pudar = 1.0 - smoothstep(0.72, 0.94, lihat); vDaun = mix(vDaun, vec3(dot(v
 `;
 
 export class Forest extends THREE.Group {
-  constructor({ map, memory }, shapes, uniforms) {
+  // `clear`: [x, y, jari-jari] tempat yang dibersihkan dari pohon (kota dan bangunan ekonomi).
+  constructor({ map, memory }, shapes, uniforms, clear) {
     super(); const n = map.tree_count(), src = new Float32Array(memory.buffer, map.trees_ptr(), n * 6), starts = map.tree_blocks(); this.cols = map.tree_columns(); this.matrixAutoUpdate = false;
     // Per jenis: data berurutan per kotak, supaya satu kotak = satu salinan.
     this.kinds = [0, 1, 2, 3].map(() => ({ at: new Uint32Array(starts.length), n: 0 })); for (let i = 0; i < n; i++) this.kinds[src[i * 6 + 5]].n++;
     for (const k of this.kinds) { k.place = new Float32Array(k.n * 4); k.turn = new Float32Array(k.n); k.n = 0; }
+    const open = new Map(), cell = (x, y) => Math.floor(x / 16) * 4096 + Math.floor(y / 16); for (const c of clear) for (let y = -16; y <= 16; y += 16) for (let x = -16; x <= 16; x += 16) { const k = cell(c[0] + x, c[1] + y); open.has(k) ? open.get(k).push(c) : open.set(k, [c]); }
+    const bare = (x, y) => { const l = open.get(cell(x, y)); if (l) for (const [a, b, r] of l) if ((a - x) ** 2 + (b - y) ** 2 < r * r) return true; return false; };
     this.top = new Float32Array(starts.length);
     for (let b = 0; b + 1 < starts.length; b++) {
       for (const k of this.kinds) k.at[b] = k.n;
-      for (let i = starts[b]; i < starts[b + 1]; i++) { const o = i * 6, k = this.kinds[src[o + 5]]; k.place.set([src[o], src[o + 1] * TALL - 0.05, src[o + 2], src[o + 3]], k.n * 4); k.turn[k.n++] = src[o + 4]; this.top[b] = Math.max(this.top[b], src[o + 1] * TALL); }
+      for (let i = starts[b]; i < starts[b + 1]; i++) { const o = i * 6, k = this.kinds[src[o + 5]]; if (bare(src[o], src[o + 2])) continue; k.place.set([src[o], src[o + 1] * TALL - 0.05, src[o + 2], src[o + 3]], k.n * 4); k.turn[k.n++] = src[o + 4]; this.top[b] = Math.max(this.top[b], src[o + 1] * TALL); }
     }
     for (const k of this.kinds) k.at[starts.length - 1] = k.n;
     this.U = { ...uniforms, rentang: { value: new THREE.Vector2(NEAR, 700) } }; this.draw = [];

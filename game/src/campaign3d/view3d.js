@@ -1,5 +1,6 @@
 // Peta kampanye 3D. Antarmukanya sama dengan MapView 2.5D (ui/mapview.js), jadi ui/campaign.js bisa memakai salah satunya.
 import * as THREE from 'three';
+import '../render3d/shadow.js';
 import { MapView } from '../ui/mapview.js';
 import { drawEmblem, emblemOf, inkOn } from '../ui/heraldry.js';
 import { iconPath } from '../ui/icons.js';
@@ -36,7 +37,8 @@ export class MapView3D {
     this.hemi = new THREE.HemisphereLight(0xdfe9f5, 0x8a7a58, 1.7); this.sun = new THREE.DirectionalLight(0xfff0d2, 3); this.sun.castShadow = true; this.sun.shadow.mapSize.set(1536, 1536); this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.35; this.scene.add(this.hemi, this.sun, this.sun.target);
     this.lanes = new Lanes(map); // rute rempah dihitung lebih dulu, karena memakai pencari jalan yang sama
     this.land = new Land(this.api, r); const U = this.U = this.land.U; this.scene.add(this.land);
-    this.forest = new Forest(this.api, pieces.shapes, { waktu: U.waktu, musim: U.musim, basah: U.basah, kabut: U.kabut, ukuran: U.ukuran, mata: U.mata }); this.scene.add(this.forest);
+    const clear = PROV_IDS.map(p => [PROV[p].ax, PROV[p].ay, 8.5]), at = map.sites(); for (let i = 0; i < at.length; i += 2) if (!Number.isNaN(at[i])) clear.push([at[i], at[i + 1], 3.4]);
+    this.forest = new Forest(this.api, pieces.shapes, { waktu: U.waktu, musim: U.musim, basah: U.basah, kabut: U.kabut, ukuran: U.ukuran, mata: U.mata }, clear); this.scene.add(this.forest);
     this.towns = new Stock(pieces, { waktu: U.waktu }); this.units = new Stock(pieces, { waktu: U.waktu }); this.weather = new Weather(U); this.smoke = new Smoke(U); this.birds = new Birds(U); this.marks = new Marks(U);
     this.scene.add(this.towns, this.units, this.marks.rings, this.marks.path, this.smoke.mesh, this.birds.mesh, this.weather.mesh);
     this.over = document.createElement('canvas'); this.over.className = 'map-canvas map-over'; canvas.after(this.over); this.ctx = this.over.getContext('2d');

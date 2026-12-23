@@ -93,8 +93,8 @@ if (gKabut > 0.0) {
   tinta *= 0.7 + 0.6 * serat;
   lukis = mix(lukis, vec3(0.045, 0.04, 0.045), clamp(tinta, 0.0, 0.9));
   // Awan bergulung paling tebal di tepi dunia yang dikenal.
-  float tepian = smoothstep(0.02, 0.2, lihat);
-  lukis = mix(lukis, vec3(0.80, 0.76, 0.66), smoothstep(0.25, 0.6, aw.g) * 0.9); lukis = mix(lukis, vec3(0.07, 0.07, 0.10), smoothstep(0.3, 0.75, aw.r) * 0.85);
+  float tepian = smoothstep(0.02, 0.2, lihat); float jarang = mix(smoothstep(0.5, 0.62, besar.r) * 0.75, 1.0, dekat); // dari jauh awan hanya berkelompok di sebagian tempat, supaya polanya tidak berulang
+  lukis = mix(lukis, vec3(0.80, 0.76, 0.66), smoothstep(0.25, 0.6, aw.g) * 0.9 * jarang); lukis = mix(lukis, vec3(0.07, 0.07, 0.10), smoothstep(0.3, 0.75, aw.r) * 0.85 * jarang);
   lukis = mix(lukis, vec3(0.86, 0.83, 0.75), smoothstep(0.25, 0.6, aw2.g) * tepian); lukis = mix(lukis, vec3(0.07, 0.07, 0.10), smoothstep(0.3, 0.75, aw2.r) * tepian * 0.9);
   // Bibir kertas yang basah oleh tinta.
   lukis *= 1.0 - 0.45 * smoothstep(0.25, 0.75, gKabut) * (1.0 - smoothstep(0.75, 1.0, gKabut));

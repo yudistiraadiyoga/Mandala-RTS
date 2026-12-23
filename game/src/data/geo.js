@@ -142,6 +142,14 @@ export const RIVERS = [
   [0.8, [68, 34.4], [64.6, 31.4], [61.8, 31]], // Helmand
 ];
 
+// Gunung api: [bujur, lintang, tinggi km, jari-jari kaki]. Berdiri sendiri di atas pegunungan rendah di sekitarnya.
+export const VOLCANOES = [
+  [138.73, 35.36, 4.6, 17], [131.1, 32.9, 2.2, 13], [130.66, 31.6, 1.9, 9], [140.1, 37.6, 2.4, 11], [138.5, 36.4, 2.9, 11], [141, 39.85, 2.6, 11], [140.8, 42.8, 2.6, 11], [130, 41.98, 3, 14], [126.53, 33.36, 2.6, 10], // Fuji, Aso, Sakurajima, Bandai, Asama, Iwate, Yotei, Paektu, Halla
+  [101.26, -1.7, 4.2, 15], [100.47, -0.38, 3.2, 11], [98.45, 3.2, 2.9, 11], [95.7, 5.45, 2.4, 8], [105.42, -6.1, 1.6, 6], // Kerinci, Marapi, Sinabung, Seulawah, Krakatau
+  [106.98, -6.78, 3.2, 10], [107.6, -7.15, 2.9, 9], [108.4, -6.9, 3.3, 10], [109.2, -7.24, 3.6, 10], [110.44, -7.54, 3.6, 10], [111.19, -7.63, 3.5, 10], [112.92, -8.1, 4.3, 13], [114.24, -8.06, 3.5, 10], // Gede, Malabar, Ciremai, Slamet, Merapi, Lawu, Semeru, Raung
+  [115.5, -8.34, 3.4, 9], [116.46, -8.42, 4.1, 10], [118, -8.25, 3.4, 12], [124.8, 1.35, 2.2, 7], [127.33, 0.8, 2, 5], [123.68, 13.26, 3, 9], [120.35, 15.14, 2.2, 8], // Agung, Rinjani, Tambora, Lokon, Gamalama, Mayon, Pinatubo
+];
+
 // Biaya gerak. Satu langkah lama bernilai AP_STEP; angka lain adalah AP per satuan jarak peta.
 export const MOVE = {
   step: 100, perUnit: 0.8,

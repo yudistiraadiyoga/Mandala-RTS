@@ -19,6 +19,6 @@
 </head>
 <body>
 <pre id="hud"></pre>
-<script type="module" src="src/render3d/main.js"></script>
+<script type="module">import(new URLSearchParams(location.search).has("peta") ? "./src/campaign3d/devpeta.js" : "./src/render3d/main.js");</script>
 </body>
 </html>

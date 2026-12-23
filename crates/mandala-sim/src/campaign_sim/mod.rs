@@ -59,6 +59,8 @@ pub struct Source {
     pub ranges: Vec<(f32, f32, Vec<[f32; 2]>)>,
     /// Pusat, jari-jari x dan y, tinggi (km).
     pub plateaus: Vec<[f32; 5]>,
+    /// x, y, tinggi (km), jari-jari kaki.
+    pub volcanoes: Vec<[f32; 4]>,
     /// Setengah lebar, titik dari hulu ke muara.
     pub rivers: Vec<(f32, Vec<[f32; 2]>)>,
     pub links: Vec<(u8, u8)>,

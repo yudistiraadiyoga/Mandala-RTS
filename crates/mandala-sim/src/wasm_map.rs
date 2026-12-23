@@ -40,6 +40,9 @@ impl MapSource {
     pub fn plateau(&mut self, x: f32, y: f32, rx: f32, ry: f32, km: f32) {
         self.0.plateaus.push([x, y, rx, ry, km]);
     }
+    pub fn volcano(&mut self, x: f32, y: f32, km: f32, half: f32) {
+        self.0.volcanoes.push([x, y, km, half]);
+    }
     pub fn river(&mut self, half: f32, line: &[f32]) {
         self.0.rivers.push((half, points(line)));
     }

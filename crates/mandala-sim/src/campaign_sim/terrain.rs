@@ -60,18 +60,37 @@ impl Terrain {
         let cover = coverage(&src.land, cols, rows, CELL);
         let inland = distance(cols, rows, |i| cover[i] < 0.5);
         let offshore = distance(cols, rows, |i| cover[i] >= 0.5);
-        // Di petak pantai, cakupan memberi letak garis pantai yang lebih tepat daripada petaknya sendiri.
-        let shore = |i: usize| {
-            if cover[i] > 0.02 && cover[i] < 0.98 {
-                (cover[i] - 0.5) * CELL
-            } else if cover[i] >= 0.5 {
-                (inland[i] - 0.5) * CELL
-            } else {
-                -(offshore[i] - 0.5) * CELL
+        // Di petak pantai, cakupan memberi letak garis pantai yang lebih tepat daripada petaknya sendiri. Derau kecil membuat
+        // teluk dan tanjung di antara titik poligon yang jarang; di dekat kota garis pantainya tetap.
+        let mut fixed = vec![0.0f32; n];
+        for p in src.provinces.iter().filter(|p| !p.wild) {
+            let (c0, r0) = ((p.x / CELL) as i32, (p.y / CELL) as i32);
+            for r in (r0 - 6).max(0)..(r0 + 7).min(rows as i32) {
+                for c in (c0 - 6).max(0)..(c0 + 7).min(cols as i32) {
+                    let d = (((c - c0).pow(2) + (r - r0).pow(2)) as f32).sqrt();
+                    let v = &mut fixed[r as usize * cols + c as usize];
+                    *v = v.max(1.0 - smooth(3.0, 6.0, d));
+                }
             }
-        };
+        }
+        let shore: Vec<f32> = (0..n)
+            .map(|i| {
+                let s = if cover[i] >= 0.5 {
+                    if cover[i] < 0.98 { (cover[i] - 0.5) * CELL } else { (inland[i] - 0.5) * CELL }
+                } else if cover[i] > 0.02 && offshore[i] < 1.5 {
+                    (cover[i] - 0.5) * CELL
+                } else {
+                    -(offshore[i] - 0.5) * CELL
+                };
+                if s.abs() > 7.0 {
+                    return s;
+                }
+                let (x, y) = spot(i);
+                s + (fbm(x / 9.0, y / 9.0, 4, 90) - 0.5) * 7.0 * (1.0 - fixed[i]) * (1.0 - smooth(4.0, 7.0, s.abs()))
+            })
+            .collect();
 
-        let prov = provinces(src, cols, rows, &cover);
+        let prov = provinces(src, cols, rows, &shore);
         let kind = |i: usize| if prov[i] == NO_PROV { None } else { Some(src.provinces[prov[i] as usize].land) };
         let field = |f: &dyn Fn(Land) -> f32, sea: f32, radius: usize| {
             let mut v: Vec<f32> = (0..n).map(|i| kind(i).map_or(sea, f)).collect();
@@ -134,9 +153,10 @@ impl Terrain {
         );
 
         let chain = ranges(src, cols, rows);
+        let cones = volcanoes(src, cols, rows);
         let mut height = vec![0.0; n];
         for i in 0..n {
-            let s = shore(i);
+            let s = shore[i];
             let (x, y) = spot(i);
             if s <= 0.0 {
                 height[i] = -(0.15 - s * 0.28).min(1.2)
@@ -155,15 +175,16 @@ impl Terrain {
             // Punggung dibengkokkan sedikit supaya tidak lurus seperti garis yang ditarik.
             let (wx, wy) =
                 (x + 9.0 * (value(x / 22.0, y / 22.0, 11) - 0.5), y + 9.0 * (value(x / 22.0, y / 22.0, 12) - 0.5));
-            let crest = ridged(wx / 27.0, wy / 27.0, 5, 20);
-            let peak = chain[i] * (0.3 + 0.85 * crest);
+            let crest = ridged(wx / 23.0, wy / 23.0, 5, 20);
+            let spur = ridged(wx / 9.5 + 40.0, wy / 9.5, 3, 24);
+            let peak = chain[i] * (0.18 + 0.72 * crest * crest + 0.34 * spur * crest);
             let hills = rough[i] * (0.15 + 1.5 * crest * fbm(x / 40.0, y / 40.0, 3, 31));
             let km = 0.05
                 + 0.06 * fbm(x / 12.0, y / 12.0, 3, 50)
                 + flat * (0.94 + 0.12 * fbm(x / 30.0, y / 30.0, 3, 33))
                 + hills
                 + (peak - flat * 0.72).max(0.0);
-            height[i] = 0.12 + rise(km) * smooth(0.0, 11.0, s);
+            height[i] = 0.12 + rise(km) * smooth(0.0, 11.0, s) + rise(cones[i]) * smooth(0.0, 5.0, s);
             // Lereng tertinggi terlalu dingin untuk hutan; sabuk hujan menebal di kaki gunung.
             wet[i] = (wet[i] + 0.16 * (fbm(x / 34.0, y / 34.0, 3, 60) - 0.5) + 0.1 * smooth(0.6, 1.6, km)
                 - 0.25 * smooth(3.0, 4.6, km))
@@ -353,7 +374,7 @@ impl Terrain {
 }
 
 /// Nomor provinsi tiap petak darat. Celah kecil di antara poligon diisi tetangga terdekat.
-fn provinces(src: &Source, cols: usize, rows: usize, cover: &[f32]) -> Vec<u8> {
+fn provinces(src: &Source, cols: usize, rows: usize, shore: &[f32]) -> Vec<u8> {
     let mut id = vec![NO_PROV; cols * rows];
     for (k, p) in src.provinces.iter().enumerate() {
         let (mut top, mut low) = (f32::MAX, f32::MIN);
@@ -377,7 +398,7 @@ fn provinces(src: &Source, cols: usize, rows: usize, cover: &[f32]) -> Vec<u8> {
     for _ in 0..8 {
         let old = id.clone();
         for i in 0..id.len() {
-            if old[i] != NO_PROV || cover[i] < 0.02 {
+            if old[i] != NO_PROV || shore[i] < -1.5 {
                 continue;
             }
             let (c, r) = (i % cols, i / cols);
@@ -417,11 +438,36 @@ fn ranges(src: &Source, cols: usize, rows: usize) -> Vec<f32> {
                     let t = (((x - a[0]) * dx + (y - a[1]) * dy) / len).clamp(0.0, 1.0);
                     let d2 = (x - a[0] - t * dx).powi(2) + (y - a[1] - t * dy).powi(2);
                     let q = d2 / (half * half);
-                    if q < 5.3 {
-                        let k = 1.0 / (1.0 + q * (1.0 + q * 0.7)) - 0.04;
+                    if q < 5.2 {
+                        // Lancip di punggungnya, landai di kakinya.
+                        let k = 1.0 - q.sqrt() / 2.28;
+                        let k = k * k * (0.35 + 0.65 * k);
                         let v = &mut out[r * cols + c];
                         *v = v.max(km * k.max(0.0));
                     }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Gunung api berdiri sendiri: kerucut dengan kawah, selokan lahar menurun dari puncaknya.
+fn volcanoes(src: &Source, cols: usize, rows: usize) -> Vec<f32> {
+    let mut out = vec![0.0f32; cols * rows];
+    for (k, &[x, y, km, half]) in src.volcanoes.iter().enumerate() {
+        let reach = (half / CELL).ceil() as i32 + 1;
+        let (c0, r0) = ((x / CELL) as i32, (y / CELL) as i32);
+        for r in (r0 - reach).max(0)..(r0 + reach + 1).min(rows as i32) {
+            for c in (c0 - reach).max(0)..(c0 + reach + 1).min(cols as i32) {
+                let (px, py) = ((c as f32 + 0.5) * CELL, (r as f32 + 0.5) * CELL);
+                let q = ((px - x).powi(2) + (py - y).powi(2)).sqrt() / half;
+                if q < 1.0 {
+                    let gully = 0.8 + 0.4 * fbm(px / 4.0, py / 4.0, 2, 500 + k as u32);
+                    let slope = (1.0 - q).powf(1.9) * (1.0 + (gully - 1.0) * smooth(0.1, 0.5, q));
+                    let crater = 0.16 * (1.0 - smooth(0.0, 0.13, q));
+                    let v = &mut out[r as usize * cols + c as usize];
+                    *v = v.max(km * (slope - crater));
                 }
             }
         }

@@ -30,6 +30,7 @@ export const gap = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 // Pasukan berada di kota (di dalamnya, atau mengepungnya), bukan sekadar di wilayah provinsinya.
 export const inCity = (s, a, pid) => a.prov === pid && (!s.geo || a.at === pid);
 export const together = (s, a, b) => s.geo ? !a.sea && !b.sea && (a.at ? a.at === b.at : !b.at && gap(a, b) <= ZOC.join) : a.prov === b.prov;
+const SETTLE = 9; // pasukan berkemah di luar tembok kotanya
 const RING = [[1, 0], [0.71, 0.71], [0, 1], [-0.71, 0.71], [-1, 0], [-0.71, -0.71], [0, -1], [0.71, -0.71]];
 
 export function place(s, a, x, y) {
@@ -41,8 +42,8 @@ export function place(s, a, x, y) {
 export function settle(s, a, pid) {
   const P = PROV[pid], used = [...Object.values(s.armies), ...Object.values(s.agents || {})].filter(u => u !== a && u.at === pid);
   let best = [P.ax, P.ay], top = -Infinity; const first = hashStr(a.id) % 8;
-  for (let k = 0; k < 8; k++) {
-    const [dx, dy] = RING[(first + k) % 8], x = P.ax + dx * 5.6, y = P.ay + dy * 5.6;
+  for (let k = 0; k < 16; k++) {
+    const [dx, dy] = RING[(first + k) % 8], far = k < 8 ? SETTLE : SETTLE * 0.6, x = P.ax + dx * far, y = P.ay + dy * far;
     if (engine && (engine.province_at(x, y) !== IDX[pid] || !engine.passable(x, y))) continue;
     const v = Math.min(9, ...used.map(u => Math.hypot(u.x - x, u.y - y))) - k * 0.01; if (v > top) { top = v; best = [x, y]; }
   }
@@ -152,6 +153,11 @@ const eyes = (s, f) => R.cached(s, 'eyexy:' + f, () => {
 export const sights = eyes;
 export function seesPoint(s, f, x, y, share = 1) { for (const [ex, ey, r] of eyes(s, f)) if ((ex - x) ** 2 + (ey - y) ** 2 < (r * share) ** 2) return true; return false; }
 export const knows = (s, f, p) => R.friendly(s, f, s.provinces[p].owner) || seesPoint(s, f, PROV[p].ax, PROV[p].ay) || [...Object.values(s.armies), ...Object.values(s.agents || {})].some(u => u.faction === f && u.prov === p);
+// Kenangan pemain: provinsi dan tempat yang pernah dilihat tetap terbuka di peta, walau sekarang tidak terpantau.
+export function remember(s) {
+  const K = s.known ||= { prov: {}, at: {} }, f = s.player; for (const p of PROV_IDS) if (!K.prov[p] && knows(s, f, p)) K.prov[p] = 1;
+  for (const [x, y, r] of eyes(s, f)) { const k = Math.round(x / 24) + '|' + Math.round(y / 24); if (!(K.at[k] >= r)) K.at[k] = r; }
+}
 // Pasukan di hutan negeri lain baru terlihat dari dekat.
 export function armySeen(s, f, a) {
   if (R.friendly(s, f, a.faction)) return true; if (!a.sea && R.friendly(s, f, s.provinces[a.prov].owner)) return true;
@@ -194,5 +200,6 @@ export function repair(s, pid, kind) {
 const threatened = (s, pid, kind) => { const at = siteXY(pid, kind); return !!at && Object.values(s.armies).some(e => !e.sea && R.atWar(s, s.provinces[pid].owner, e.faction) && Math.hypot(e.x - at[0], e.y - at[1]) <= RAID.reach); };
 // Akhir giliran: bangunan pulih sendiri selama musuh tidak berdiri di sana.
 export function geoTurn(s) {
+  remember(s);
   for (const pid of PROV_IDS) { const r = s.provinces[pid].raid; if (!r) continue; for (const k in r) if (!threatened(s, pid, k) && --r[k].left <= 0) delete r[k]; if (!Object.keys(r).length) delete s.provinces[pid].raid; }
 }

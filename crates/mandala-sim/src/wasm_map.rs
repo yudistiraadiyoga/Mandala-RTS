@@ -169,8 +169,8 @@ impl MapHandle {
         self.fog.begin(&self.world.cells, seen);
         Ok(())
     }
-    pub fn fog_circle(&mut self, x: f32, y: f32, r: f32) {
-        self.fog.circle(&self.world.cells, x, y, r);
+    pub fn fog_circle(&mut self, x: f32, y: f32, r: f32, now: bool) {
+        self.fog.circle(&self.world.cells, x, y, r, now);
     }
     pub fn fog_end(&mut self) {
         self.fog.finish(&self.world.cells);

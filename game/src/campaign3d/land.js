@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { MAP } from '../data/map.js';
 import { grain, clouds } from './ink.js';
+import { Ground, LAYERS, TEXEL, TILE, SIDE, sunDir } from './ground.js';
 
 export const TALL = 1.5; // pembesaran tinggi di layar
 const GRID = 32, MAX = 420, LEVELS = 6, CELL = 2.5;
@@ -15,128 +16,61 @@ varying vec2 vPeta; varying float vJauh;
 // Rok di tepi petak menutup celah antara petak yang berbeda kehalusan.
 const BODY_V = `
 vec2 peta = petak.xy + position.xz * petak.z;
-float h = max(textureLod(tinggi, peta / ukuran, petak.w).r, 0.0) * ${TALL.toFixed(2)} - position.y * petak.z * 0.05;
+vec2 dalamPeta = step(vec2(0.0), peta) * step(peta, ukuran);
+float h = max(textureLod(tinggi, peta / ukuran, petak.w).r, 0.0) * dalamPeta.x * dalamPeta.y * ${TALL.toFixed(2)} - position.y * petak.z * 0.05;
 vec3 transformed = vec3(peta.x, h, peta.y);
 vPeta = peta;
 `;
 const HEAD_F = `
-uniform sampler2D tinggi, relief, tutupan, wilayah, kabut, jangkau, butir, awan;
-uniform vec2 ukuran; uniform float waktu, musim, basah, panen, warnaPeta, dekat, hidupJangkau; uniform vec2 angin; uniform vec3 mata;
+uniform sampler2D tinggi, relief, tutupan, wilayah, kabut, jangkau, butir, awan; uniform highp sampler2DArray lukisan; uniform vec4 bidang[${LAYERS}];
+uniform vec2 ukuran; uniform float waktu, musim, basah, panen, warnaPeta, dekat, hidupJangkau; uniform vec2 angin; uniform vec3 mata, suryaMata, atasMata;
 varying vec2 vPeta;
-float gKabut = 0.0; float gLaut = 0.0; float gKilau = 0.0; vec3 gNormal = vec3(0.0, 1.0, 0.0);
+float gKabut = 0.0; float gKilau = 0.0; float gTerang = 0.7; vec3 gNormal = vec3(0.0, 1.0, 0.0);
 vec3 pangkat(vec3 c) { return c * c; }
+// Cabang shader hanya hemat bila semua tekstur di dalamnya dibaca dengan tingkat kehalusan yang sudah pasti.
+#define T(t, uv, l) textureLod(t, uv, max(0.0, l))
+float muat(int l) { vec2 a = step(bidang[l].xy, vPeta) * step(vPeta, bidang[l].zw); return a.x * a.y; }
+vec4 lapisan(int l) { return texture(lukisan, vec3(vPeta / ${(TEXEL * TILE * SIDE).toFixed(4)} / exp2(float(l)), float(l))); }
 `;
 const COLOR_F = `
-vec2 uv = vPeta / ukuran;
-float tanah = texture2D(tinggi, uv).r;
-vec4 R = texture2D(relief, uv);
-vec4 C = texture2D(tutupan, uv);
-vec4 besar = texture2D(butir, vPeta / 260.0);
-vec4 kecil = texture2D(butir, vPeta / 34.0);
-float jarakMata = distance(mata, vec3(vPeta.x, 0.0, vPeta.y));
-float detail = 1.0 - smoothstep(180.0, 700.0, jarakMata);
-vec2 nxz = (R.rg * 2.0 - 1.0) * ${TALL.toFixed(2)};
-float lereng = length(nxz);
-float utara = 1.0 - uv.y;
-vec3 warna;
-float sungai = R.a * 16.0 - 4.0;
-if (tanah <= 0.0) {
-  gLaut = 1.0;
-  float dalam = -tanah;
-  vec3 dangkal = pangkat(vec3(0.42, 0.61, 0.58)), tengah = pangkat(vec3(0.20, 0.36, 0.41)), palung = pangkat(vec3(0.115, 0.215, 0.29));
-  warna = mix(dangkal, tengah, smoothstep(0.1, 1.3, dalam));
-  warna = mix(warna, palung, smoothstep(1.2, 6.5, dalam + (besar.r - 0.5) * 2.0));
-  vec2 g1 = vPeta / 21.0 - angin * waktu * 0.035, g2 = vPeta.yx / 47.0 - angin.yx * waktu * 0.014;
-  float ombak = texture2D(butir, g1).a + texture2D(butir, g2).a;
-  float o2 = texture2D(butir, g1 + vec2(0.02, 0.0)).a, o3 = texture2D(butir, g1 + vec2(0.0, 0.02)).a, o1 = texture2D(butir, g1).a;
-  float tenang = 1.6 * (1.0 - 0.8 * smoothstep(250.0, 1200.0, jarakMata)); gNormal = normalize(vec3((o1 - o2) * tenang, 1.0, (o1 - o3) * tenang));
-  warna *= 0.86 + 0.16 * ombak;
-  // Buih bergulung ke pantai.
-  float pantai = 1.0 - smoothstep(0.0, 0.62, dalam);
-  float buih = smoothstep(0.55, 0.95, sin(dalam * 13.0 + waktu * 1.1 + besar.r * 9.0) * 0.5 + 0.5) * pantai * smoothstep(0.35, 0.7, kecil.a);
-  buih = max(buih, 1.0 - smoothstep(0.0, 0.2, dalam + 0.06 * kecil.r));
-  buih = max(buih, smoothstep(1.5, 1.8, ombak) * 0.28 * detail * smoothstep(1.0, 3.0, dalam));
-  warna = mix(warna, vec3(0.78, 0.84, 0.82), buih * 0.75);
-  gKilau = 1.0 - buih;
-} else {
-  float lembap = C.r, hutan = C.g, ladang = C.b;
-  float bercak = besar.r * 0.6 + kecil.r * 0.4;
-  // Rumput dari gurun ke sawah.
-  vec3 gurun = pangkat(vec3(0.77, 0.65, 0.48)), stepa = pangkat(vec3(0.60, 0.55, 0.38)), rumput = pangkat(vec3(0.46, 0.48, 0.29)), tropis = pangkat(vec3(0.37, 0.43, 0.25));
-  warna = mix(gurun, stepa, smoothstep(0.08, 0.34, lembap + (bercak - 0.5) * 0.24));
-  warna = mix(warna, rumput, smoothstep(0.34, 0.6, lembap + (bercak - 0.5) * 0.3));
-  warna = mix(warna, tropis, smoothstep(0.62, 0.95, lembap) * smoothstep(0.3, 0.56, uv.y));
-  // Bukit pasir.
-  float pasir = 1.0 - smoothstep(0.05, 0.16, lembap);
-  warna *= 1.0 + pasir * 0.16 * (sin(vPeta.y * 0.9 + vPeta.x * 0.35 + besar.r * 26.0) * 0.5 - 0.2) * detail;
-  // Petak ladang: hijau saat tanam, emas saat panen.
-  if (ladang > 0.04) {
-    vec2 q = vPeta / 4.2 + (besar.rb - 0.5) * 2.0; q = vec2(q.x * 0.82 + q.y * 0.57, q.y * 0.82 - q.x * 0.57);
-    vec2 sel = floor(vec2(q.x, q.y * 1.7)), dl = abs(fract(vec2(q.x, q.y * 1.7)) - 0.5);
-    float acak = fract(sin(dot(sel, vec2(12.9, 78.2))) * 437.5);
-    vec3 hijau = mix(pangkat(vec3(0.41, 0.49, 0.25)), pangkat(vec3(0.55, 0.56, 0.34)), acak), emas = mix(pangkat(vec3(0.80, 0.66, 0.34)), pangkat(vec3(0.69, 0.55, 0.28)), acak);
-    vec3 air = mix(pangkat(vec3(0.42, 0.55, 0.52)), hijau, 0.35);
-    vec3 petakan = mix(hijau, emas, clamp(panen + (acak - 0.5) * 0.5, 0.0, 1.0));
-    petakan = mix(petakan, air, step(0.72, acak) * smoothstep(0.62, 0.8, lembap) * (1.0 - panen) * 0.8);
-    petakan *= 1.0 - 0.34 * smoothstep(0.41, 0.48, max(dl.x, dl.y)) * detail;
-    warna = mix(warna, petakan, smoothstep(0.1, 0.55, ladang + (kecil.b - 0.5) * 0.35) * 0.9);
+vec2 uv = vPeta / ukuran, tepiPeta = abs(uv - 0.5); float luar = step(0.5, max(tepiPeta.x, tepiPeta.y));
+float titik = sqrt(max(1e-6, length(dFdx(vPeta)) * length(dFdy(vPeta)))), tajam = log2(titik) + 3.0; // tajam: tingkat mip untuk tekstur yang berulang tiap 34 satuan
+float tanah = mix(texture2D(tinggi, uv).r, -8.0, luar), lihat = texture2D(kabut, uv).r * (1.0 - smoothstep(0.485, 0.4995, max(tepiPeta.x, tepiPeta.y)));
+vec4 besar = texture2D(butir, vPeta / 260.0), aw = vec4(0.0); vec3 warna = vec3(0.0);
+if (lihat < 0.7) { aw = T(awan, vPeta / 420.0 + vec2(waktu * 0.0016, 0.0), tajam - 2.6); float ambang = lihat + ((besar.r - 0.5) * 0.5 + (aw.b - 0.5) * 0.22) * (1.0 - smoothstep(0.5, 0.68, lihat)); gKabut = 1.0 - smoothstep(0.36, 0.60, ambang); }
+if (gKabut < 1.0) {
+  if (tanah <= 0.0) {
+    float dalam = -tanah, jarakMata = distance(mata, vec3(vPeta.x, 0.0, vPeta.y)), detail = 1.0 - smoothstep(180.0, 700.0, jarakMata);
+    vec3 dangkal = pangkat(vec3(0.42, 0.61, 0.58)), tengah = pangkat(vec3(0.20, 0.36, 0.41)), palung = pangkat(vec3(0.115, 0.215, 0.29));
+    warna = mix(dangkal, tengah, smoothstep(0.1, 1.3, dalam)); warna = mix(warna, palung, smoothstep(1.2, 6.5, dalam + (besar.r - 0.5) * 2.0));
+    vec2 g1 = vPeta / 21.0 - angin * waktu * 0.035, g2 = vPeta.yx / 47.0 - angin.yx * waktu * 0.014; float l1 = tajam + 0.7, o1 = T(butir, g1, l1).a, ombak = o1 + T(butir, g2, tajam - 0.5).a;
+    if (detail > 0.0) { float o2 = T(butir, g1 + vec2(0.02, 0.0), l1).a, o3 = T(butir, g1 + vec2(0.0, 0.02), l1).a; gNormal = normalize(vec3((o1 - o2) * 1.6 * detail, 1.0, (o1 - o3) * 1.6 * detail)); }
+    warna *= 0.86 + 0.16 * ombak;
+    // Buih bergulung ke pantai.
+    float buih = smoothstep(1.56, 1.95, ombak) * 0.2 * detail * smoothstep(1.0, 3.0, dalam);
+    if (dalam < 0.62 && textureLod(relief, uv, 0.0).a * 16.0 - 4.0 > 0.0) { vec4 kecil = T(butir, vPeta / 34.0, tajam); buih = max(buih, smoothstep(0.55, 0.95, sin(dalam * 13.0 + waktu * 1.1 + besar.r * 9.0) * 0.5 + 0.5) * (1.0 - smoothstep(0.0, 0.62, dalam)) * smoothstep(0.35, 0.7, kecil.a)); buih = max(buih, 1.0 - smoothstep(0.0, 0.2, dalam + 0.06 * kecil.r)); }
+    warna = mix(warna, vec3(0.78, 0.84, 0.82), buih * 0.75); gKilau = 1.0 - buih; gTerang = clamp(dot(gNormal, vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)})), 0.0, 1.0);
+  } else {
+    // Dua lapis lukisan terdekat dicampur, seperti mipmap.
+    float l = clamp(log2(titik / ${TEXEL}) + 0.2, 0.0, ${(LAYERS - 1).toFixed(1)}); int a = int(l); float f = l - float(a);
+    for (int i = 0; i < ${LAYERS - 1}; i++) { if (a < ${LAYERS - 1} && muat(a) < 0.5) { a++; f = 0.0; } }
+    vec4 G = lapisan(a); if (f > 0.02 && a < ${LAYERS - 1}) G = mix(G, lapisan(a + 1), f); warna = G.rgb * G.rgb; gTerang = G.a;
+    if (titik < 0.09) { float b = T(butir, vPeta / 5.5, tajam + 2.6).g; warna *= 1.0 + (b - 0.5) * 0.5 * (1.0 - smoothstep(0.03, 0.09, titik)); } // butiran tanah saat sangat dekat
+    // Kilau dan riak sungai.
+    float sungai = texture2D(relief, uv).a * 16.0 - 4.0; if (sungai < 0.0) { float riak = T(butir, vPeta / 11.0 + vec2(waktu * 0.03, waktu * 0.02), tajam + 1.6).a; warna *= 0.85 + 0.3 * riak; gKilau = 0.9 * smoothstep(0.0, -0.3, sungai); gNormal = normalize(vec3(riak - 0.5, 3.0, riak - 0.5)); }
+    // Wilayah: warna tipis di dalam, pita tegas di perbatasan.
+    vec4 W = texture2D(wilayah, uv); float pita = smoothstep(0.62, 0.95, W.a) * mix(0.72, 0.42, dekat); warna = mix(warna, pangkat(W.rgb) * (0.45 + 1.5 * dot(warna, vec3(0.3, 0.59, 0.11))), max(warnaPeta * step(0.002, W.a), pita));
   }
-  // Lantai hutan; dari jauh juga mewakili tajuk pohonnya.
-  vec3 tajuk = mix(pangkat(vec3(0.27, 0.34, 0.20)), pangkat(vec3(0.21, 0.28, 0.21)), smoothstep(0.5, 0.75, utara));
-  tajuk *= 0.72 + 0.6 * mix(besar.b, texture2D(butir, vPeta / 14.0).g, 0.65);
-  warna = mix(warna, tajuk, smoothstep(0.08, 0.6, hutan) * mix(0.9, 0.62, dekat));
-  // Batu di lereng curam dan di ketinggian.
-  float batu = smoothstep(0.34, 0.75, lereng + (kecil.b - 0.5) * 0.4 + smoothstep(9.0, 17.0, tanah) * 0.22);
-  vec3 cadas = mix(pangkat(vec3(0.53, 0.47, 0.40)), pangkat(vec3(0.40, 0.38, 0.37)), kecil.r); cadas *= 0.75 + 0.5 * kecil.g;
-  warna = mix(warna, cadas, batu * 0.92);
-  // Pantai berpasir.
-  warna = mix(warna, pangkat(vec3(0.87, 0.78, 0.60)), (1.0 - smoothstep(0.1, 0.42, tanah + 0.14 * kecil.b)) * (1.0 - batu));
-  // Jalan tanah, dan sungai dengan tepi basah.
-  float jalan = C.a * 12.0;
-  float setapak = 1.0 - smoothstep(0.95, mix(2.4, 1.75, dekat), jalan + (kecil.g - 0.5) * 0.4);
-  warna = mix(warna, pangkat(vec3(0.72, 0.61, 0.44)) * (0.85 + 0.3 * kecil.g), setapak * 0.85);
-  warna = mix(warna, warna * vec3(0.62, 0.68, 0.5), (1.0 - smoothstep(0.0, 1.6, sungai)) * 0.6);
-  float air = 1.0 - smoothstep(-0.35, 0.05, sungai + (kecil.g - 0.5) * 0.25);
-  if (air > 0.0) {
-    vec3 arus = mix(pangkat(vec3(0.33, 0.50, 0.50)), pangkat(vec3(0.52, 0.52, 0.38)), basah * 0.55);
-    float riak = texture2D(butir, vPeta / 11.0 + vec2(waktu * 0.03, waktu * 0.02)).a;
-    warna = mix(warna, arus * (0.8 + 0.4 * riak), air); gKilau = max(gKilau, air * 0.9); lereng *= 1.0 - air;
-  }
-  // Hujan monsun: tanah gelap dan genangan di tempat datar.
-  float hujan = basah * smoothstep(0.3, 0.7, lembap);
-  warna *= 1.0 - 0.24 * hujan;
-  float genang = hujan * (1.0 - smoothstep(0.02, 0.1, lereng)) * smoothstep(0.6, 0.72, besar.a * 0.5 + kecil.a * 0.5) * (1.0 - batu);
-  warna = mix(warna, pangkat(vec3(0.38, 0.46, 0.48)), genang * 0.75); gKilau = max(gKilau, genang * 0.8);
-  // Salju: garis salju turun jauh ke selatan pada musim Barat.
-  float garis = mix(19.5, 14.0, musim) - smoothstep(0.52, 0.8, utara) * mix(4.0, 15.0, musim) + (besar.b - 0.5) * 3.4 + (kecil.b - 0.5) * 1.6;
-  float salju = smoothstep(garis - 0.5, garis + 0.9, tanah) * (1.0 - smoothstep(0.75, 1.25, lereng)) * (1.0 - air);
-  salju *= mix(1.0, 0.72 + 0.5 * kecil.g, smoothstep(6.0, 0.0, tanah));
-  warna = mix(warna, vec3(0.86, 0.89, 0.94), clamp(salju, 0.0, 1.0) * 0.94);
-  // Lekukan lembah lebih gelap, punggung lebih terang.
-  float lekuk = R.b * 2.0 - 1.0; warna *= clamp(1.0 + lekuk * 0.9, 0.5, 1.4);
-  vec4 tajam = texture2D(butir, vec2(vPeta.x + vPeta.y * 0.6, tanah * 2.6 + vPeta.y * 0.8 - vPeta.x * 0.5) / 13.0); warna *= 1.0 + batu * (tajam.b - 0.5) * 0.95 * detail;
-  vec2 kasar = ((vec2(kecil.g, kecil.r) - 0.5) * (0.12 + batu * 0.45) + (vec2(tajam.g, tajam.b) - 0.5) * batu * 0.7) * detail;
-  gNormal = normalize(vec3(nxz.x + kasar.x, max(0.25, R.r > 0.0 ? sqrt(max(0.0, 1.0 - dot(R.rg * 2.0 - 1.0, R.rg * 2.0 - 1.0))) : 1.0), nxz.y + kasar.y));
-  // Wilayah: warna tipis di dalam, pita tegas di perbatasan.
-  vec4 W = texture2D(wilayah, uv);
-  if (W.a > 0.0 || warnaPeta > 0.0) {
-    vec3 tinta = pangkat(W.rgb); float pita = smoothstep(0.62, 0.95, W.a);
-    float isi = max(warnaPeta, pita * mix(0.72, 0.5, dekat));
-    float cahaya = dot(warna, vec3(0.3, 0.59, 0.11));
-    warna = mix(warna, tinta * (0.45 + 1.5 * cahaya), isi);
-  }
-}
-// Jangkauan gerak pasukan terpilih.
-if (hidupJangkau > 0.0) {
-  float j = texture2D(jangkau, uv).r; float dalamJ = smoothstep(0.06, 0.2, j), tepi = dalamJ * (1.0 - smoothstep(0.2, 0.36, j));
-  warna = mix(warna, warna * 1.18 + vec3(0.05, 0.045, 0.015), dalamJ * hidupJangkau); warna = mix(warna, vec3(1.0, 0.78, 0.32), tepi * 0.8 * hidupJangkau);
+  // Bayangan awan bergerak mengikuti angin monsun.
+  warna *= 1.0 - (0.10 + 0.14 * basah) * smoothstep(0.5, 0.75, texture2D(butir, vPeta / 520.0 - angin * waktu * 0.004).r);
+  // Jangkauan gerak pasukan terpilih.
+  if (hidupJangkau > 0.0) { float j = textureLod(jangkau, uv, 0.0).r, dalamJ = smoothstep(0.06, 0.2, j), tepi = dalamJ * (1.0 - smoothstep(0.2, 0.36, j)); warna = mix(warna, warna * 1.18 + vec3(0.05, 0.045, 0.015), dalamJ * hidupJangkau); warna = mix(warna, vec3(1.0, 0.78, 0.32), tepi * 0.8 * hidupJangkau); }
+  // Pernah dilihat tetapi tidak terpantau: redup dan pudar.
+  float redup = 1.0 - smoothstep(0.72, 0.94, lihat); warna = mix(warna, vec3(dot(warna, vec3(0.3, 0.59, 0.11))) * vec3(0.62, 0.64, 0.70), redup * 0.55); gKilau *= 1.0 - redup * 0.7;
 }
 // ---------- kabut perang: lukisan tinta di atas kertas ----------
-float lihat = texture2D(kabut, uv).r;
-vec4 aw = texture2D(awan, vPeta / 420.0 + vec2(waktu * 0.0016, 0.0)), aw2 = texture2D(awan, vPeta / 230.0 + vec2(waktu * 0.0034, 0.37));
-float ambang = lihat + (besar.r - 0.5) * 0.5 + (aw.b - 0.5) * 0.22;
-gKabut = 1.0 - smoothstep(0.36, 0.60, ambang);
 if (gKabut > 0.0) {
+  vec4 R = textureLod(relief, uv, tajam - 2.9), C = textureLod(tutupan, uv, tajam - 2.9), kecil = T(butir, vPeta / 34.0, tajam), aw2 = T(awan, vPeta / 230.0 + vec2(waktu * 0.0034, 0.37), tajam - 1.7); vec2 nxz = (R.rg * 2.0 - 1.0) * ${TALL.toFixed(2)}; float lereng = length(nxz), sungai = R.a * 16.0 - 4.0;
   float serat = aw.b;
   vec3 kertas = pangkat(mix(vec3(0.72, 0.63, 0.47), vec3(0.84, 0.76, 0.60), serat));
   vec3 lukis = kertas; float tinta = 0.0;
@@ -146,7 +80,7 @@ if (gKabut > 0.0) {
     float kuas = smoothstep(0.10, 0.75, lereng) * (0.35 + 0.65 * sisi) * (0.55 + 0.7 * kecil.g);
     tinta = kuas * 1.25 + smoothstep(0.58, 0.8, R.b) * smoothstep(0.12, 0.4, lereng) * 0.35;
     tinta += (1.0 - smoothstep(0.0, 0.5, abs(sungai))) * 0.45;
-    tinta += smoothstep(0.35, 0.8, C.g) * smoothstep(0.55, 0.75, texture2D(butir, vPeta / 19.0).b) * 0.3;
+    tinta += smoothstep(0.35, 0.8, C.g) * smoothstep(0.55, 0.75, T(butir, vPeta / 19.0, tajam + 3.7).b) * 0.3;
     lukis = mix(kertas, pangkat(vec3(0.60, 0.62, 0.50)), smoothstep(0.3, 0.9, C.r) * 0.25);
   } else {
     lukis = mix(kertas, pangkat(vec3(0.62, 0.70, 0.68)), 0.42 + 0.25 * smoothstep(0.0, 5.0, -tanah));
@@ -164,18 +98,18 @@ if (gKabut > 0.0) {
   lukis = mix(lukis, vec3(0.86, 0.83, 0.75), smoothstep(0.25, 0.6, aw2.g) * tepian); lukis = mix(lukis, vec3(0.07, 0.07, 0.10), smoothstep(0.3, 0.75, aw2.r) * tepian * 0.9);
   // Bibir kertas yang basah oleh tinta.
   lukis *= 1.0 - 0.45 * smoothstep(0.25, 0.75, gKabut) * (1.0 - smoothstep(0.75, 1.0, gKabut));
-  warna = mix(warna, lukis, gKabut); gKilau *= 1.0 - gKabut;
+  warna = mix(warna, lukis, gKabut); gKilau *= 1.0 - gKabut; gTerang = mix(gTerang, 0.75, gKabut);
 }
 diffuseColor.rgb = warna;
 `;
-// Normal dari tekstur, bukan dari segitiga.
+// Terang matahari sudah dilukis. Normal disusun supaya hasil kali dengan arah matahari tepat sama dengan nilai itu.
 const NORMAL_F = `
-vec3 normal = normalize((viewMatrix * vec4(mix(gNormal, vec3(0.0, 1.0, 0.0), gKabut * 0.8), 0.0)).xyz);
+vec3 normal = suryaMata * gTerang + normalize(atasMata - suryaMata * dot(atasMata, suryaMata)) * sqrt(max(0.0, 1.0 - gTerang * gTerang));
 vec3 nonPerturbedNormal = normal;
 `;
 const LIGHT_F = `
 if (gKilau > 0.0) {
-  vec3 arah = normalize(mata - vec3(vPeta.x, 0.0, vPeta.y)); vec3 pantul = reflect(-normalize(vec3(0.42, 0.62, 0.30)), gNormal);
+  vec3 arah = normalize(mata - vec3(vPeta.x, 0.0, vPeta.y)); vec3 pantul = reflect(-vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)}), gNormal);
   float fres = pow(1.0 - max(0.0, arah.y), 3.0);
   outgoingLight += vec3(1.0, 0.88, 0.66) * pow(max(0.0, dot(pantul, arah)), 60.0) * gKilau * 0.9 + vec3(0.42, 0.52, 0.60) * fres * gKilau * 0.35;
 }
@@ -194,42 +128,43 @@ function patchGeometry() {
 const data = (array, w, h, format, type, { mip = false, color = false } = {}) => { const t = new THREE.DataTexture(array, w, h, format, type); t.magFilter = THREE.LinearFilter; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.generateMipmaps = mip; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; return t; };
 
 export class Land extends THREE.Mesh {
-  constructor({ map, memory }) {
+  constructor({ map, memory }, renderer) {
     map.prepare_view();
     const [w, h, mw, mh] = map.size(), n = w * h, mem = (T, p, len) => new T(memory.buffer.slice(p, p + len * T.BYTES_PER_ELEMENT));
     const U = {
       ukuran: { value: new THREE.Vector2(MAP.w, MAP.h) }, tinggi: { value: data(mem(Uint16Array, map.height_ptr(), n), w, h, THREE.RedFormat, THREE.HalfFloatType, { mip: true }) },
       relief: { value: data(mem(Uint8Array, map.relief_ptr(), n * 4), w, h, THREE.RGBAFormat, THREE.UnsignedByteType, { mip: true }) }, tutupan: { value: data(mem(Uint8Array, map.cover_ptr(), n * 4), w, h, THREE.RGBAFormat, THREE.UnsignedByteType, { mip: true }) },
       wilayah: { value: data(new Uint8Array(n * 4), w, h, THREE.RGBAFormat, THREE.UnsignedByteType) }, kabut: { value: data(new Uint8Array(mw * mh), mw, mh, THREE.RedFormat, THREE.UnsignedByteType) }, jangkau: { value: data(new Uint8Array(mw * mh), mw, mh, THREE.RedFormat, THREE.UnsignedByteType) },
-      butir: { value: grain() }, awan: { value: clouds() }, waktu: { value: 0 }, musim: { value: 0 }, basah: { value: 0 }, panen: { value: 0 }, warnaPeta: { value: 0 }, dekat: { value: 1 }, hidupJangkau: { value: 0 }, angin: { value: new THREE.Vector2(-1, 0.2) }, mata: { value: new THREE.Vector3() },
+      butir: { value: grain() }, awan: { value: clouds() }, waktu: { value: 0 }, musim: { value: 0 }, basah: { value: 0 }, panen: { value: 0 }, warnaPeta: { value: 0 }, dekat: { value: 1 }, hidupJangkau: { value: 0 }, angin: { value: new THREE.Vector2(-1, 0.2) }, mata: { value: new THREE.Vector3() }, suryaMata: { value: new THREE.Vector3() }, atasMata: { value: new THREE.Vector3() },
     };
     // Tekstur berukuran bukan kelipatan 4 dibaca per byte.
     for (const k of ['kabut', 'jangkau']) U[k].value.unpackAlignment = 1; U.tinggi.value.unpackAlignment = 2;
+    const ground = new Ground(renderer, U, TALL); Object.assign(U, ground.uniforms);
     const mat = new THREE.MeshLambertMaterial();
     mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, U);
       s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V);
       s.fragmentShader = HEAD_F + s.fragmentShader.replace('#include <color_fragment>', COLOR_F).replace('#include <normal_fragment_begin>', NORMAL_F).replace('#include <opaque_fragment>', LIGHT_F + '#include <opaque_fragment>');
     };
-    super(patchGeometry(), mat); this.U = U; this.api = { map, memory }; this.size = { w, h, mw, mh }; this.frustumCulled = false; this.receiveShadow = true; this.matrixAutoUpdate = false;
+    super(patchGeometry(), mat); this.U = U; this.ground = ground; this.api = { map, memory }; this.size = { w, h, mw, mh }; this.frustumCulled = false; this.receiveShadow = true; this.matrixAutoUpdate = false;
     this.box = new THREE.Box3(); this.frustum = new THREE.Frustum(); this.pv = new THREE.Matrix4(); this.renderOrder = 10;
     // Tinggi terbesar per kotak kasar, untuk membuang kotak yang tidak terlihat.
     const heights = U.tinggi.value.image.data; this.top = new Float32Array(Math.ceil(w / 32) * Math.ceil(h / 32)); this.tw = Math.ceil(w / 32);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = heights[y * w + x]; if (v & 0x8000) continue; const e = v >> 10, H = e ? 2 ** (e - 15) * (1 + (v & 1023) / 1024) : 0, k = (y >> 5) * this.tw + (x >> 5); if (H > this.top[k]) this.top[k] = H; }
   }
   update(camera, dt) {
-    const U = this.U; U.waktu.value += dt; U.mata.value.copy(camera.position);
+    const U = this.U; U.waktu.value += dt; U.mata.value.copy(camera.position); U.suryaMata.value.copy(sunDir).transformDirection(camera.matrixWorldInverse); U.atasMata.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const a = this.geometry.attributes.petak, eye = camera.position; let n = 0;
     const visit = (x, z, level) => {
-      const size = CELL * GRID * 2 ** level; if (x >= MAP.w + 60 || z >= MAP.h + 60 || n >= MAX) return;
-      let top = 0; const s = 1 << level; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const c = Math.round(x / 80) + i, r = Math.round(z / 80) + j; if (c < this.tw) top = Math.max(top, this.top[r * this.tw + c] || 0); }
+      const size = CELL * GRID * 2 ** level; if (n >= MAX) return;
+      let top = 0; const s = 1 << level; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const c = Math.round(x / 80) + i, r = Math.round(z / 80) + j; if (c >= 0 && r >= 0 && c < this.tw) top = Math.max(top, this.top[r * this.tw + c] || 0); }
       this.box.min.set(x, -3, z); this.box.max.set(x + size, top * TALL + 0.5, z + size); if (!this.frustum.intersectsBox(this.box)) return;
       const near = this.box.distanceToPoint(eye);
       if (level > 0 && near < size * (1.15 + (top > 5 ? 0.5 : 0))) { const q = size / 2; visit(x, z, level - 1); visit(x + q, z, level - 1); visit(x, z + q, level - 1); visit(x + q, z + q, level - 1); return; }
       a.array.set([x, z, size, level], n++ * 4);
     };
-    const S = CELL * GRID * 2 ** (LEVELS - 1); for (let z = 0; z < MAP.h; z += S) for (let x = 0; x < MAP.w; x += S) visit(x, z, LEVELS - 1);
+    const S = CELL * GRID * 2 ** (LEVELS - 1); for (let z = -S; z < MAP.h + S; z += S) for (let x = -S; x < MAP.w + S; x += S) visit(x, z, LEVELS - 1);
     a.clearUpdateRanges(); a.addUpdateRange(0, n * 4); a.needsUpdate = true; this.geometry.instanceCount = this.patches = n;
   }
   // Unggah ulang satu lapisan dari memori Rust.

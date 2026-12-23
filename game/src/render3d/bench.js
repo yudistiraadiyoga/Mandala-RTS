@@ -8,8 +8,8 @@ const SCENES = {
   dekat: { x: 0, z: 0, yaw: 1.2, pitch: 0.12, dist: 7 },      // di tengah barisan, wajah terlihat
   laga: { yaw: 0.9, pitch: 0.28, dist: 12 },                  // tepat di garis tempur: darah, mayat, dan benda lepas
 };
-const stats = a => { a.sort((x, y) => x - y); const at = p => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(2); return { median: at(0.5), p95: at(0.95), maks: at(1) }; };
-const nextFrame = () => new Promise(requestAnimationFrame);
+export const stats = a => { a.sort((x, y) => x - y); const at = p => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(2); return { median: at(0.5), p95: at(0.95), maks: at(1) }; };
+export const nextFrame = () => new Promise(requestAnimationFrame);
 
 export async function runBench(app, say) {
   const { bridge, stage, view, frame, cost } = app;

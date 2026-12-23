@@ -122,7 +122,7 @@ pub fn trees(t: &Terrain, map_h: f32) -> (Vec<f32>, Vec<u32>, usize) {
     let br = (t.rows as f32 * super::terrain::CELL / BLOCK).ceil() as usize;
     let mut out = vec![];
     let mut start = vec![0u32];
-    const GAP: f32 = 2.3;
+    const GAP: f32 = 1.95;
     let per = (BLOCK / GAP) as usize;
     for b in 0..bc * br {
         let (bx, by) = ((b % bc) as f32 * BLOCK, (b / bc) as f32 * BLOCK);
@@ -134,7 +134,7 @@ pub fn trees(t: &Terrain, map_h: f32) -> (Vec<f32>, Vec<u32>, usize) {
             if t.height[i] < 0.15 || t.river[i] < 0.5 || t.road[i] < 1.7 || t.prov[i] == NO_PROV {
                 continue;
             }
-            if r(303) > t.forest[i] * 0.85 {
+            if r(303) > t.forest[i] * 0.88 + 0.035 * t.wet[i] {
                 continue;
             }
             let south = y / map_h;

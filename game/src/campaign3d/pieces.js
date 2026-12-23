@@ -26,8 +26,11 @@ varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis
 `;
 const BODY_V = `
 float kode = floor(rupa.a * 255.0 + 0.5); vLapis = floor(kode / 40.0) - 1.0; vTim = (kode - (vLapis + 1.0) * 40.0) / 32.0;
-vRupa = rupa; vCorak = corak; vUv2 = uv;
+float jalan = step(63.5, corak.a); vRupa = rupa; vCorak = vec4(corak.rgb, corak.a - jalan * 64.0); vUv2 = uv;
 vec3 transformed = position;
+if (jalan > 0.0) { // langkah kaki dan ayunan badan
+  float kaki = max(0.0, 0.85 - position.y), l = waktu * 11.0 + sign(position.x) * 1.5708 + step(0.0, position.z) * 3.14159; transformed.z += sin(l) * kaki * 0.42; transformed.y += abs(sin(waktu * 11.0)) * 0.05 + max(0.0, cos(l)) * kaki * 0.10;
+}
 if (vLapis == 1.0) { // kain panji
   float fase = instanceMatrix[3].x * 0.7 + instanceMatrix[3].z * 0.4;
   float g = sin(waktu * 5.0 - uv.x * 6.0 + fase) * uv.x * 0.13; transformed += normal * g; transformed.y -= uv.x * uv.x * 0.06;

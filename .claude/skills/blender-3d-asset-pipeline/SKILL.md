@@ -28,7 +28,7 @@ Setiap aset lahir dari skrip yang bisa dijalankan ulang dan memberi berkas yang 
 | --- | --- |
 | Satuan | Meter, tinggi prajurit 1,75; telapak kaki di y = 0; menghadap +z setelah ekspor |
 | LOD | 6.000 / 900 / 120 segitiga; dibuat dari model yang sama, bukan tiga model berbeda |
-| Wajah | LOD0 mata, hidung, mulut, dan telinga nyata; LOD1 bentuk hidung dan rongga mata; LOD2 warna wajah dari tekstur |
+| Wajah | LOD0 (di bawah 14 m) mata, hidung, mulut, dan telinga nyata; LOD1 bentuk hidung dan rongga mata; LOD2 warna wajah dari tekstur |
 | Ekspresi | Lima: fokus, teriak, sakit, panik, gugur; nomornya sama dengan `Face` di Rust |
 | Helm | Mata, hidung, dan mulut selalu terlihat dari depan dan dari 45 derajat |
 | Tekstur | Satu atlas per budaya, paling besar 2048; warna faksi lewat atribut `cloth`, bukan tekstur terpisah |

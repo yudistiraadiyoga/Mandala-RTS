@@ -40,14 +40,24 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 | Hal | Batas |
 | --- | --- |
 | Segitiga per frame, termasuk bayangan | 1,5 juta |
-| LOD0 (wajah detail) | 80 prajurit, 6.000 segitiga |
-| LOD1 | 700 prajurit, 900 segitiga |
+| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 6.000 segitiga |
+| LOD1 (di bawah 55 m) | 500 prajurit, 900 segitiga |
 | LOD2 | sisanya, 120 segitiga |
+| Waktu GPU | 12 ms, supaya tersisa ruang saat laptop panas |
 | Panggilan gambar prajurit | 1 per LOD per jenis model, ditambah bayangan |
 | Simulasi per langkah + tulis frame | 6 ms |
 | Memori GPU | 600 MB |
 
 Jumlah LOD0 dan LOD1 dijaga Rust: bila kerumunan di dekat kamera terlalu padat, batas jaraknya maju otomatis.
+
+Yang terbukti paling berpengaruh di GPU acuan, dengan prajurit sementara:
+
+- Biaya terbesar adalah mewarnai piksel, bukan jumlah segitiga. `MeshStandardMaterial` pada tanah seluas layar saja memakan 7–8 ms; `MeshLambertMaterial` sekitar separuhnya. PBR penuh hanya untuk LOD0.
+- Prajurit ditulis dari yang terdekat dan tanah digambar terakhir, supaya piksel yang tertutup tidak diwarnai.
+- Bayangan memakai model satu LOD lebih sederhana.
+- LOD2 dan bayangan membaca satu frame VAT, tanpa penghalusan.
+
+`npm run bench:3d` mencetak dua angka: `kerja` (CPU dan GPU, ikut naik bila program lain sibuk) dan `GPU` (lebih tahan gangguan). Tutup program lain sebelum menyimpulkan FPS.
 
 ## Memasang alat
 

@@ -1,5 +1,5 @@
 //! Data satu frame untuk kartu grafis. Prajurit di luar pandangan dibuang, sisanya dibagi ke tiga tingkat detail (LOD),
-//! lalu ditulis rapat ke array datar. Three.js membaca array itu langsung dari memori WebAssembly, tanpa salinan.
+//! lalu ditulis rapat ke array datar, dari yang terdekat supaya GPU tidak mewarnai piksel yang nanti tertutup. Three.js membaca array itu langsung dari memori WebAssembly, tanpa salinan.
 //!
 //! Tiap LOD punya ruang sendiri sebesar jumlah prajurit, jadi alamatnya tidak pernah berpindah setelah `new`.
 
@@ -14,7 +14,10 @@ pub const ANIM: usize = 4;
 /// pihak, variasi 0..1
 pub const LOOK: usize = 2;
 
+/// Kelompok jarak: `BUCKETS` sampai batas LOD1, lalu `FAR_BUCKETS` yang lebih lebar untuk sisanya.
 const BUCKETS: usize = 128;
+const FAR_BUCKETS: usize = 96;
+const HIDDEN: u8 = 255;
 const HEIGHT: f32 = 1.75;
 const RADIUS: f32 = 1.4; // bola yang memuat prajurit beserta tombaknya
 
@@ -24,7 +27,8 @@ pub struct RenderBuf {
     pub look: Vec<f32>,
     pub count: [u32; LODS],
     capacity: usize,
-    lod: Vec<u8>,
+    bucket: Vec<u8>,
+    order: Vec<u32>,
     dist: Vec<f32>,
 }
 
@@ -46,7 +50,8 @@ impl RenderBuf {
             look: vec![0.0; capacity * LOOK * LODS],
             count: [0; LODS],
             capacity,
-            lod: vec![0; capacity],
+            bucket: vec![0; capacity],
+            order: vec![0; capacity],
             dist: vec![0.0; capacity],
         }
     }
@@ -61,29 +66,33 @@ impl RenderBuf {
         assert!(n <= self.capacity);
         let planes = frustum(view_proj);
         let far = lim.mid.max(1.0);
-        let mut near_hist = [0usize; BUCKETS + 1];
+        let mut hist = [0usize; BUCKETS + FAR_BUCKETS];
 
-        const HIDDEN: u8 = 255;
         for i in 0..n {
             let x = b.old_x[i] + (b.x[i] - b.old_x[i]) * alpha;
             let z = b.old_z[i] + (b.z[i] - b.old_z[i]) * alpha;
             let y = HEIGHT * 0.5;
             if planes.iter().any(|p| p[0] * x + p[1] * y + p[2] * z + p[3] < -RADIUS) {
-                self.lod[i] = HIDDEN;
+                self.bucket[i] = HIDDEN;
                 continue;
             }
             let (dx, dy, dz) = (x - eye[0], y - eye[1], z - eye[2]);
             let d = (dx * dx + dy * dy + dz * dz).sqrt();
-            self.lod[i] = 2;
+            let k = if d < far {
+                ((d / far * BUCKETS as f32) as usize).min(BUCKETS - 1)
+            } else {
+                BUCKETS + (((d / far - 1.0) * 24.0) as usize).min(FAR_BUCKETS - 1)
+            };
             self.dist[i] = d;
-            near_hist[((d / far * BUCKETS as f32) as usize).min(BUCKETS)] += 1;
+            self.bucket[i] = k as u8;
+            hist[k] += 1;
         }
 
         // Majukan batas jarak bila terlalu banyak prajurit di dekat kamera.
         let width = far / BUCKETS as f32;
         let limit = |max_dist: f32, max_count: usize| {
             let mut total = 0;
-            for (k, c) in near_hist[..BUCKETS].iter().enumerate() {
+            for (k, c) in hist[..BUCKETS].iter().enumerate() {
                 total += c;
                 if total > max_count {
                     return (k as f32 * width).min(max_dist);
@@ -94,11 +103,23 @@ impl RenderBuf {
         let near = limit(lim.near, lim.max_near);
         let mid = limit(lim.mid, lim.max_near + lim.max_mid);
 
-        self.count = [0; LODS];
+        // Urutkan menurut kelompok jarak dengan counting sort.
+        let mut visible = 0;
+        for h in &mut hist {
+            visible += *h;
+            *h = visible - *h;
+        }
         for i in 0..n {
-            if self.lod[i] == HIDDEN {
-                continue;
+            if self.bucket[i] != HIDDEN {
+                let at = &mut hist[self.bucket[i] as usize];
+                self.order[*at] = i as u32;
+                *at += 1;
             }
+        }
+
+        self.count = [0; LODS];
+        for k in 0..visible {
+            let i = self.order[k] as usize;
             let lod = if self.dist[i] < near {
                 0
             } else if self.dist[i] < mid {
@@ -196,12 +217,28 @@ mod tests {
     #[test]
     fn matriks_memuat_posisi_antara_dua_langkah() {
         let (b, r) = frame([0.0, 2.0, 400.0]);
-        // Semua masuk LOD2 dengan urutan nomor prajurit.
-        for i in [0, 1999, 3999] {
-            let m = &r.matrix[(2 * r.capacity() + i) * MATRIX..][..MATRIX];
+        // Semua masuk LOD2; `order` mencatat prajurit mana yang ada di tiap tempat.
+        for k in [0, 1999, 3999] {
+            let i = r.order[k] as usize;
+            let m = &r.matrix[(2 * r.capacity() + k) * MATRIX..][..MATRIX];
             assert!((m[12] - (b.old_x[i] + b.x[i]) / 2.0).abs() < 1e-5);
             assert!((m[14] - (b.old_z[i] + b.z[i]) / 2.0).abs() < 1e-5);
             assert_eq!(m[15], 1.0);
+        }
+    }
+
+    #[test]
+    fn terdekat_ditulis_lebih_dulu() {
+        let eye = [0.0, 2.0, 60.0];
+        let (_, r) = frame(eye);
+        for lod in 0..LODS {
+            let d: Vec<f32> = (0..r.count[lod] as usize)
+                .map(|k| {
+                    let m = &r.matrix[(lod * r.capacity() + k) * MATRIX..][..MATRIX];
+                    ((m[12] - eye[0]).powi(2) + (m[14] - eye[2]).powi(2)).sqrt()
+                })
+                .collect();
+            assert!(d.windows(2).all(|w| w[1] > w[0] - 4.0), "LOD{lod} tidak urut");
         }
     }
 

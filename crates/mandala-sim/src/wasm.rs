@@ -20,7 +20,7 @@ impl BattleHandle {
     pub fn new(seed: u32, units: usize, men: usize) -> BattleHandle {
         let battle = Battle::new(seed, units, men);
         let buf = RenderBuf::new(battle.len());
-        let limits = LodLimits { near: 18.0, mid: 70.0, max_near: 80, max_mid: 700 };
+        let limits = LodLimits { near: 14.0, mid: 55.0, max_near: 48, max_mid: 500 };
         BattleHandle { battle, buf, camera: [0.0; 19], limits }
     }
 

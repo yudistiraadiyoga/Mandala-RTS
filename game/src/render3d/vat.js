@@ -23,24 +23,26 @@ export function bakeVat(geometry, clips, pose) {
   return { pos: tex(pos, THREE.HalfFloatType, 'RGBA16F'), nor: tex(nor, THREE.ByteType, 'RGBA8_SNORM') };
 }
 
-const HEAD = /* glsl */`
+const head = smooth => /* glsl */`
   attribute vec4 anim; // klip, fase, ekspresi, darah
   uniform sampler2D vatPos; uniform sampler2D vatNor;
   vec3 vatRead(sampler2D t) {
     float f = anim.y * ${FRAMES}.0; int a = int(f) % ${FRAMES}, b = (a + 1) % ${FRAMES}, row = int(anim.x) * ${FRAMES};
-    return mix(texelFetch(t, ivec2(gl_VertexID, row + a), 0).xyz, texelFetch(t, ivec2(gl_VertexID, row + b), 0).xyz, fract(f));
+    vec3 p = texelFetch(t, ivec2(gl_VertexID, row + a), 0).xyz;
+    return ${smooth ? 'mix(p, texelFetch(t, ivec2(gl_VertexID, row + b), 0).xyz, fract(f))' : 'p'};
   }
 `;
 
 // Pasang pembacaan VAT ke material bawaan Three.js, termasuk material bayangan. `more(shader)` untuk tambahan lain.
-export function useVat(material, vat, more) {
+// `smooth` menghaluskan gerak di antara dua frame; dari jauh dan pada bayangan bedanya tidak terlihat, jadi dimatikan.
+export function useVat(material, vat, { smooth = true, more } = {}) {
   material.onBeforeCompile = shader => {
     shader.uniforms.vatPos = { value: vat.pos }; shader.uniforms.vatNor = { value: vat.nor };
-    shader.vertexShader = HEAD + shader.vertexShader
+    shader.vertexShader = head(smooth) + shader.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vatRead(vatNor);')
       .replace('#include <begin_vertex>', 'vec3 transformed = vatRead(vatPos);');
     more?.(shader);
   };
-  material.customProgramCacheKey = () => 'vat' + (more ? '+' + more.name : '');
+  material.customProgramCacheKey = () => `vat${smooth ? '+halus' : ''}${more ? '+' + more.name : ''}`;
   return material;
 }

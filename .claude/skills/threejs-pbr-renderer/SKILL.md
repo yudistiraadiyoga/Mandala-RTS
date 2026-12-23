@@ -24,8 +24,9 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 
 ## Fakta yang menentukan rancangan
 
-- GPU acuan adalah AMD FirePro M4150 1 GB dan Intel HD 5500. Sekitar 2 juta segitiga prajurit sudah memakan 9–14 ms sebelum bayangan.
+- GPU acuan adalah AMD FirePro M4150 1 GB dan Intel HD 5500. Biaya terbesarnya mewarnai piksel: material PBR penuh pada bidang seluas layar memakan 7–8 ms.
 - Pembuangan dan pemilihan LOD dilakukan Rust. `frustumCulled` pada mesh prajurit harus `false`.
+- PBR penuh hanya untuk LOD0; LOD1, LOD2, dan tanah memakai pencahayaan difus. Tanah digambar terakhir (`renderOrder`).
 - Material bayangan (`customDepthMaterial`) juga harus membaca VAT. Bila lupa, bayangan prajurit diam.
 - Tidak ada bundler. Modul tambahan dari `three/addons` harus ditambahkan ke `scripts/vendor-three.mjs` dan import map di `game/3d.html`.
 - Three.js dikunci ke satu versi di `package.json`. API-nya berubah antarversi; baca panduan migrasi sebelum menaikkan.
@@ -47,7 +48,7 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 - Satu `Mesh` atau `SkinnedMesh` per prajurit.
 - Membuat `Vector3`, array, atau closure per prajurit per frame.
 - Mengubah posisi prajurit di JavaScript. Posisi milik simulasi.
-- Menyimpulkan FPS dari Chrome tanpa GPU, dari kontainer, atau dari angka rata-rata saja. Sebut GPU, ukuran layar, dan p95.
+- Menyimpulkan FPS dari Chrome tanpa GPU, dari kontainer, dari mesin yang CPU-nya sibuk, atau dari angka rata-rata saja. Sebut GPU, ukuran layar, dan p95.
 - Mengurangi jumlah prajurit atau ukuran layar pada tolok ukur supaya lolos.
 - Memuat Three.js dari CDN. Game harus jalan tanpa internet.
 

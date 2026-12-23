@@ -177,13 +177,13 @@ impl Battle {
         let (x, z, side) = (self.old_x[i], self.old_z[i], self.side[i]);
         let (mut push_x, mut push_z) = (0.0f32, 0.0f32);
         let (mut foe, mut foe_d2) = (usize::MAX, REACH * REACH);
-        let (ox, oz, sides) = (&self.old_x, &self.old_z, &self.side);
-        self.grid.near(x, z, REACH, |j| {
-            if j == i {
+        let sides = &self.side;
+        self.grid.near(x, z, REACH, |j, px, pz| {
+            let (dx, dz) = (x - px, z - pz);
+            let d2 = dx * dx + dz * dz;
+            if d2 >= REACH * REACH || j == i {
                 return;
             }
-            let (dx, dz) = (x - ox[j], z - oz[j]);
-            let d2 = dx * dx + dz * dz;
             if d2 < PERSONAL * PERSONAL {
                 // Dua prajurit di titik yang sama dipisahkan menurut nomornya.
                 if d2 < 1e-6 {

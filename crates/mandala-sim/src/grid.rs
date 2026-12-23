@@ -10,6 +10,9 @@ pub struct Grid {
     start: Vec<u32>,
     items: Vec<u32>,
     cell_of: Vec<u32>,
+    /// Posisi disalin menurut urutan petak, supaya tetangga berdampingan di memori.
+    x: Vec<f32>,
+    z: Vec<f32>,
 }
 
 impl Grid {
@@ -25,6 +28,8 @@ impl Grid {
             start: vec![0; cols * rows + 1],
             items: vec![0; capacity],
             cell_of: vec![0; capacity],
+            x: vec![0.0; capacity],
+            z: vec![0.0; capacity],
         }
     }
 
@@ -50,7 +55,10 @@ impl Grid {
         for i in (0..x.len()).rev() {
             let c = self.cell_of[i] as usize + 1;
             self.start[c] -= 1;
-            self.items[self.start[c] as usize] = i as u32;
+            let at = self.start[c] as usize;
+            self.items[at] = i as u32;
+            self.x[at] = x[i];
+            self.z[at] = z[i];
         }
         // Setelah pengisian, start[c + 1] adalah awal petak c. Geser satu supaya start[c]..start[c + 1] kembali berlaku.
         self.start.copy_within(1.., 0);
@@ -58,14 +66,14 @@ impl Grid {
         self.start[last] = x.len() as u32;
     }
 
-    /// Panggil `f` untuk setiap prajurit di petak yang menyentuh kotak `r` di sekitar titik ini.
-    pub fn near(&self, x: f32, z: f32, r: f32, mut f: impl FnMut(usize)) {
+    /// Panggil `f(nomor, x, z)` untuk setiap prajurit di petak yang menyentuh kotak `r` di sekitar titik ini.
+    pub fn near(&self, x: f32, z: f32, r: f32, mut f: impl FnMut(usize, f32, f32)) {
         let (c0, c1) = (self.col(x - r), self.col(x + r));
         for row in self.row(z - r)..=self.row(z + r) {
             let a = self.start[row * self.cols + c0] as usize;
             let b = self.start[row * self.cols + c1 + 1] as usize;
-            for &i in &self.items[a..b] {
-                f(i as usize);
+            for ((&i, &px), &pz) in self.items[a..b].iter().zip(&self.x[a..b]).zip(&self.z[a..b]) {
+                f(i as usize, px, pz);
             }
         }
     }
@@ -88,7 +96,8 @@ mod tests {
             for i in 0..n {
                 let hit = |j: usize| (x[j] - x[i]).powi(2) + (z[j] - z[i]).powi(2) < 9.0;
                 let mut got = vec![];
-                g.near(x[i], z[i], 3.0, |j| {
+                g.near(x[i], z[i], 3.0, |j, px, pz| {
+                    assert_eq!((px, pz), (x[j], z[j]));
                     if hit(j) {
                         got.push(j);
                     }

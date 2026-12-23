@@ -57,7 +57,7 @@ if (gKabut < 1.0) {
     vec4 G = lapisan(a); if (f > 0.02 && a < ${LAYERS - 1}) G = mix(G, lapisan(a + 1), f); warna = G.rgb * G.rgb; gTerang = G.a;
     if (titik < 0.09) { float b = T(butir, vPeta / 5.5, tajam + 2.6).g; warna *= 1.0 + (b - 0.5) * 0.5 * (1.0 - smoothstep(0.03, 0.09, titik)); } // butiran tanah saat sangat dekat
     // Kilau dan riak sungai.
-    float sungai = texture2D(relief, uv).a * 16.0 - 4.0; if (sungai < 0.0) { float riak = T(butir, vPeta / 11.0 + vec2(waktu * 0.03, waktu * 0.02), tajam + 1.6).a; warna *= 0.85 + 0.3 * riak; gKilau = 0.9 * smoothstep(0.0, -0.3, sungai); gNormal = normalize(vec3(riak - 0.5, 3.0, riak - 0.5)); }
+    float sungai = texture2D(relief, uv).a * 16.0 - 4.0; if (sungai < 0.0) { float riak = T(butir, vPeta / 11.0 + vec2(waktu * 0.03, waktu * 0.02), tajam + 1.6).a; warna *= 0.85 + 0.3 * riak; gKilau = 0.45 * smoothstep(0.0, -0.3, sungai); gNormal = normalize(vec3(riak - 0.5, 3.0, riak - 0.5)); }
     // Wilayah: warna tipis di dalam, pita tegas di perbatasan.
     vec4 W = texture2D(wilayah, uv); float pita = smoothstep(0.62, 0.95, W.a) * mix(0.72, 0.42, dekat); warna = mix(warna, pangkat(W.rgb) * (0.45 + 1.5 * dot(warna, vec3(0.3, 0.59, 0.11))), max(warnaPeta * step(0.002, W.a), pita));
   }
@@ -111,7 +111,7 @@ const LIGHT_F = `
 if (gKilau > 0.0) {
   vec3 arah = normalize(mata - vec3(vPeta.x, 0.0, vPeta.y)); vec3 pantul = reflect(-vec3(${sunDir.x.toFixed(4)}, ${sunDir.y.toFixed(4)}, ${sunDir.z.toFixed(4)}), gNormal);
   float fres = pow(1.0 - max(0.0, arah.y), 3.0);
-  outgoingLight += vec3(1.0, 0.88, 0.66) * pow(max(0.0, dot(pantul, arah)), 60.0) * gKilau * 0.9 + vec3(0.42, 0.52, 0.60) * fres * gKilau * 0.35;
+  outgoingLight += vec3(1.0, 0.88, 0.66) * pow(max(0.0, dot(pantul, arah)), 40.0) * gKilau * 0.32 + vec3(0.42, 0.52, 0.60) * fres * gKilau * 0.35;
 }
 `;
 

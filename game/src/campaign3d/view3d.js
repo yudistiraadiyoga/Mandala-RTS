@@ -210,7 +210,7 @@ export class MapView3D {
     this.renderer.render(this.scene, c); this.labels(); if (!this.drag && this.inside && performance.now() - (this.hoverT || 0) > 140 && (this.marching || Math.abs(this.camV.x) + Math.abs(this.camV.y) > 1 || Math.abs(this.cam.z - this.camT.z) > 0.002)) { this.hoverT = performance.now(); this.updateHover(); }
   }
   // Bila komputer kewalahan beberapa detik, resolusi dan bayangan diturunkan sekali jalan.
-  pace(dt) { if (this.fixed) return; this.slow = dt > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 2.5 && this.quality > 0.7) { this.quality = this.quality === 1 ? 0.85 : 0.7; this.slow = 0; this.resize(); } }
+  pace(dt) { this.age = (this.age || 0) + 1; if (this.fixed || this.age < 240 || dt > 0.09 || document.hidden) return; this.slow = dt > 0.0215 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow > 2.5 && this.quality > 0.7) { this.quality = this.quality === 1 ? 0.85 : 0.7; this.slow = 0; this.resize(); } }
   // ---------- tulisan dan tanda ----------
   labels() {
     const s = this.game.state, g = this.ctx, d = this.dist(), me = s.player; g.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); g.clearRect(0, 0, this.W, this.H); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';

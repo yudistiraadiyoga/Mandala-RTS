@@ -3,7 +3,14 @@ import * as THREE from 'three';
 import { loadMap } from './engine.js';
 import { Land } from './land.js';
 const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? +q.get(k) : d;
-{
+if (q.has('model')) {
+  const { loadPieces, Stock, FACE_ROW, tint } = await import('./pieces.js');
+  const canvas = document.body.appendChild(document.createElement('canvas')), r = new THREE.WebGLRenderer({ canvas, antialias: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; r.setSize(innerWidth, innerHeight);
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 500); scene.background = new THREE.Color(0x8a9a78); scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x8a7a58, 1.7)); const sun = new THREE.DirectionalLight(0xfff0d2, 3); sun.position.set(-4, 6, 5); scene.add(sun);
+  const stock = new Stock(await loadPieces(), {}); scene.add(stock); const names = q.get('model').split(','), gap = num('gap', 4), per = num('per', 8); stock.begin();
+  names.forEach((n, i) => stock.put(n, (i % per - (Math.min(per, names.length) - 1) / 2) * gap, 0, -Math.floor(i / per) * gap, num('putar', 0.5), 1, tint(['#b33a2b', '#d07a1c', '#d9b11e', '#4a9fd8', '#d9786b', '#b8287a', '#1f5d8c', '#7c5326'][i % 8]), FACE_ROW[n.split('_').find(k => k in FACE_ROW)] || 0)); stock.end();
+  const d = num('d', 30), p = num('pitch', 25) * Math.PI / 180; cam.position.set(0, num('y', 1) + Math.sin(p) * d, Math.cos(p) * d); cam.lookAt(0, num('y', 1), -num('jauh', 0)); r.setAnimationLoop(() => { stock.U.waktu.value += 1 / 60; r.render(scene, cam); window.siap = true; });
+} else {
   const canvas = document.body.appendChild(document.createElement('canvas')), hud = document.getElementById('hud');
   const api = await loadMap(), r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.15; r.setSize(innerWidth, innerHeight);
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 2, 6000); scene.background = new THREE.Color(0xb9c4c4);

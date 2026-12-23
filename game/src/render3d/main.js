@@ -76,7 +76,7 @@ if (q.has('bench')) {
   hud.textContent = JSON.stringify(result, null, 1);
   await fetch('/bench-result', { method: 'POST', body: JSON.stringify(result) }).catch(() => {});
 } else {
-  const panel = show ? null : battlePanel({ gore: gore.level, sides, onGore: setGore, onSpeed: app.setPace, onRestart: next => {
+  const panel = show ? null : battlePanel({ gore: gore.level, speed: String(pace), sides, onGore: setGore, onSpeed: app.setPace, onRestart: next => {
     q.set('taktik', next.map(s => s.doctrine).join()); q.set('seed', 1 + Math.floor(Math.random() * 1e6)); q.delete('gore'); location.search = q;
   } });
   let last = performance.now(), n = 0, since = last;

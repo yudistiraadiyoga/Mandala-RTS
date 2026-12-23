@@ -6,6 +6,13 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Pertempuran 3D (Slice 3)
+
+- Laga Majapahit lawan Ashikaga di `3d.html` sekarang sungguhan: prajurit berpasangan satu lawan satu atau dua lawan satu, menyerang, menangkis, menahan dengan perisai, menghindar, terluka, dan gugur. Pasukan yang moralnya habis kabur dan dikejar.
+- Aturannya sama dengan pertempuran 2.5D: peluang kena, zirah yang aus, lethality, moral, dan kelelahan.
+- Taktik budaya: Supit Urang, Garuda Wyuha, Tulughma, dan Serbuan Samurai, dipilih dari panel laga.
+- Pengaturan baru "Darah dan luka": Tanpa darah, Sedang (bawaan), atau Penuh. Hanya mengubah tampilan, bukan hasil. Berlaku juga di pertempuran 2.5D.
+
 ### Wajah dan prajurit 3D (Slice 2)
 
 - Bhayangkara Majapahit dan samurai Ashikaga menggantikan prajurit sementara di `3d.html`: zirah, senjata, dan warna faksi sendiri, dengan gerak diam, berjalan, dan bertempur.

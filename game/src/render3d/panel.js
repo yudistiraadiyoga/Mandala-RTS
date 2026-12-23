@@ -11,13 +11,13 @@ function choice(options, value, onChange) {
 }
 
 // sides: [{ model, doctrine }]. onGore(level), onSpeed(laju), onRestart(sides).
-export function battlePanel({ gore, sides, onGore, onSpeed, onRestart }) {
+export function battlePanel({ gore, speed, sides, onGore, onSpeed, onRestart }) {
   const names = { majapahit: 'Majapahit', ashikaga: 'Ashikaga' }, next = sides.map(s => ({ ...s }));
   const tactic = k => row(names[sides[k].model], choice(Object.fromEntries(ARMIES3D[sides[k].model].doctrines.map(d => [d, L(DOCTRINES[d].name)])), sides[k].doctrine, v => { next[k].doctrine = v; }));
   const score = el('p', { class: 'skor' });
   const box = el('div', { id: 'panel' }, score,
     row(T('Darah dan luka'), choice(Object.fromEntries(Object.entries(GORE_LEVELS).map(([k, n]) => [k, L(n)])), gore, v => { audio.settings.gore = v; audio.save(); onGore(v); })),
-    row(T('Laju waktu'), choice({ 0: T('Jeda'), 0.25: '¼×', 1: '1×', 2: '2×' }, '1', v => onSpeed(+v))),
+    row(T('Laju waktu'), choice({ 0: T('Jeda'), 0.25: '¼×', 1: '1×', 2: '2×' }, speed, v => onSpeed(+v))),
     tactic(0), tactic(1), el('button', { onclick: () => onRestart(next) }, T('Mulai ulang')));
   document.body.append(box);
   let old = '';

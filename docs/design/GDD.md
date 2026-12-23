@@ -95,8 +95,8 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Selesai dikerjakan, lolos gerbang uji |
 | 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Selesai dikerjakan, lolos gerbang uji |
 | Slice 1 | Pondasi 3D: Rust ke WebAssembly, Three.js, empat skill 3D, 4.000 prajurit | Selesai |
-| Slice 2 | Skrip Blender: wajah dan prajurit modular untuk dua faksi, potret 3D | Selesai dikerjakan, menunggu konfirmasi |
-| Slice 3 | Pertempuran 3D: duel, rumus tempur di Rust, gore, formasi budaya | Belum dimulai |
+| Slice 2 | Skrip Blender: wajah dan prajurit modular untuk dua faksi, potret 3D | Selesai |
+| Slice 3 | Pertempuran 3D: duel, rumus tempur di Rust, gore, formasi budaya | Selesai dikerjakan, menunggu konfirmasi |
 | Slice 4 | Peta kampanye 3D kontinu | Belum dimulai |
 | Slice 5 | Delapan budaya, 158 unit, 164 tokoh, uji beban akhir | Belum dimulai |
 

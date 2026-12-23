@@ -9,9 +9,9 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | Tempat | Isi |
 | --- | --- |
 | `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
-| ○ `crates/mandala-sim/src/combat/` | Duel, rumus tempur, moral, kejadian gore (Slice 3) |
+| `crates/mandala-sim/src/combat/` | `duel` (jam dan keadaan duel), `fight` (pasangan, dadu, akibat), `army` (unit, taktik, kabur), `formulas`, `morale`, `events` (kejadian gore), `setup` (angka dari JavaScript) |
 | ○ `crates/mandala-sim/src/campaign_sim/` | Peta kontinu, AP, Zone of Control, ekonomi (Slice 4) |
-| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
+| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
 | `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
 | `tools/blender/` | `face_gen.py` (wajah), `armor_gen.py` (badan, zirah, senjata), `rig.py` (tulang, gerak), `textures.py`, `figures3d.py` (tokoh), `build_soldiers.py` (ekspor) |
 | `tests/sim3d/` | Tes hasil WebAssembly dan jembatan di Node |
@@ -25,13 +25,23 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | --- | --- |
 | `matrix` | Matriks 4×4, urut kolom |
 | `anim` | nomor klip, fase 0..1, ekspresi wajah (0 fokus, 1 teriak, 2 sakit, 3 panik, 4 gugur), noda darah 0..1 |
-| `look` | pihak, variasi tetap 0..1 |
+| `look` | pihak, variasi tetap 0..1, bagian tubuh yang terlepas (bit, lihat `events::part`) |
 | `count` | Jumlah prajurit per kelompok; nomor kelompok = jenis × 3 + LOD |
 
 - Tiap kelompok punya ruang sendiri sebesar jumlah seluruh prajurit, jadi alamatnya tetap.
 - Bila memori WASM membesar, semua view lama kosong. `refresh()` mendeteksinya dan `Crowd.update(true)` mengganti view.
-- Decal darah, mayat, dan antrean kejadian gore ditambahkan di Slice 3 sebagai array baru dengan pola yang sama.
+- Kejadian (tangkisan, tahanan perisai, luka, kematian, tubuh jatuh) keluar sebagai antrean 10 angka per kejadian, `events_ptr`, paling banyak 512. Tampilan membacanya sekali per frame lalu mengosongkannya.
+- Mayat tetap ditulis di array yang sama dengan prajurit hidup, dengan LOD yang lebih cepat turun.
 - Prajurit di luar pandangan juga tidak membuat bayangan. Batas buangnya dilonggarkan 1,4 m.
+
+## Laga
+
+- **Angka unit berasal dari JavaScript.** `game/src/battle/setup3d.js` mengirim angka unit, taktik, moral, dan kelelahan dari `game/src/data/` ke Rust, jadi tidak ada tabel kedua. `npm run setup:3d` menulis contohnya untuk tes Rust.
+- **Rumus dibandingkan otomatis.** `test_combat3d.mjs` menghitung 6.000 contoh acak rumus dan moral di Rust dan JavaScript, lalu membandingkan lama laga, pemenang, dan sisa pasukan pada lima pasangan unit.
+- **Duel:** hasil pukulan dilempar dulu, baru geraknya dipilih. Kedua prajurit berdiri 2,1 m dan memakai jam yang sama; senjata menyentuh sasaran pada fase 0,41. Angka itu ada di `duel.rs` dan `rig.py`, dan skrip Blender berhenti bila ujung senjata meleset lebih dari 7 cm.
+- **Gore hanya tampilan.** Sidik jari laga sama pada tingkat Off, Sedang, dan Penuh. Noda tanah dicap ke satu tekstur 2048×1024, jadi biayanya tetap berapa pun jumlahnya. Tetes darah dan benda lepas memakai cincin berukuran tetap.
+- **Mencoba laga:** `3d.html?units=20&men=100,100&taktik=supit,samurai&gore=penuh&laju=0.25`. Taktik Majapahit: `supit`, `garuda`, `tulughma`; Ashikaga: `samurai`, `tulughma`.
+- **Belum ada di 3D:** panglima, kavaleri, pemanah, gajah, dan meriam (Slice 5). Karena itu bonus Tulughma dan bonus penuh Garuda belum bisa tercapai; gerak barisannya sudah.
 
 ## Model prajurit
 
@@ -39,14 +49,14 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 
 | Berkas | Isi |
 | --- | --- |
-| `<faksi>.glb` | Rig 18 tulang, klip `idle`, `walk`, `fight` (16 frame), mesh `LOD0_kepala`, `LOD0_badan`, `LOD1`, `LOD2` |
+| `<faksi>.glb` | Rig 18 tulang, 12 klip 16 frame (`idle`, `walk`, `run`, `guard`, `attack`, `parry`, `block`, `dodge`, `hurt`, `finish`, `die_back`, `die_front`; urutannya sama dengan `Clip` di Rust), mesh `LOD0_kepala`, `LOD0_badan`, `LOD1`, `LOD2` |
 | `<faksi>-potret.glb` | Kepala lebih halus, jubah, zirah, dan penutup kepala untuk potret |
 
 - **Wajah:** `LOD0_kepala` memuat 16 blendshape wajah dan empat ekspresi. Prajurit memilih wajahnya dari `look.y`. Tekstur wajahnya satu lapis per orang.
 - **VAT dibuat saat memuat,** dari rig di `.glb`, bukan disimpan sebagai berkas. Berkasnya lebih kecil, dan urutan titik boleh berubah saat ekspor. Kepala LOD0 tidak masuk VAT: titiknya dibaca dari tekstur wajah, lalu digerakkan matriks tulang kepala.
 - **`_BAHAN`:** satu angka per titik. Bagian bulat adalah lapis bahan (-1 = kulit), pecahannya bobot warna faksi × 0,9.
 - **Pemeriksaan otomatis:** skrip Blender berhenti bila segitiga melebihi anggaran, atau bila helm menutup mata, hidung, atau mulut dari depan atau dari 45 derajat. `test_models.mjs` memeriksa hasilnya tanpa Blender.
-- **Melihat model:** `3d.html?jajar=8`, dengan `klip=0..2`, `fase=0..1`, `lod=0..2`, dan `putar=` (radian). Tiap baris memakai ekspresi berbeda.
+- **Melihat model:** `3d.html?jajar=8`, dengan `klip=0..11`, `fase=0..1`, `lod=0..2`, `darah=0..1`, `lepas=` (bit bagian), dan `putar=` (radian). Tiap baris memakai ekspresi berbeda.
 
 Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi tetap 0,05 detik; tampilan menginterpolasi di antaranya.
 
@@ -84,6 +94,15 @@ Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×9
 | Jauh, semua prajurit terlihat | 60,1 | 0 | 3,8 ms | 8,0 ms | 60,1, 6,6 ms |
 | Tengah | 60,1 | 0 | 5,7 ms | 10,0 ms | 60,1, 9,0 ms |
 | Dekat, di tengah barisan | 59,9 | 1 | 9,9 ms | 15,8 ms | 58,9, 12,0 ms |
+
+Hasil Slice 3, laga penuh dengan gore Penuh sesudah 70 detik bentrokan (alat yang sama, 2026-12-24):
+
+| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU |
+| --- | --- | --- | --- | --- |
+| Jauh | 60,1 | 0 | 4,6 ms | 7,4 ms |
+| Tengah | 60,1 | 0 | 5,8 ms | 8,7 ms |
+| Dekat, di tengah barisan | 60,1 | 0 | 8,8 ms | 13,1 ms |
+| Laga, tepat di garis tempur | 60,1 | 0 | 9,8 ms | 12,9 ms |
 
 Ruang CPU tetap tipis di i7-5600U: pada pengukuran lain di hari yang sama, saat CPU 100% terpakai, adegan dekat turun sampai 44 FPS.
 

@@ -1,0 +1,3 @@
+# SIMD 128-bit biasa memberi hasil yang sama di semua mesin. Jangan menyalakan relaxed-simd: hasilnya boleh berbeda antar-CPU.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128"]

@@ -172,6 +172,8 @@ func main() {
 			w.Header().Set("Content-Type", "font/woff2")
 		case strings.HasSuffix(r.URL.Path, ".ogg"):
 			w.Header().Set("Content-Type", "audio/ogg")
+		case strings.HasSuffix(r.URL.Path, ".wasm"):
+			w.Header().Set("Content-Type", "application/wasm")
 		case strings.HasSuffix(r.URL.Path, ".svg"):
 			w.Header().Set("Content-Type", "image/svg+xml")
 		}

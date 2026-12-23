@@ -6,12 +6,21 @@
   "scripts": {
     "dev": "node tools/dev.mjs",
     "build": "sh scripts/build.sh",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "vendor": "node scripts/vendor-three.mjs",
     "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_movement.mjs && node tests/sim/test_combat.mjs && node tests/sim/test_siege.mjs && node tests/sim/test_statecraft.mjs && node tests/sim/test_economy.mjs",
     "sim:battle": "node tests/sim/sim_battle.mjs",
     "sim:campaign": "node tests/sim/sim_campaign.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:headless": "node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs",
     "check:skills": "node .claude/skills/studio-router/scripts/cek-skill.mjs",
-    "verify": "npm test && npm run sim:battle && npm run sim:campaign && npm run check:i18n && npm run check:headless && npm run check:skills"
+    "test:rust": "cargo test --workspace --release",
+    "test:3d": "node tests/sim3d/test_wasm.mjs",
+    "bench:3d": "node tools/bench-3d.mjs",
+    "verify": "npm test && npm run sim:battle && npm run sim:campaign && npm run check:i18n && npm run check:headless && npm run check:skills",
+    "verify:3d": "npm run test:rust && npm run build:wasm && npm run test:3d"
+  },
+  "devDependencies": {
+    "three": "0.188.0"
   }
 }

@@ -29,6 +29,16 @@ MANDALA adalah game grand strategy untuk PC dengan tampilan 2D semi-3D (2.5D). P
 
 Bagian ini memuat keputusan yang berlaku mulai v0.4. Jika bagian lain di dokumen ini atau di [riset mekanik Total War](total_war_mechanics_deep_dive.md) berbeda, bagian inilah yang berlaku. Rumus lengkap ada di dokumen riset; di sini hanya pilihan yang sudah diputuskan.
 
+### Arah 3D (berlaku mulai 23 Desember 2026)
+
+Tampilan game pindah ke **3D realistis** dengan Rust, Three.js, dan Blender. Alasannya ada di [ADR-002](../adr/002-rust-threejs-blender.md). Bagian 1 di bawah tetap berlaku untuk versi 2.5D sampai versi 3D menggantikannya; ciri budaya dan gerak organiknya berlaku untuk keduanya.
+
+- **Peta kampanye:** daratan 3D kontinu ala *Shogun 2*, gerak bebas dengan Action Points, Zone of Control, dan bangunan ekonomi terpisah yang bisa dijarah.
+- **Wajah:** setiap tokoh dan prajurit punya wajah yang terlihat, berbeda per kawasan, dengan ekspresi yang mengikuti keadaannya. Helm tidak menutupi muka.
+- **Duel:** prajurit bertempur berpasangan, 1 lawan 1 atau 2 lawan 1, dengan tangkisan, balasan, dan kill-move. Hasilnya ditentukan rumus di bagian 2, bukan animasinya.
+- **Gore:** semburan darah, noda, mayat persisten, dan anggota tubuh terlepas, dengan pilihan Off, Sedang, dan Penuh di menu.
+- **Wajib:** 60 FPS dengan sekitar 4.000 prajurit.
+
 ### 1. Visual 2.5D dan gerak pasukan
 
 - Rendering pindah dari top-down datar ke **perspektif miring 2.5D**: Y-sorting, bayangan searah matahari, bukit dan tembok yang punya tinggi serta sisi depan dan atas. Acuan: *Iron Kings* (instagram.com/mjg.dev), dengan fokus pada formasi besar yang terbaca, panah dan kavaleri yang hidup, dan panji heraldik.
@@ -84,6 +94,11 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | 3 | Rumus tempur, kelelahan, moral, formasi dan taktik budaya | Selesai dikerjakan, lolos gerbang uji |
 | 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Selesai dikerjakan, lolos gerbang uji |
 | 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Selesai dikerjakan, lolos gerbang uji |
+| Slice 1 | Pondasi 3D: Rust ke WebAssembly, Three.js, empat skill 3D, 4.000 prajurit | Sedang dikerjakan |
+| Slice 2 | Skrip Blender: wajah dan prajurit modular untuk dua faksi, potret 3D | Belum dimulai |
+| Slice 3 | Pertempuran 3D: duel, rumus tempur di Rust, gore, formasi budaya | Belum dimulai |
+| Slice 4 | Peta kampanye 3D kontinu | Belum dimulai |
+| Slice 5 | Delapan budaya, 158 unit, 164 tokoh, uji beban akhir | Belum dimulai |
 
 ## Status prototipe (v0.4)
 

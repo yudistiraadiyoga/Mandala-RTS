@@ -3,6 +3,11 @@ launcher/game/
 dist/
 *.exe
 
+# Hasil build 3D: npm run build:wasm dan npm run vendor
+game/wasm/
+game/vendor/
+target/
+
 # Dependensi
 node_modules/
 __pycache__/

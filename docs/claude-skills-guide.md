@@ -1,6 +1,6 @@
 # Panduan skill dan sub-agent MANDALA
 
-Repo ini membawa 19 skill dan 5 sub-agent untuk [Claude Code](https://code.claude.com/docs). Skill adalah panduan kerja yang dimuat Claude saat permintaanmu cocok. Sub-agent adalah peninjau dengan peran tetap yang bekerja di konteksnya sendiri dan mengembalikan laporan.
+Repo ini membawa 23 skill dan 5 sub-agent untuk [Claude Code](https://code.claude.com/docs). Skill adalah panduan kerja yang dimuat Claude saat permintaanmu cocok. Sub-agent adalah peninjau dengan peran tetap yang bekerja di konteksnya sendiri dan mengembalikan laporan.
 
 ## Cara pakai
 
@@ -22,7 +22,7 @@ Setiap skill di tabel di bawah bisa dipanggil dengan dua cara itu: otomatis lewa
 
 Bila tidak yakin harus mulai dari mana, pakai `/studio-router`. Skill dan agent baru terbaca saat sesi Claude Code dibuka di folder repo ini.
 
-## Indeks 19 skill
+## Indeks 23 skill
 
 | # | Skill | Dipakai untuk | Contoh permintaan |
 | --- | --- | --- | --- |
@@ -51,6 +51,11 @@ Bila tidak yakin harus mulai dari mana, pakai `/studio-router`. Skill dan agent 
 | 17 | `historical-content-designer` | Faksi, tokoh, unit khas, peristiwa, kepekaan | "Tambah peristiwa pendirian Demak yang lebih kaya" |
 | 18 | `i18n-localization-auditor` | Paritas EN/ID, placeholder | "Log masih campur bahasa" |
 | 19 | `studio-qa-verifier` | Tes, telemetri, laporan QA | "Uji semuanya sebelum commit" |
+| | **3D: Rust, Three.js & Blender** | | |
+| 20 | `rust-wasm-sim-engineer` | Simulasi Rust, jembatan WASM, determinisme | "Pindahkan rumus moral ke Rust" |
+| 21 | `blender-3d-asset-pipeline` | Skrip bpy, wajah modular, rig, VAT, `.glb` | "Buat wajah prajurit Bhayangkara" |
+| 22 | `threejs-pbr-renderer` | Material PBR, LOD, bayangan, potret 3D, 60 FPS | "FPS 3D turun saat zoom dekat" |
+| 23 | `matched-combat-gore-director` | Duel tersinkronisasi, kill-move, opsi gore | "Tusukan tombak harus menembus dada" |
 
 ### Enam skill inti
 
@@ -86,6 +91,7 @@ Semua dijalankan dari akar repo dan tidak mengubah berkas.
 | `node scripts/check-i18n.mjs` | Placeholder, argumen, tag, dan pasangan id/en | < 1 detik |
 | `node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs` | Batas simulasi, determinisme, simpan-muat | 7 detik |
 | `node .claude/skills/performance-profiler/scripts/bench-battle.mjs --tampilan` | Biaya simulasi, render, dan jumlah panggilan gambar 20 lawan 20 | 15 detik |
+| `node tools/bench-3d.mjs` | FPS 3D di Chrome dan kartu grafis asli, tiga adegan | 30 detik |
 | `node .claude/skills/studio-qa-verifier/scripts/laporan-keseimbangan.mjs` | Laga cermin dan tiga kampanye 300 giliran | 1 menit |
 | `node .claude/skills/gdd-maintainer/scripts/fakta-kode.mjs` | Angka yang dipakai kode, untuk dicocokkan dengan GDD | < 1 detik |
 | `node .claude/skills/studio-router/scripts/cek-skill.mjs` | Format, path, dan indeks skill, agent, serta `CLAUDE.md` | < 1 detik |

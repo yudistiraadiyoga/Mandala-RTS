@@ -23,7 +23,7 @@ pub fn coverage(rings: &[Vec<[f32; 2]>], cols: usize, rows: usize, cell: f32) ->
     for (k, line) in lines.iter_mut().enumerate() {
         line.sort_by(f32::total_cmp);
         let row = &mut out[k / SUB * cols..][..cols];
-        for pair in line.chunks_exact(2) {
+        for pair in line.as_chunks::<2>().0 {
             let (a, b) = ((pair[0] / cell).max(0.0), (pair[1] / cell).min(cols as f32));
             if b <= a {
                 continue;

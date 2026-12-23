@@ -350,7 +350,7 @@ impl Rules {
             provs,
         ] = *c;
         let yes = |v: f64| v != 0.0;
-        let has = |k: u32| items.chunks_exact(3).any(|i| i[0] == k as f64);
+        let has = |k: u32| items.as_chunks::<3>().0.iter().any(|i| i[0] == k as f64);
         let mood3 = |a: f64, b: f64, c: f64| {
             if mood == 0.0 {
                 a
@@ -375,7 +375,7 @@ impl Rules {
             s.add(cause::REL, rel / 4.0);
         }
         let loot = has(kind::VASSAL);
-        for (i, it) in items.chunks_exact(3).enumerate() {
+        for (i, it) in items.as_chunks::<3>().0.iter().enumerate() {
             let (k, mine, n) = (it[0] as u32, it[1] > 0.0, it[2]);
             s.item = i as f64;
             s.kind = k;

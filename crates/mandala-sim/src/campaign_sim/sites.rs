@@ -150,7 +150,14 @@ pub fn trees(t: &Terrain, map_h: f32) -> (Vec<f32>, Vec<u32>, usize) {
             } else {
                 0.0
             };
-            out.extend_from_slice(&[x, t.height_at(x, y) - 0.05, y, 0.75 + 0.6 * r(307), r(308) * 6.283, kind]);
+            out.extend_from_slice(&[
+                x,
+                t.height_at(x, y) - 0.05,
+                y,
+                0.75 + 0.6 * r(307),
+                r(308) * std::f32::consts::TAU,
+                kind,
+            ]);
         }
         start.push((out.len() / TREE) as u32);
     }

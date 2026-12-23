@@ -2,6 +2,7 @@
 // kembali ke simulasi, jadi hasil laga sama di ketiga tingkat. Setiap jenis memakai cincin berukuran tetap.
 import * as THREE from 'three';
 import { dress } from './surface.js';
+import { pieceOf } from './kit.js';
 
 const PARRY = 0, BLOCK = 1, WOUND = 2, KILL = 3; // sama dengan `Kind` di crates/mandala-sim/src/combat/events.rs; 4 = tubuh jatuh
 const HEAD = 1, ARM = 2, HELMET = 4, SHIELD = 8, STUCK = 16; // `events::part`
@@ -100,9 +101,9 @@ class Pieces extends THREE.InstancedMesh {
     const g = geometry.clone(), look = new THREE.InstancedBufferAttribute(new Float32Array(PIECES * 3), 3), anim = new THREE.InstancedBufferAttribute(new Float32Array(PIECES * 4), 4);
     g.setAttribute('look', look); g.setAttribute('anim', anim);
     // `dress` mengharapkan deklarasi dari vat.js; benda lepas tidak beranimasi, jadi cukup yang ini.
-    const wear = dress(skin, { stain }), mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+    const wear = dress(skin, { stain, declared: false }), mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = s => { wear(s); s.vertexShader = 'attribute vec4 anim; int sendiPutus() { return -1; }\n' + s.vertexShader; }; mat.customProgramCacheKey = () => 'lepas' + wear.key;
-    super(g, mat, PIECES); this.look = look; this.anim = anim; this.side = share.side; this.bit = share.bit; this.list = []; this.at = 0; this.count = 0; this.frustumCulled = false; this.castShadow = true; this.receiveShadow = true;
+    super(g, mat, PIECES); this.look = look; this.anim = anim; this.bit = share.bit; this.list = []; this.at = 0; this.count = 0; this.frustumCulled = false; this.castShadow = true; this.receiveShadow = true;
     this.low = Math.min(g.boundingBox.max.x - g.boundingBox.min.x, g.boundingBox.max.y - g.boundingBox.min.y, g.boundingBox.max.z - g.boundingBox.min.z) / 2;
   }
   // `still` = langsung diam di tempatnya (tombak tertancap).
@@ -128,14 +129,14 @@ class Pieces extends THREE.InstancedMesh {
 const M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), A = new THREE.Vector3();
 
 export class Gore extends THREE.Group {
-  // kinds: hasil loadArmies(). ground: uniform { map, power } milik shader tanah (stage.js).
+  // kinds: hasil loadKinds(). ground: uniform { map, power } milik shader tanah (stage.js).
   // lag: gambar tertinggal satu langkah dari simulasi (interpolasi), jadi kejadian ditahan selama itu supaya pas dengan senjatanya.
   constructor(renderer, kinds, ground, lag = 0.05) {
     super(); this.lag = lag; this.waiting = [];
     this.uniforms = { parts: { value: 0 }, stain: { value: 0 } }; this.groundUniforms = ground;
     this.drops = new Drops(); this.ground = new Ground(renderer); ground.map.value = this.ground.target.texture;
-    this.pieces = kinds.flatMap(({ pieces, skin }, side) => Object.entries(pieces).filter(([, g]) => g).map(([bit, g]) => new Pieces(g, skin, this.uniforms.stain, { side, bit: +bit })));
-    this.pools = []; this.now = 0; this.heard = []; this.add(this.drops, ...this.pieces); this.setLevel('sedang');
+    this.kinds = kinds; this.pieces = []; this.loose = new Map(); // benda lepas dibuat saat pertama kali dibutuhkan: `${jenis}/${bit}`
+    this.pools = []; this.now = 0; this.heard = []; this.add(this.drops); this.setLevel('sedang');
   }
   setLevel(name) {
     this.level = LEVELS[name] ? name : 'sedang'; const L = this.rules = LEVELS[this.level];
@@ -177,7 +178,7 @@ export class Gore extends THREE.Group {
     if (L.ground && this.pools.length < POOLS) this.pools.push({ x: e.x, z: e.z, t: 0, next: 0.3, size: (this.level === 'penuh' ? 0.85 : 0.5) * (0.7 + 0.5 * e.strength) });
     if (e.parts & L.parts & STUCK) { // tombak lawan berdiri miring dari badan korban
       const tip = 1.2, tilt = 0.35 + 0.3 * e.variant, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - tilt, e.dir + e.variant * 6, 0, 'YXZ')), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-      this.throwOne(STUCK, 1 - e.side, e, new THREE.Vector3(e.x, -0.06, e.z).addScaledVector(up, -tip), new THREE.Vector3(), new THREE.Vector3(), q, true);
+      this.throwOne(STUCK, e.byKind ?? 1 - e.side, e, new THREE.Vector3(e.x, -0.06, e.z).addScaledVector(up, -tip), new THREE.Vector3(), new THREE.Vector3(), q, true);
     }
   }
   breakOff(e, sx, sz) {
@@ -185,8 +186,12 @@ export class Gore extends THREE.Group {
     for (const [bit, y, side, front, v, up, w] of [[HEAD, 1.62, 0, 0, 1.5, 2.9, 9], [ARM, 1.1, -0.28, 0.2, 1.8, 1.8, 8], [HELMET, 1.68, 0, 0, 1.3, 2.4, 10], [SHIELD, 1.1, 0.25, 0.3, 1.1, 1.3, 5]]) {
       if (!(e.parts & this.rules.parts & bit)) continue;
       const p = new THREE.Vector3(e.x + fx * front + fz * side + sx * 0.14, y, e.z + fz * front - fx * side + sz * 0.14);
-      this.throwOne(bit, e.side, e, p, new THREE.Vector3(sx * v + rand(-0.6, 0.6), up * rand(0.8, 1.15), sz * v + rand(-0.6, 0.6)), new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(w), facing.clone());
+      this.throwOne(bit, e.ofKind ?? e.side, e, p, new THREE.Vector3(sx * v + rand(-0.6, 0.6), up * rand(0.8, 1.15), sz * v + rand(-0.6, 0.6)), new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(w), facing.clone());
     }
   }
-  throwOne(bit, side, e, ...rest) { this.pieces.find(p => p.bit === bit && p.side === side)?.launch({ ...e, side }, ...rest); }
+  throwOne(bit, kind, e, ...rest) {
+    const key = `${kind}/${bit}`;
+    if (!this.loose.has(key)) { const k = this.kinds[kind], g = k && pieceOf(k, bit), p = g && new Pieces(g, k.skin, this.uniforms.stain, { bit }); this.loose.set(key, p); if (p) { this.pieces.push(p); this.add(p); } }
+    this.loose.get(key)?.launch({ ...e, side: 0 }, ...rest);
+  }
 }

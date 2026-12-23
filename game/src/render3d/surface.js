@@ -1,6 +1,6 @@
 // Permukaan prajurit: tekstur wajah dan bahan dalam satu susunan lapis, warna faksi, dan detail PBR untuk jarak dekat.
-// Lapis 0.. = wajah tiap jenis model berurutan, lalu bahan. Angka `bahan` per titik dari Blender: bagian bulat = lapis bahan
-// (-1 = kulit), pecahan = bobot warna faksi × 0,9. Urutan bahan sama dengan tools/blender/textures.py.
+// Lapis 0.. = wajah tiap kawasan berurutan, lalu bahan. Atribut per titik dari Blender (tools/blender/glb.py): rupa.x = lapis bahan + 1
+// (0 = kulit), warna.a = bobot warna faksi, uv × 1024. Urutan bahan sama dengan tools/blender/textures.py.
 import * as THREE from 'three';
 
 // Pencahayaan LOD0 di medan perang: kilap Blinn-Phong yang mengikuti kekasaran dan logam tiap bahan, ditambah pantulan langit dari
@@ -37,8 +37,8 @@ const BLOOD = `
   }`;
 const FLAT_BLOOD = '\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.004, 0.003), min(vDarah, 1.0) * 0.3);';
 
-export const LAYERS = 9, SIZE = 256;
-const METAL = [0, 0, 0, 0.25, 0.85, 0, 0, 0.95, 0];
+export const LAYERS = 14, SIZE = 256;
+const METAL = [0, 0, 0, 0.25, 0.85, 0, 0, 0.95, 0, 0.7, 0.15, 0, 0, 0.1];
 
 // Baca berkas WebP berisi gambar persegi bertumpuk, kembalikan RGBA semua lapis.
 // `to` = ukuran lapis hasil, bila berbeda dari ukuran di berkas.
@@ -68,23 +68,28 @@ export function arrayTexture(strips, size, srgb) {
 
 // `skin`: { color, detail, team, faceFrom, faces, matFrom }. `rich` = LOD0: normal, kekasaran, dan logam dari tekstur detail.
 // `vLapis` sengaja tidak `flat`: di Direct3D, ANGLE meniru `flat` dengan geometry shader, dan GPU jadi 2-3 kali lebih lambat.
-// Tiap segitiga hanya memakai satu lapis, jadi nilainya tetap sama.
-// `perSoldier` = wajah dipilih dari atribut instance `look`; kalau tidak, dari uniform faceLayer (potret).
+// Tiap segitiga hanya memakai satu lapis, jadi nilainya tetap sama. Angka per jenis pasukan lewat uniform, jadi satu program untuk semuanya.
+// `perSoldier` = wajah dan warna bulu kuda dipilih dari atribut instance `look`; kalau tidak, dari uniform (potret).
 // `stain` = uniform { value } 0..1 untuk noda darah (anim.w dari simulasi). `far` = LOD jauh: noda rata tanpa pola.
-export function dress(skin, { rich = false, perSoldier = true, stain = null, far = false } = {}) {
+// `declared` = atribut `rupa` sudah dideklarasikan oleh skin.js.
+export function dress(skin, { rich = false, perSoldier = true, stain = null, far = false, declared = perSoldier } = {}) {
   const f = shader => {
-    Object.assign(shader.uniforms, { kulit: { value: skin.color }, detail: { value: skin.detail }, teamColor: { value: skin.team }, faceLayer: { value: skin.faceFrom } });
+    Object.assign(shader.uniforms, { kulit: { value: skin.color }, detail: { value: skin.detail }, teamColor: { value: skin.team }, wajahDari: { value: [skin.faceFrom, skin.faces, skin.matFrom] } });
     if (stain) { shader.uniforms.goreStain = stain; shader.uniforms.bercakDarah = { value: blotch }; }
-    shader.vertexShader = `attribute float bahan; ${perSoldier ? 'attribute vec3 look;' : ''} ${stain ? 'uniform float goreStain; varying float vDarah; varying vec4 vDiam;' : ''} uniform vec3 teamColor; uniform float faceLayer; varying vec2 vKulitUv; varying float vLapis;\n` + shader.vertexShader
-      .replace('#include <color_vertex>', `#include <color_vertex>
-        float lapis = floor(bahan + 0.01), bobot = clamp((bahan - lapis) / 0.9, 0.0, 1.0), acak = ${perSoldier ? 'look.y' : '0.5'};
-        vKulitUv = uv; vLapis = lapis < 0.0 ? ${perSoldier ? `faceLayer + float(int(look.y * ${skin.faces}.0) % ${skin.faces})` : 'faceLayer'} : lapis + ${skin.matFrom}.0;
-        vColor.rgb *= mix(vec3(lapis < 0.0 ? 1.0 : 0.86 + 0.28 * fract(acak * 7.3)), teamColor * (0.78 + 0.44 * fract(acak * 5.7)), bobot);
+    shader.vertexShader = `${declared ? '' : 'attribute vec4 rupa;'} attribute vec4 warna; ${perSoldier ? 'attribute vec3 look;' : ''} ${stain ? 'uniform float goreStain; varying float vDarah; varying vec4 vDiam;' : ''} uniform vec3 teamColor; uniform vec3 wajahDari; varying vec2 vKulitUv; varying float vLapis;\n` + shader.vertexShader
+      .replace('#include <color_vertex>', `
+        float acak = ${perSoldier ? 'look.y' : '0.5'};
+        vKulitUv = uv / 1024.0; vLapis = rupa.x < 0.5 ? wajahDari.x + ${perSoldier ? 'mod(floor(look.y * wajahDari.y) + rupa.z, wajahDari.y)' : '0.0'} : rupa.x - 1.0 + wajahDari.z;
+        vColor.rgb = pow(warna.rgb, vec3(2.2)) * mix(vec3(rupa.x < 0.5 ? 1.0 : 0.86 + 0.28 * fract(acak * 7.3)), teamColor * (0.78 + 0.44 * fract(acak * 5.7)), warna.a);
+        if (rupa.z > 0.5 && rupa.z < 1.5) { // bulu kuda: jagung, cokelat, hitam, kelabu, putih gading, atau merah bata
+          float c = fract(acak * 3.7) * 6.0;
+          vColor.rgb *= c < 1.5 ? vec3(0.30, 0.13, 0.055) : c < 3.0 ? vec3(0.15, 0.065, 0.035) : c < 3.8 ? vec3(0.045, 0.038, 0.036) : c < 4.6 ? vec3(0.40, 0.38, 0.36) : c < 5.0 ? vec3(0.74, 0.68, 0.58) : vec3(0.40, 0.18, 0.07);
+        }
         ${stain ? 'vDarah = anim.w * goreStain; if (sendiPutus() >= 0) vDarah = 2.0; vDiam = vec4(position, look.y * 7.0);' : ''}`);
-    shader.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray kulit; uniform sampler2DArray detail; varying vec2 vKulitUv; varying float vLapis;' + (stain ? 'varying float vDarah; varying vec4 vDiam; uniform sampler2D bercakDarah;\n' : '\n') + shader.fragmentShader
+    shader.fragmentShader = 'precision highp sampler2DArray; uniform sampler2DArray kulit; uniform sampler2DArray detail; uniform vec3 wajahDari; varying vec2 vKulitUv; varying float vLapis;' + (stain ? 'varying float vDarah; varying vec4 vDiam; uniform sampler2D bercakDarah;\n' : '\n') + shader.fragmentShader
       .replace('#include <map_fragment>', 'diffuseColor.rgb *= texture(kulit, vec3(vKulitUv, floor(vLapis + 0.5))).rgb;' + (stain ? far ? FLAT_BLOOD : BLOOD : ''));
     if (!rich) return;
-    const sample = `int bahanKe = int(vLapis + 0.5) - ${skin.matFrom};
+    const sample = `int bahanKe = int(vLapis + 0.5) - int(wajahDari.z + 0.5);
         vec4 rinci = bahanKe < 0 ? vec4(0.5, 0.5, 0.52, 0.0) : texture(detail, vec3(vKulitUv, float(bahanKe)));`;
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\n' + sample + (stain ? ' rinci.z = mix(rinci.z, 0.22, basah);' : '')).replace('#include <lights_phong_fragment>', CHEAP) // hanya ada di MeshPhongMaterial
@@ -99,6 +104,6 @@ export function dress(skin, { rich = false, perSoldier = true, stain = null, far
         vec2 miring = rinci.xy * 2.0 - 1.0; normal = normalize(normal * sqrt(max(1.0 - dot(miring, miring), 0.05)) + (tx * miring.x + ty * miring.y) * skala);
       }`);
   };
-  f.key = `prajurit${rich ? '+kaya' : ''}${stain ? far ? '+darahjauh' : '+darah' : ''}${perSoldier ? '' : '+potret'}${skin.faces}/${skin.matFrom}`;
+  f.key = `prajurit${rich ? '+kaya' : ''}${stain ? far ? '+darahjauh' : '+darah' : ''}${perSoldier ? '' : '+potret'}${declared ? '' : '+lepas'}`;
   return f;
 }

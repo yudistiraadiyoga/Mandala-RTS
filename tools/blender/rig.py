@@ -23,7 +23,8 @@ JOINTS = {'hips': (None, (0, .96, 0)), 'chest': ('hips', (0, 1.10, 0)), 'head': 
           **_sides('arm', 'chest', .182, 1.415, -.005), **_sides('fore', 'arm_*', .222, 1.145, -.010), **_sides('hand', 'fore_*', .245, .895, .010),
           **_sides('leg', 'hips', .092, .93, 0), **_sides('shin', 'leg_*', .102, .50, .012), **_sides('foot', 'shin_*', .106, .085, -.015),
           **_sides('sode', 'chest', .182, 1.415, -.005),  # pelat bahu: menggantung dari bahu, hanya sebagian ikut lengan
-          'weapon': ('hips', (-.32, 1.0, .10))}
+          'weapon': ('hips', (-.32, 1.0, .10)),
+          'aux': ('hand_L', (.245, .977, .014))}  # tali busur; bawaan: ikut tangan kiri
 J = {k: np.array(v[1], float) for k, v in JOINTS.items()}
 FIST = np.array([0, -.078, .004])  # pusat genggaman dari pergelangan
 
@@ -81,7 +82,7 @@ def solve(p):
     out['chest'] = mat(J['chest'], at('hips', J['chest']), Rc)
     out['head'] = mat(J['head'], at('chest', J['head']), rot('y', p.get('head_yaw', 0)) @ rot('x', p.get('head_pitch', 0)))
     Rw = turn([0, 1, 0], [0, 0, 1], p['shaft'], p.get('edge', (0, 0, 1)))
-    out['weapon'] = mat(J['weapon'], p['grip'], Rw)
+    out['weapon'] = mat(J['weapon'], p['grip'], Rw * p.get('weapon_size', 1))  # 0 = sudah dilepas, misalnya anak panah
     front = np.asarray(p.get('leg_front', (0, 0, 1)), float)
     for s, k in ((1, 'L'), (-1, 'R')):
         leg, shin, foot = J[f'leg_{k}'], J[f'shin_{k}'], J[f'foot_{k}']
@@ -114,6 +115,7 @@ def solve(p):
         out[f'sode_{k}'] = mat(arm, a, Rc @ least_turn([0, -1, 0], unit([0, -.12, 0] + .88 * unit(Rc.T @ (elbow - a)))))
         out[f'fore_{k}'] = mat(fore, elbow, turn(hand - fore, [0, 0, 1], end - elbow, R @ [0, 0, 1] if abs((R @ [0, 0, 1.]) @ along) < .8 else [0, 1, 0]))
         out[f'hand_{k}'] = mat(hand, end, R)
+    out['aux'] = mat(J['aux'], p['aux'], out['hand_L'][:3, :3]) if p.get('aux') is not None else out['hand_L']
     return out
 
 

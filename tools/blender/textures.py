@@ -2,9 +2,9 @@
 import numpy as np
 
 SKIN = -1.0  # kulit: warnanya dari tekstur wajah
-PLAIN, CLOTH, BATIK, LAMELLAR, IRON, LEATHER, WOOD, GOLD, HAIR = range(9)
+PLAIN, CLOTH, BATIK, LAMELLAR, IRON, LEATHER, WOOD, GOLD, HAIR, MAIL, STUD, FUR, HIDE, SILK = range(14)
 SIZE = 256
-METAL = [0, 0, 0, .25, .85, 0, 0, .95, 0]
+METAL = [0, 0, 0, .25, .85, 0, 0, .95, 0, .7, .15, 0, 0, .1]  # sama dengan METAL di game/src/render3d/surface.js
 
 
 def tile_noise(n, cells, rng, stretch=(1, 1)):
@@ -18,6 +18,11 @@ def tile_noise(n, cells, rng, stretch=(1, 1)):
     a, b = g[iy][:, ix], g[iy][:, (ix + 1) % cx]
     c, d = g[(iy + 1) % cy][:, ix], g[(iy + 1) % cy][:, (ix + 1) % cx]
     return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+def smoothstep(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
 
 
 def build():
@@ -65,6 +70,28 @@ def build():
     add(relief * 2.4 + bead * 1.2, .50 + .50 * np.maximum(relief, bead), .26 + .22 * (1 - relief))
     strand = tile_noise(n, 4, rng, (1, 32))
     add(strand * 2.2, .60 + .50 * strand, .55)
+    # zirah rantai: cincin yang saling mengait, baris genap bergeser setengah cincin
+    mr = v * 28
+    mu, mv = (u * 28 + .5 * (np.floor(mr) % 2)) % 1 - .5, mr % 1 - .5
+    ring = np.exp(-((np.hypot(mu, mv) - .36) / .13) ** 2)
+    add(ring * 1.6, .34 + .62 * ring, .42)
+    # brigandin: kain tebal dengan paku keling berbaris
+    bu, bv = (u * 10 + .5 * (np.floor(v * 10) % 2)) % 1 - .5, (v * 10) % 1 - .5
+    knob = np.clip(1 - np.hypot(bu, bv) / .17, 0, 1) ** .5
+    seam = np.exp(-(((v * 5) % 1 - .5) / .03) ** 2)
+    add(weave * .3 + knob * 2.6 - seam * .8 + big * .8, np.where(knob > .05, .92 + .08 * knob, (.70 + .12 * weave) * (1 - .25 * seam)), np.where(knob > .05, .35, .86))
+    # bulu: helai pendek yang rebah ke bawah
+    tuft = tile_noise(n, 8, rng, (2, 14)) * .6 + tile_noise(n, 8, rng, (5, 28)) * .4
+    add(tuft * 2.8, .48 + .60 * tuft, .92)
+    # kulit gajah: kerutan silang di atas bercak besar
+    wr = np.minimum(np.abs(tile_noise(n, 18, rng) - .5), np.abs(tile_noise(n, 30, rng) - .5)) * 9
+    crease = np.clip(wr, 0, 1)
+    add(crease * 1.5 + mid * .4, .62 + .26 * crease + .14 * (big - .5) + .06 * fine, .84)
+    # sutra bermotif: bunga berpola wajik, benang emas tipis
+    du, dv = (u * 6 + .5 * (np.floor(v * 6) % 2)) % 1 - .5, (v * 6) % 1 - .5
+    an, rr = np.arctan2(dv, du), np.hypot(du, dv)
+    bloom = smoothstep((.24 + .09 * np.cos(an * 6) - rr) / .05) * (1 - smoothstep((.07 - rr) / .03) * .6)
+    add(weave * .25 + bloom * .9, (.70 + .05 * weave) * (1 - bloom) + 1.0 * bloom, .52 - .14 * bloom)
 
     det = []
     for h, r in zip(H, R):

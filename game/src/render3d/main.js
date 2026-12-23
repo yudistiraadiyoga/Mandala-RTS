@@ -1,11 +1,13 @@
 // Laga 3D: 3d.html?units=20&men=100,100&taktik=supit,samurai&gore=penuh&seed=1&shadow=1024&bench=1
-// Memeriksa model: 3d.html?jajar=8 (lihat lineup.js).
+// Memeriksa model: 3d.html?jajar=8, atau 3d.html?unit=jpn,nus&lebar=8 untuk satu orang per unit (lihat lineup.js).
 // Geser untuk memutar, klik kanan untuk menggeser, roda untuk mendekat.
 import * as THREE from 'three';
 import { loadSim, SimBridge } from './bridge.js';
 import { createStage } from './stage.js';
 import { Crowd } from './crowd.js';
-import { loadArmies } from './soldier.js';
+import { loadKinds } from './kit.js';
+import { look3d } from '../data/look3d.js';
+import { UNITS } from '../data/units.js';
 import { lineup } from './lineup.js';
 import { runBench } from './bench.js';
 import { Gore } from './gore.js';
@@ -35,11 +37,13 @@ addEventListener('pointermove', e => {
 canvas.addEventListener('wheel', e => { view.dist = THREE.MathUtils.clamp(view.dist * Math.exp(e.deltaY * 0.001), 1.2, 260); }, { passive: true });
 
 hud.textContent = '…';
-const shadowSize = num('shadow', 1024), show = q.has('jajar');
+const shadowSize = num('shadow', 1024), wanted = q.has('unit') ? q.get('unit').split(',') : null, show = q.has('jajar') || !!wanted;
 const models = ['majapahit', 'ashikaga'], menOf = (q.get('men') || '100').split(',').map(Number), tactics = (q.get('taktik') || '').split(',');
 const sides = models.map((model, k) => ({ model, men: menOf[k] ?? menOf[0], doctrine: tactics[k] || ARMIES3D[model].doctrines[0] }));
-const [memory, armies] = await Promise.all([show ? null : loadSim(), loadArmies([{ model: models[0], color: '#a8321f' }, { model: models[1], color: '#23508c' }])]);
-const bridge = show ? lineup({ perRow: num('jajar', 8), lod: num('lod', 0), clip: num('klip', 0), phase: num('fase', 0), turn: num('putar', 0), blood: num('darah', 0), lost: num('lepas', 0) })
+const kinds = wanted ? Object.values(UNITS).filter(d => wanted.some(w => w === '*' || d.id.startsWith(w))).flatMap((d, i) => Object.values(look3d(d)).map(look => ({ look, color: ['#a8321f', '#23508c', '#2c6b46', '#8a5a14'][i % 4] })))
+  : models.map((m, k) => ({ look: look3d(UNITS[ARMIES3D[m].unit]).man, color: ['#a8321f', '#23508c'][k] }));
+const [memory, armies] = await Promise.all([show ? null : loadSim(), loadKinds(kinds)]);
+const bridge = show ? lineup({ perRow: num('jajar', 8), lod: num('lod', 0), clip: num('klip', 0), phase: num('fase', 0), turn: num('putar', 0), blood: num('darah', 0), lost: num('lepas', 0), kinds: kinds.length, wide: wanted ? num('lebar', 8) : 0, gap: num('jarak', 1.6) })
   : new SimBridge(memory, { seed: num('seed', 1), units: num('units', 20), sides });
 if (show) Object.assign(view, { yaw: 0, pitch: 0.03, dist: 9 });
 const stage = createStage(canvas, { pixelRatio: num('px', 1), shadowSize });

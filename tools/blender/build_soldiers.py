@@ -162,7 +162,6 @@ def check_open_face(name, body, face):
             v, t = (q @ d) / det, (e2 * q).sum(1) / det
             if ((u >= 0) & (v >= 0) & (u + v <= 1) & (t > .002)).any():
                 raise SystemExit(f'{name}: {what} tertutup dari {deg} derajat')
-    log(name, 'wajah terbuka dari -45, 0, dan 45 derajat')
 
 
 def mean_face(region):

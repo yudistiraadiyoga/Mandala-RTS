@@ -18,6 +18,13 @@ export function createStage(canvas, { pixelRatio = 1, shadowSize = 1024 } = {}) 
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
+  // Pantulan langit untuk logam dan kulit di LOD0: langit terang, cakrawala hangat, tanah gelap.
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(10, 16, 12), new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })), D = dome.geometry.attributes.position, tint = [];
+  for (let i = 0; i < D.count; i++) { const h = D.getY(i) / 10; new THREE.Color(h > 0 ? '#ffe9c8' : '#4a4030').lerp(new THREE.Color(h > 0 ? '#8fb2d8' : '#2a241a'), Math.abs(h) ** 0.6).toArray(tint, i * 3); }
+  dome.geometry.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  const pmrem = new THREE.PMREMGenerator(renderer), sky = new THREE.Scene(); sky.add(dome);
+  scene.environment = pmrem.fromScene(sky).texture; scene.environmentIntensity = 0.55; pmrem.dispose(); dome.geometry.dispose(); dome.material.dispose();
+
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 900, 60, 45).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ vertexColors: true }));
   const c = new THREE.Color(), P = ground.geometry.attributes.position, col = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); c.set('#6f7443').offsetHSL(0, 0, 0.05 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.11)); c.toArray(col, i * 3); }

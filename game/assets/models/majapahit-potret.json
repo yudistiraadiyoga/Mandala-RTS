@@ -1,0 +1,58 @@
+{
+ "wikramawardhana": {
+  "topi": "makuta",
+  "badan": "jubah"
+ },
+ "suhita": {
+  "topi": "makuta",
+  "badan": "ratu"
+ },
+ "kertawijaya": {
+  "topi": "makuta",
+  "badan": "jubah"
+ },
+ "rajasawardhana": {
+  "topi": "makuta",
+  "badan": "jubah"
+ },
+ "girisawardhana": {
+  "topi": "makuta",
+  "badan": "jubah"
+ },
+ "singhawikramawardhana": {
+  "topi": "makuta",
+  "badan": "jubah"
+ },
+ "girindrawardhana": {
+  "topi": "makuta",
+  "badan": "jubah"
+ },
+ "radengajah": {
+  "topi": "jamang",
+  "badan": "zirah"
+ },
+ "umum_0": {
+  "topi": "jamang",
+  "badan": "zirah"
+ },
+ "umum_1": {
+  "topi": "jamang",
+  "badan": "zirah"
+ },
+ "umum_2": {
+  "topi": "jamang",
+  "badan": "zirah"
+ },
+ "umum_3": {
+  "topi": "jamang",
+  "badan": "zirah"
+ },
+ "umum_4": {
+  "topi": "jamang",
+  "badan": "zirah"
+ },
+ "umum_5": {
+  "topi": "jamang",
+  "badan": "zirah"
+ }
+}

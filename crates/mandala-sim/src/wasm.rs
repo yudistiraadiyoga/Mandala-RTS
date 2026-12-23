@@ -2,7 +2,7 @@
 //! JavaScript membaca hasil lewat alamat (`*_ptr`) di memori WebAssembly; lihat game/src/render3d/bridge.js.
 
 use crate::battle_sim::{Battle, DT};
-use crate::render_buf::{ANIM, LODS, LOOK, LodLimits, MATRIX, RenderBuf};
+use crate::render_buf::{ANIM, KINDS, LODS, LOOK, LodLimits, MATRIX, RenderBuf};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -72,10 +72,10 @@ impl BattleHandle {
     }
 }
 
-/// Bentuk array, supaya JavaScript tidak menyalin angkanya: [LOD, matriks, animasi, rupa].
+/// Bentuk array, supaya JavaScript tidak menyalin angkanya: [LOD, matriks, animasi, rupa, jenis model].
 #[wasm_bindgen]
 pub fn layout() -> Vec<u32> {
-    vec![LODS as u32, MATRIX as u32, ANIM as u32, LOOK as u32]
+    vec![LODS as u32, MATRIX as u32, ANIM as u32, LOOK as u32, KINDS as u32]
 }
 
 #[wasm_bindgen]

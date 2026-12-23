@@ -11,27 +11,42 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
 | ○ `crates/mandala-sim/src/combat/` | Duel, rumus tempur, moral, kejadian gore (Slice 3) |
 | ○ `crates/mandala-sim/src/campaign_sim/` | Peta kontinu, AP, Zone of Control, ekonomi (Slice 4) |
-| `game/src/render3d/` | `bridge.js` (memori WASM), `crowd.js` (prajurit instanced), `vat.js`, `stage.js`, `main.js`, `bench.js` |
-| ○ `game/assets/models/` | `.glb` dan VAT dari Blender (Slice 2) |
-| ○ `tools/blender/` | Skrip `bpy`: wajah, badan, senjata, bangunan, bake VAT (Slice 2) |
+| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
+| `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
+| `tools/blender/` | `face_gen.py` (wajah), `armor_gen.py` (badan, zirah, senjata), `rig.py` (tulang, gerak), `textures.py`, `figures3d.py` (tokoh), `build_soldiers.py` (ekspor) |
 | `tests/sim3d/` | Tes hasil WebAssembly dan jembatan di Node |
 | `game/wasm/`, `game/vendor/` | Hasil build, tidak masuk Git |
 
 ## Kontrak data per frame
 
-`SimBridge.frame()` menulis kamera ke memori WASM, menjalankan langkah simulasi yang tertunda, lalu memanggil `write_frame`. Rust membuang prajurit di luar pandangan, membagi sisanya ke tiga LOD, dan menulis array rapat. `InstancedMesh` memakai view ke array itu, jadi tidak ada salinan di CPU. Pengiriman ke GPU tetap terjadi, hanya sepanjang jumlah yang terlihat.
+`SimBridge.frame()` menulis kamera ke memori WASM, menjalankan langkah simulasi yang tertunda, lalu memanggil `write_frame`. Rust membuang prajurit di luar pandangan, membagi sisanya ke enam kelompok (jenis model × 3 LOD), dan menulis array rapat. `InstancedMesh` memakai view ke array itu, jadi tidak ada salinan di CPU. Pengiriman ke GPU tetap terjadi, hanya sepanjang jumlah yang terlihat.
 
 | Array | Isi per prajurit |
 | --- | --- |
 | `matrix` | Matriks 4×4, urut kolom |
 | `anim` | nomor klip, fase 0..1, ekspresi wajah (0 fokus, 1 teriak, 2 sakit, 3 panik, 4 gugur), noda darah 0..1 |
 | `look` | pihak, variasi tetap 0..1 |
-| `count` | Jumlah prajurit per LOD |
+| `count` | Jumlah prajurit per kelompok; nomor kelompok = jenis × 3 + LOD |
 
-- Tiap LOD punya ruang sendiri sebesar jumlah seluruh prajurit, jadi alamatnya tetap.
+- Tiap kelompok punya ruang sendiri sebesar jumlah seluruh prajurit, jadi alamatnya tetap.
 - Bila memori WASM membesar, semua view lama kosong. `refresh()` mendeteksinya dan `Crowd.update(true)` mengganti view.
 - Decal darah, mayat, dan antrean kejadian gore ditambahkan di Slice 3 sebagai array baru dengan pola yang sama.
 - Prajurit di luar pandangan juga tidak membuat bayangan. Batas buangnya dilonggarkan 1,4 m.
+
+## Model prajurit
+
+`npm run build:models` menjalankan Blender tanpa layar. Tiap faksi menghasilkan dua `.glb`:
+
+| Berkas | Isi |
+| --- | --- |
+| `<faksi>.glb` | Rig 18 tulang, klip `idle`, `walk`, `fight` (16 frame), mesh `LOD0_kepala`, `LOD0_badan`, `LOD1`, `LOD2` |
+| `<faksi>-potret.glb` | Kepala lebih halus, jubah, zirah, dan penutup kepala untuk potret |
+
+- **Wajah:** `LOD0_kepala` memuat 16 blendshape wajah dan empat ekspresi. Prajurit memilih wajahnya dari `look.y`. Tekstur wajahnya satu lapis per orang.
+- **VAT dibuat saat memuat,** dari rig di `.glb`, bukan disimpan sebagai berkas. Berkasnya lebih kecil, dan urutan titik boleh berubah saat ekspor. Kepala LOD0 tidak masuk VAT: titiknya dibaca dari tekstur wajah, lalu digerakkan matriks tulang kepala.
+- **`_BAHAN`:** satu angka per titik. Bagian bulat adalah lapis bahan (-1 = kulit), pecahannya bobot warna faksi × 0,9.
+- **Pemeriksaan otomatis:** skrip Blender berhenti bila segitiga melebihi anggaran, atau bila helm menutup mata, hidung, atau mulut dari depan atau dari 45 derajat. `test_models.mjs` memeriksa hasilnya tanpa Blender.
+- **Melihat model:** `3d.html?jajar=8`, dengan `klip=0..2`, `fase=0..1`, `lod=0..2`, dan `putar=` (radian). Tiap baris memakai ekspresi berbeda.
 
 Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi tetap 0,05 detik; tampilan menginterpolasi di antaranya.
 
@@ -40,9 +55,9 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 | Hal | Batas |
 | --- | --- |
 | Segitiga per frame, termasuk bayangan | 1,5 juta |
-| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 6.000 segitiga |
-| LOD1 (di bawah 55 m) | 500 prajurit, 900 segitiga |
-| LOD2 | sisanya, 120 segitiga |
+| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 7.000 segitiga |
+| LOD1 (di bawah 55 m) | 500 prajurit, 1.000 segitiga |
+| LOD2 | sisanya, 140 segitiga |
 | Waktu GPU | 12 ms, supaya tersisa ruang saat laptop panas |
 | Panggilan gambar prajurit | 1 per LOD per jenis model, ditambah bayangan |
 | Simulasi per langkah + tulis frame | 6 ms |

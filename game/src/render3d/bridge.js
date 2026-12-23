@@ -24,10 +24,10 @@ export class SimBridge {
   refresh() {
     if (this.buffer === this.memory.buffer) return false;
     const buf = this.buffer = this.memory.buffer, s = this.sim, n = this.soldiers;
-    const [lods, matrix, anim, look] = layout();
-    const split = (ptr, size) => Array.from({ length: lods }, (_, k) => new Float32Array(buf, ptr + k * n * size * 4, n * size));
+    const [lods, matrix, anim, look, kinds] = layout(), groups = lods * kinds; // kelompok = jenis × lods + LOD
+    const split = (ptr, size) => Array.from({ length: groups }, (_, k) => new Float32Array(buf, ptr + k * n * size * 4, n * size));
     this.camera = new Float32Array(buf, s.camera_ptr(), 19);
-    this.count = new Uint32Array(buf, s.count_ptr(), lods);
+    this.count = new Uint32Array(buf, s.count_ptr(), groups);
     this.matrix = split(s.matrix_ptr(), matrix);
     this.anim = split(s.anim_ptr(), anim);
     this.look = split(s.look_ptr(), look);

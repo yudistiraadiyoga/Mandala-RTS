@@ -35,7 +35,9 @@ for (const faction of ['majapahit', 'ashikaga']) {
   console.log(`${faction}: segitiga ${lod.join(' / ')}, ${faces} wajah prajurit, ${keys.length} potret`);
 }
 // Shader kepala memuat jumlah titik kepala, jadi dua faksi tidak boleh memakai program yang sama (dulu satu titik badan samurai jatuh ke tanah).
-register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, next) => s === 'three' ? { url: ${JSON.stringify(new URL('../../game/vendor/three/three.module.js', import.meta.url).href)}, shortCircuit: true } : next(s, c);`));
+// `three` diganti tiruan kecil, karena CI tidak memasang Three.js dan kunci program tidak memakainya.
+const stub = 'data:text/javascript,export const DataUtils = { toHalfFloat: Number };';
+register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, next) => s === 'three' ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(s, c);`));
 const { useVat } = await import('../../game/src/render3d/vat.js');
 const key = (count, faces) => useVat({}, { vat: {}, face: { count, faces } }).customProgramCacheKey();
 assert.notEqual(key(783, 16), key(782, 16)); assert.notEqual(key(783, 16), key(783, 17)); assert.equal(key(783, 16), key(783, 16));

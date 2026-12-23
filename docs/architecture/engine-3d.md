@@ -57,7 +57,7 @@ Yang terbukti paling berpengaruh di GPU acuan, dengan prajurit sementara:
 - Bayangan memakai model satu LOD lebih sederhana.
 - LOD2 dan bayangan membaca satu frame VAT, tanpa penghalusan.
 
-Hasil Slice 1 dengan prajurit sementara (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23, program lain ditutup):
+Hasil Slice 1 dengan prajurit sementara (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23, beban CPU dari program lain sekitar 40% sebelum diukur):
 
 | Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU |
 | --- | --- | --- | --- | --- |
@@ -65,7 +65,7 @@ Hasil Slice 1 dengan prajurit sementara (FirePro M4150, Chrome 159, 1902×984, 4
 | Tengah | 59,9 | 2 | 8,2 ms | 13,8 ms |
 | Dekat, di tengah barisan | 60,1 | 0 | 11,3 ms | 17,0 ms |
 
-Ruangnya tipis: saat program lain memakai CPU, adegan yang sama turun ke 46–59 FPS.
+Ruangnya tipis: pada pengukuran lain di hari yang sama, saat beban CPU lebih berat, adegan yang sama turun sampai 46 FPS (sekali 22 FPS).
 
 `npm run bench:3d` mencetak dua angka: `kerja` (CPU dan GPU, ikut naik bila program lain sibuk) dan `GPU` (lebih tahan gangguan). Tutup program lain sebelum menyimpulkan FPS.
 

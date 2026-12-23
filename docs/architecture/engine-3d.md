@@ -11,7 +11,7 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
 | `crates/mandala-sim/src/combat/` | `duel` (jam dan keadaan duel), `fight` (pasangan, dadu, akibat), `army` (unit, taktik, kabur), `formulas`, `morale`, `events` (kejadian gore), `setup` (angka dari JavaScript) |
 | ○ `crates/mandala-sim/src/campaign_sim/` | Peta kontinu, AP, Zone of Control, ekonomi (Slice 4) |
-| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
+| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `pacer.js` (penjaga kelancaran), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
 | `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
 | `tools/blender/` | `face_gen.py` (wajah), `armor_gen.py` (badan, zirah, senjata), `rig.py` (tulang, gerak), `textures.py`, `figures3d.py` (tokoh), `build_soldiers.py` (ekspor) |
 | `tests/sim3d/` | Tes hasil WebAssembly dan jembatan di Node |
@@ -95,14 +95,16 @@ Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×9
 | Tengah | 60,1 | 0 | 5,7 ms | 10,0 ms | 60,1, 9,0 ms |
 | Dekat, di tengah barisan | 59,9 | 1 | 9,9 ms | 15,8 ms | 58,9, 12,0 ms |
 
-Hasil Slice 3, laga penuh dengan gore Penuh sesudah 70 detik bentrokan (alat yang sama, 2026-12-24):
+Hasil Slice 3 dengan gore Penuh sesudah 70 detik bentrokan (alat yang sama, 2026-12-24), diukur langsung setelah Slice 2 pada saat yang sama:
 
-| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU |
-| --- | --- | --- | --- | --- |
-| Jauh | 60,1 | 0 | 4,6 ms | 7,4 ms |
-| Tengah | 60,1 | 0 | 5,8 ms | 8,7 ms |
-| Dekat, di tengah barisan | 60,1 | 0 | 8,8 ms | 13,1 ms |
-| Laga, tepat di garis tempur | 60,1 | 0 | 9,8 ms | 12,9 ms |
+| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU | Slice 2: FPS, GPU |
+| --- | --- | --- | --- | --- | --- |
+| Jauh | 60,1 | 0 | 4,8 ms | 9,6 ms | 60,1, 3,4 ms |
+| Tengah | 59,7 | 2 | 5,9 ms | 11,3 ms | 60,1, 5,5 ms |
+| Dekat, di tengah barisan | 60,1 | 0 | 9,9 ms | 15,3 ms | 58,9, 9,6 ms |
+| Laga, tepat di garis tempur | 60,1 | 0 | 9,6 ms | 15,3 ms | belum ada |
+
+Angkanya berubah menurut panas laptop dan program lain: pada malam yang sama adegan laga terukur antara 55 dan 60 FPS. Karena itu ada **penjaga kelancaran** (`pacer.js`): bila ada frame terlambat, jatah LOD1 turun bertahap dari 500 sampai paling sedikit 160, lalu naik lagi setelah lama lancar. `rinci=500` di alamat mematikan penjaga, untuk mengukur beban penuh.
 
 Ruang CPU tetap tipis di i7-5600U: pada pengukuran lain di hari yang sama, saat CPU 100% terpakai, adegan dekat turun sampai 44 FPS.
 

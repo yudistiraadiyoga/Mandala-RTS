@@ -9,6 +9,7 @@ import { loadArmies } from './soldier.js';
 import { lineup } from './lineup.js';
 import { runBench } from './bench.js';
 import { Gore } from './gore.js';
+import { Pacer } from './pacer.js';
 import { battlePanel } from './panel.js';
 import { ARMIES3D } from '../battle/setup3d.js';
 import { audio } from '../audio.js';
@@ -58,8 +59,10 @@ function listen(events, eye) {
 }
 
 const viewProj = new THREE.Matrix4(), cost = { sim: 0, draw: 0 };
+const pacer = show ? null : new Pacer(n => bridge.sim.set_lod(14, 55, 48, n), num('rinci', 500));
 function frame(seconds) {
   const { renderer, scene, camera, follow } = stage, t0 = performance.now();
+  if (!q.has('rinci')) pacer?.tick(t0);
   placeCamera(camera); follow(view);
   viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   crowd.update(show ? false : bridge.frame(seconds, viewProj.elements, camera.position));

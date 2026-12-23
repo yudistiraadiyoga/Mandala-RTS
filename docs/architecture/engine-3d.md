@@ -67,8 +67,13 @@ Jumlah LOD0 dan LOD1 dijaga Rust: bila kerumunan di dekat kamera terlalu padat, 
 
 Yang terbukti paling berpengaruh di GPU acuan, dengan prajurit sementara:
 
-- Biaya terbesar adalah mewarnai piksel, bukan jumlah segitiga. `MeshStandardMaterial` pada tanah seluas layar saja memakan 7–8 ms; `MeshLambertMaterial` sekitar separuhnya. PBR penuh hanya untuk LOD0.
+- Biaya terbesar adalah mewarnai piksel, bukan jumlah segitiga. `MeshStandardMaterial` pada tanah seluas layar saja memakan 7–8 ms; `MeshLambertMaterial` sekitar separuhnya. LOD0 memakai kilap Blinn-Phong yang mengikuti kekasaran dan logam tiap bahan (`surface.js`); PBR penuh hanya untuk potret, karena di medan perang 4–5 ms lebih mahal.
 - Prajurit ditulis dari yang terdekat dan tanah digambar terakhir, supaya piksel yang tertutup tidak diwarnai.
+- **Jangan memakai `flat varying`.** Di Direct3D, ANGLE menirunya dengan geometry shader. Satu kata itu membuat waktu GPU 2–3 kali lipat (75 menjadi 35 ms di adegan dekat).
+- Segitiga diurutkan ulang saat memuat (`mesh-order.js`), supaya titik yang sudah dihitung dipakai lagi. Adegan dekat turun dari 18 menjadi 13 ms.
+- LOD0 mengisi kedalaman lebih dulu, karena zirah, kain, dan badan bertumpuk (30 menjadi 22 ms).
+- `scene.environment` tidak dipakai di medan perang: material Lambert pada tanah dan LOD jauh ikut menghitungnya.
+- Bayangan membaca dua contoh per piksel, bukan lima bawaan Three.js.
 - Bayangan memakai model satu LOD lebih sederhana.
 - LOD2 dan bayangan membaca satu frame VAT, tanpa penghalusan.
 

@@ -16,6 +16,15 @@ function shadowOf(mesh, model) {
   return s;
 }
 
+// Isi kedalaman dulu untuk LOD0. Zirah, kain, badan, dan senjata bertumpuk, jadi tanpa ini piksel PBR yang mahal diwarnai berkali-kali.
+function depthOf(mesh, model) {
+  const m = new THREE.MeshBasicMaterial({ colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  const s = new THREE.InstancedMesh(mesh.geometry, useVat(m, model, { smooth: true, more: lookOnly }), 0);
+  s.instanceMatrix = mesh.instanceMatrix; s.frustumCulled = false; s.renderOrder = -1;
+  return s;
+}
+const lookOnly = shader => { shader.vertexShader = 'attribute vec2 look;\n' + shader.vertexShader; }; lookOnly.key = 'kedalaman';
+
 export class Crowd extends THREE.Group {
   // kinds: hasil loadArmies(). shadows: LOD paling jauh yang ikut membuat bayangan (-1 = tanpa bayangan).
   constructor(bridge, kinds, { shadows = 1 } = {}) {
@@ -24,8 +33,8 @@ export class Crowd extends THREE.Group {
     this.groups = kinds.flatMap(({ lods, skin }, kind) => lods.map((model, lod) => {
       const k = kind * lods.length + lod, { geometry } = model;
       const attr = (view, size) => { const a = new THREE.InstancedBufferAttribute(view[k], size); a.setUsage(THREE.DynamicDrawUsage); return a; };
-      // Pantulan PBR hanya terlihat dari dekat; LOD jauh memakai pencahayaan difus yang jauh lebih murah per piksel.
-      const surface = lod === 0 ? new THREE.MeshStandardMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true });
+      // Kilap dan pantulan hanya terlihat dari dekat; LOD jauh memakai pencahayaan difus yang jauh lebih murah per piksel.
+      const surface = lod === 0 ? new THREE.MeshPhongMaterial({ vertexColors: true }) : new THREE.MeshLambertMaterial({ vertexColors: true });
       const mesh = new THREE.InstancedMesh(geometry, useVat(surface, model, { smooth: lod < 2, more: dress(skin, { rich: lod === 0 }) }), 0);
       mesh.instanceMatrix = attr(bridge.matrix, 16);
       geometry.setAttribute('anim', attr(bridge.anim, 4)); geometry.setAttribute('look', attr(bridge.look, 2));
@@ -33,6 +42,7 @@ export class Crowd extends THREE.Group {
       mesh.frustumCulled = false; // simulasi sudah membuang yang di luar pandangan
       this.add(mesh);
       if (lod <= shadows) this.add(mesh.shadow = shadowOf(mesh, lods[Math.min(lod + 1, lods.length - 1)]));
+      if (lod === 0) this.add(mesh.depth = depthOf(mesh, model));
       return mesh;
     }));
   }
@@ -42,7 +52,7 @@ export class Crowd extends THREE.Group {
     const { count, matrix, anim, look } = this.bridge;
     this.groups.forEach((mesh, k) => {
       const n = mesh.count = count[k]; mesh.visible = n > 0;
-      if (mesh.shadow) { mesh.shadow.count = n; mesh.shadow.visible = n > 0; }
+      for (const m of [mesh.shadow, mesh.depth]) if (m) { m.count = n; m.visible = n > 0; }
       for (const [a, view] of [[mesh.instanceMatrix, matrix], [mesh.geometry.attributes.anim, anim], [mesh.geometry.attributes.look, look]]) {
         if (moved) a.array = view[k];
         a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; }

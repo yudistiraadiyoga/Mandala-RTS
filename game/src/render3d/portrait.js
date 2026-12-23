@@ -2,7 +2,7 @@
 // lalu hasilnya disalin ke <canvas> biasa, karena browser membatasi jumlah konteks WebGL.
 // Dimuat lewat import() dari game/src/ui/portrait-ui.js, jadi game 2.5D tetap jalan tanpa bagian 3D.
 import * as THREE from 'three';
-import { arrayTexture, dress, readStrip } from './surface.js';
+import { arrayTexture, detailTexture, dress, readStrip } from './surface.js';
 import { loadGlb, plainGeometry, shapeOf, smoothNormals, stripUrl } from './soldier.js';
 
 const FACE_PX = 512, FPS = 24, NECK = new THREE.Vector3(0, 1.5, 0), EXPR = ['blink', 'shout', 'pain', 'panic', 'dead'];
@@ -26,7 +26,7 @@ function stage() {
 async function loadFaction(name) {
   const [gltf, info, faces, mats, detail] = await Promise.all([loadGlb(name + '-potret'), fetch(stripUrl(name + '-potret').replace(/webp$/, 'json')).then(r => r.json()), readStrip(stripUrl(name + '-potret'), FACE_PX), readStrip(stripUrl('bahan-warna'), 256, FACE_PX), readStrip(stripUrl('bahan-detail'), 256)]);
   const mesh = n => gltf.scene.getObjectByName(n), keys = Object.keys(info);
-  return { info, keys, mesh, color: arrayTexture([faces, mats], FACE_PX, true), detail: arrayTexture([detail], 256, false), parts: new Map(), built: new Map() };
+  return { info, keys, mesh, color: arrayTexture([faces, mats], FACE_PX, true), detail: detailTexture(detail), parts: new Map(), built: new Map() };
 }
 
 // Panel digambar ulang setiap kali ada perubahan, jadi model tiap tokoh disimpan dan dipakai bersama oleh semua kanvasnya.

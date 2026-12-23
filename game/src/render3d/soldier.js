@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { FRAMES, bakeFaces, bakeVat, dataTexture } from './vat.js';
-import { SIZE, arrayTexture, readStrip } from './surface.js';
+import { reorder } from './mesh-order.js';
+import { SIZE, arrayTexture, detailTexture, readStrip } from './surface.js';
 
 export const CLIPS = ['idle', 'walk', 'fight'], EXPRESSIONS = ['focus', 'shout', 'pain', 'panic', 'dead']; // urutan sama dengan enum di Rust
 const MODELS = new URL('../../assets/models/', import.meta.url).href;
@@ -48,7 +49,7 @@ export function plainGeometry(...parts) {
   const c = make('color', 3, p => p.attributes.color); for (let i = 0; i < c.length; i++) c[i] = c[i] ** 2.2;
   if (parts[0].attributes.skinIndex) { make('skinIndex', 4, p => p.attributes.skinIndex); make('skinWeight', 4, p => p.attributes.skinWeight); }
   let base = 0; for (const p of parts) { for (const i of p.index.array) index.push(base + i); base += p.attributes.position.count; }
-  g.setIndex(index); return g;
+  g.setIndex(reorder(index)); return g;
 }
 
 // Matriks tulang untuk setiap frame setiap klip, menurut CLIPS.
@@ -82,7 +83,7 @@ async function loadSoldier(name) {
 // kinds: [{ model, color }] satu per jenis model, urut menurut pihak di simulasi.
 export async function loadArmies(kinds) {
   const [models, faces, color, detail] = await Promise.all([Promise.all(kinds.map(k => loadSoldier(k.model))), Promise.all(kinds.map(k => readStrip(stripUrl(k.model + '-wajah'), SIZE))), readStrip(stripUrl('bahan-warna'), SIZE), readStrip(stripUrl('bahan-detail'), SIZE)]);
-  const layers = arrayTexture([...faces, color], SIZE, true), rough = arrayTexture([detail], SIZE, false), matFrom = models.reduce((n, m) => n + m.faces, 0);
+  const layers = arrayTexture([...faces, color], SIZE, true), rough = detailTexture(detail), matFrom = models.reduce((n, m) => n + m.faces, 0);
   let from = 0;
   return models.map((m, k) => { const skin = { color: layers, detail: rough, team: new THREE.Color(kinds[k].color), faceFrom: from, faces: m.faces, matFrom }; from += m.faces; return { lods: m.lods, skin }; });
 }

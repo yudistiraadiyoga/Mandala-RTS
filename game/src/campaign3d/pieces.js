@@ -75,14 +75,43 @@ float tinta = step(0.25, fract(vCorak.a + 0.01));
 if (tinta > 0.0) { float k = dot(outgoingLight, vec3(0.3, 0.59, 0.11)); outgoingLight = mix(vec3(0.05, 0.045, 0.045), vec3(0.62, 0.52, 0.36), smoothstep(0.02, 0.5, k)); }
 `;
 
+// Pohon medan laga punya shader sendiri. Lembar daun bertumpuk-tumpuk, jadi pekerjaan per piksel di sini paling mahal di seluruh hutan:
+// warna dan kadar tembus pandang cukup dihitung per titik, lalu tiap piksel daun hanya membaca satu tekstur dan membandingkan satu angka.
+const TREE_V = `
+vWarna = pow(vRupa.rgb, vec3(2.2)); vWarna = mix(vWarna, vWarna * pow(corak.rgb, vec3(2.2)), clamp(vTim, 0.0, 1.0)); if (mod(nasib, 2.0) > 0.5) vWarna = vWarna * 0.08 + 0.014;
+float dekat = distance(vDunia, cameraPosition); if (uv.x < -0.5) dekat = dekat * 0.36 - 2.0; vAda = (dekat - 5.0) / 4.0; // ranting di depan kamera tidak menutupi layar; inti tajuk sudah hilang pada jarak 20-30 meter
+if (lihat.w > 0.0) { // pohon di antara kamera dan titik yang dilihat
+  vec3 garis = lihat.xyz - cameraPosition, q = vDunia - cameraPosition; float maju = dot(q, garis) / dot(garis, garis);
+  if (maju < 0.93) vAda = min(vAda, max(0.10, smoothstep(0.75, 1.1, length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02))) + smoothstep(0.86, 0.93, maju)));
+}
+if (nasib > 1.5) vAda = min(vAda, 0.375);
+`;
+const TREE_F = `
+if (vAda < 1.0) { vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > vAda) discard; }
+vec3 w = vWarna;
+if (vUv2.x > 0.75) { vec2 u = vUv2 - 1.5; float pucuk = texture2D(pola, vUv2 * 0.85 + vCorak.rg).r; if (pucuk < 0.30 + 9.92 * dot(u, u) * dot(u, u)) discard; w *= 0.52 + 0.52 * pucuk; }
+else {
+  vec3 a = abs(vArah); vec2 p = a.y > a.x && a.y > a.z ? vDunia.xz : a.x > a.z ? vDunia.zy : vDunia.xy; bool daun = vUv2.x > -0.5 && vTim > 0.5 && vLapis < 0.5;
+  float halus = daun ? 0.5 * (texture2D(pola, p * 1.3).r + texture2D(pola, p.yx * 2.9 + 0.2).r) : texture2D(pola, p * 0.55).r; w *= 0.62 + 0.52 * halus + 0.34 * texture2D(pola, p * 0.11 + 0.37).r;
+  if (daun) { w *= 0.55 + 0.45 * smoothstep(0.3, 0.6, halus); if (halus < 0.36) discard; }
+}
+diffuseColor.rgb = w;
+`;
+
 export class Stock extends THREE.Group {
-  constructor({ shapes, face }, uniforms, { shadow = true } = {}) {
+  constructor({ shapes, face }, uniforms, { shadow = true, trees = false } = {}) {
     super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4() }, ...uniforms };
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.mat.onBeforeCompile = s => {
-      Object.assign(s.uniforms, this.U); s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V);
+      Object.assign(s.uniforms, this.U);
+      if (trees) {
+        const own = 'varying vec3 vWarna; varying float vAda;';
+        s.vertexShader = own + 'uniform vec4 lihat;' + HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V + TREE_V); s.fragmentShader = own + HEAD_F + s.fragmentShader.replace('#include <color_fragment>', TREE_F); return;
+      }
+      s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V);
       s.fragmentShader = HEAD_F + s.fragmentShader.replace('#include <color_fragment>', COLOR_F).replace('#include <opaque_fragment>', LIGHT_F + '#include <opaque_fragment>');
     };
+    this.mat.customProgramCacheKey = () => trees ? 'pohon' : 'benda';
     this.matrixAutoUpdate = false;
   }
   begin() { for (const k in this.sets) this.sets[k].count = 0; }

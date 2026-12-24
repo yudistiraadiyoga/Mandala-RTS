@@ -8,7 +8,7 @@ import { UNIT, WALL_HIGH, mx, mz, yawOf } from '../render3d/field.js';
 
 const CHAR = 128, SEE = 256; // bendera `face` di Stock.put
 const LEAF = { leaf: ['#5d7a32', '#6f8a3a', '#4f6b2c'], palm: ['#6f9238', '#7fa044', '#86a24c'], pine: ['#38512f', '#446036', '#30472c'], bush: ['#6b7d3c', '#7b8646', '#59702f'] };
-const TREE = { leaf: ['pohon_rimbun', 8.2], palm: ['pohon_1', 8.6], pine: ['pohon_cemara', 9.6], bush: ['semak', 1.7] }, SHEER = new Set(['pohon_rimbun', 'pohon_cemara']); // punya bentuk jarang untuk pohon yang sedang tembus pandang
+const TREE = { leaf: ['pohon_rimbun', 8.2], palm: ['pohon_1', 8.6], pine: ['pohon_cemara', 9.6], bush: ['semak', 1.7] }, FAR = 80, SHEER = new Set(['pohon_rimbun', 'pohon_cemara']); // SHEER punya bentuk jarang untuk pohon yang sedang tembus pandang
 
 // Bentuk kecil yang tidak ada di peta.glb. Lapis 0 (`rupa.a` = 40) = warna biasa.
 function boxes(list) {
@@ -54,6 +54,7 @@ const extra = () => ({
   pendobrak: boxes([[0, 1.0, 0.5, 0.42, 0.42, 6.2, '#6b4526'], [0, 1.0, 3.7, 0.5, 0.5, 0.35, '#5c5d60'], [-1.0, 0.55, 0, 0.16, 0.2, 4.4, DARK], [1.0, 0.55, 0, 0.16, 0.2, 4.4, DARK], ...[-1, 1].flatMap(x => [-1.8, 1.8].flatMap(z => [[x, 1.4, z, 0.14, 1.9, 0.14, WOOD], [x * 1.12, 0.42, z, 0.12, 0.84, 0.84, '#5d4023']])), [-0.62, 2.55, 0, 1.5, 0.08, 4.9, '#6a5238', 0, 0.55], [0.62, 2.55, 0, 1.5, 0.08, 4.9, '#6a5238', 0, -0.55]]),
   batu: boulder(),
   pohon_rimbun: tree(3, { ...BROAD, cards: 72, core: CROWN.map(([x, y, z, r]) => [x, y, z, r * 0.8]) }), pohon_rimbun_tipis: tree(3, { ...BROAD, cards: 26 }),
+  pohon_rimbun_jauh: tree(3, { ...BROAD, size: 0.15, cards: 42, core: CROWN.map(([x, y, z, r]) => [x, y, z, r * 0.82]) }), pohon_cemara_jauh: tree(4, { ...PINE, size: 0.125, cards: 46, core: [[0, 0.56, 0, 0.19, 0.84]] }), // lebih jauh dari FAR
   pohon_cemara: tree(4, { ...PINE, cards: 84, core: [[0, 0.56, 0, 0.19, 0.84]] }), pohon_cemara_tipis: tree(4, { ...PINE, cards: 34 }),
   semak: tree(5, { cards: 34, size: 0.3, place: crown([[0, 0.3, 0, 0.42], [0.35, 0.22, 0.1, 0.3], [-0.3, 0.2, -0.14, 0.32]]) }),
 });
@@ -64,7 +65,7 @@ export class Things extends THREE.Group {
     super(); this.T = T; this.statics = statics; this.height = height; this.color = tint(color); this.style = T.culture;
     pieces.shapes.batu ||= Object.assign(pieces.shapes, extra()).batu;
     this.box = n => size(pieces.shapes[n].boundingBox); this.seen = { value: new THREE.Vector4() }; const U = v => ({ rinci: { value: v }, pola: { value: grain }, lihat: this.seen });
-    this.trees = new Stock(pieces, U(2)); this.town = new Stock(pieces, U(1)); this.mobile = new Stock(pieces, U(1)); this.add(this.trees, this.town, this.mobile); this.matrixAutoUpdate = false;
+    this.trees = new Stock(pieces, U(2), { trees: true }); this.town = new Stock(pieces, U(1)); this.mobile = new Stock(pieces, U(1)); this.add(this.trees, this.town, this.mobile); this.matrixAutoUpdate = false;
     for (const s of [this.trees, this.town, this.mobile]) s.mat.shadowSide = THREE.FrontSide;
     this.land = statics.filter(s => /^(tree|rock)\|/.test(s.key)); this.key = '';
   }
@@ -74,7 +75,7 @@ export class Things extends THREE.Group {
     for (const s of [...this.land].sort((a, b) => far(a) - far(b))) {
       const x = mx(s.x), z = mz(s.y), [kind, a, v] = s.key.split('|'), seed = Math.abs(Math.sin(s.x * 12.9 + s.y * 78.2) * 43758.5) % 1, turn = seed * 6.283;
       if (kind === 'rock') { const r = +a / UNIT; S.put('batu', x, this.height(x, z) - r * 0.12, z, turn, r, tint('#8a8377'), 0, r * (0.7 + seed * 0.4)); continue; }
-      const [shape, tall] = TREE[a], k = tall * (0.78 + 0.44 * seed), leaf = tint(LEAF[a][+v % 3]); const see = s.to < 0.9; S.put(see && SHEER.has(shape) ? shape + '_tipis' : shape, x, this.height(x, z) - 0.1, z, turn, k, leaf, see ? SEE : 0, k * (a === 'bush' ? 0.8 : 1));
+      const [shape, tall] = TREE[a], k = tall * (0.78 + 0.44 * seed), leaf = tint(LEAF[a][+v % 3]); const see = s.to < 0.9; S.put(SHEER.has(shape) ? shape + (see ? '_tipis' : far(s) + eye.y * eye.y > FAR * FAR ? '_jauh' : '') : shape, x, this.height(x, z) - 0.1, z, turn, k, leaf, see ? SEE : 0, k * (a === 'bush' ? 0.8 : 1));
     }
     S.end();
   }

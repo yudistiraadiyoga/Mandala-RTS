@@ -25,7 +25,7 @@ if (q.has('bench')) {
   const gl = view.scene.renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), dbg = gl.getExtension('WEBGL_debug_renderer_info'), ready = performance.now() - t0;
   const mid = list => { const s = [...list].sort((x, y) => x - y); return s.length ? { median: +s[s.length >> 1].toFixed(2), p95: +s[Math.floor(s.length * 0.95)].toFixed(2) } : null; }, wait = f => new Promise(r => { let k = 0; const go = () => ++k > f ? r() : requestAnimationFrame(go); requestAnimationFrame(go); });
   const parts = {}, clock = (o, name, key) => { const f = o[name].bind(o); o[name] = (...x) => { const t = performance.now(), r = f(...x); (parts[key] ||= { now: 0, all: [] }).now += performance.now() - t; return r; }; };
-  clock(view, 'frame', 'kerja'); clock(S, 'step', 'aturan'); clock(kit.bridge, 'step', 'panggung'); clock(kit.bridge, 'frame', 'susun'); clock(view.scene.renderer, 'render', 'gambar'); clock(view.scene.crowd, 'update', 'unggah');
+  clock(view, 'frame', 'kerja'); clock(S, 'step', 'aturan'); clock(kit.bridge, 'run', 'panggung'); clock(kit.bridge, 'frame', 'susun'); clock(view.scene.renderer, 'render', 'gambar'); clock(view.scene.crowd, 'update', 'unggah');
   const measure = async () => {
     await wait(90); const gaps = [], gpu = [], pending = []; let last = 0; for (const k in parts) parts[k].all.length = 0;
     const plain = view.scene.renderer.render; view.scene.renderer.render = (...x) => { const query = timer && gl.createQuery(); if (query) gl.beginQuery(timer.TIME_ELAPSED_EXT, query); plain(...x); if (query) { gl.endQuery(timer.TIME_ELAPSED_EXT); pending.push(query); } };

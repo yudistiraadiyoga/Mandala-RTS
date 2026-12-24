@@ -10,6 +10,40 @@ import { FIELD_D, FIELD_W, RIVER, UNIT, heightAt, mx, mz } from '../render3d/fie
 const GS = 1.5; // piksel lukisan per satuan dunia: 9 piksel per meter
 export const STAIN = { w: FIELD_W + 14, d: FIELD_D + 14, px: 4096 };
 
+// Tanah menutup sebagian besar layar, jadi hitungan per pikselnya dibuat sesedikit mungkin: cahaya langit dan matahari dihitung per titik
+// petak (jaraknya kurang dari 1 meter, hasilnya sama di mata), dan butirnya tiga ambilan tekstur. Bayangan, kabut, dan warna akhir tetap milik Three.js.
+const SOIL_V = `varying vec3 vLangit, vSurya; varying float vCuram;
+struct DirectionalLight { vec3 direction; vec3 color; }; struct HemisphereLight { vec3 direction; vec3 skyColor; vec3 groundColor; };
+uniform DirectionalLight directionalLights[NUM_DIR_LIGHTS]; uniform HemisphereLight hemisphereLights[NUM_HEMI_LIGHTS];
+`;
+const LIT_V = `vec3 arah = normalize(transformedNormal); vCuram = 1.0 - normalize(normal).y;
+  vLangit = RECIPROCAL_PI * mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, 0.5 + 0.5 * dot(arah, hemisphereLights[0].direction));
+  vSurya = RECIPROCAL_PI * max(0.0, dot(arah, directionalLights[0].direction)) * directionalLights[0].color;`;
+const SOIL_F = `
+#include <common>
+#include <fog_pars_fragment>
+#include <lights_pars_begin>
+#include <shadowmap_pars_fragment>
+uniform sampler2D lukisan, butir; uniform float basahTanah; uniform vec3 rata; varying vec3 vLangit, vSurya; varying float vCuram;
+void main() {
+  vec2 petaUv = vec2(vTanah.x / ${FIELD_W.toFixed(4)} + 0.5, vTanah.y / ${FIELD_D.toFixed(4)} + 0.5), tepi = abs(petaUv - 0.5);
+  vec3 warnaTanah = mix(texture2D(lukisan, petaUv).rgb, rata, smoothstep(0.485, 0.5, max(tepi.x, tepi.y)));
+  // Rumput dan kerikil: tiga ukuran butir, yang terhalus hanya terbaca dari dekat.
+  vec3 g = vec3(texture2D(butir, mat2(0.80, 0.60, -0.60, 0.80) * vTanah * 0.031).r, texture2D(butir, mat2(0.36, 0.93, -0.93, 0.36) * vTanah * 0.21).r, texture2D(butir, mat2(-0.71, 0.70, -0.70, -0.71) * vTanah * 1.7).r) * vec3(0.72, 0.60, 0.74) + vec3(0.14, 0.20, 0.13);
+  warnaTanah *= 0.10 + dot(g, vec3(0.30, 0.36, 0.40));
+  warnaTanah = mix(warnaTanah, vec3(0.20, 0.165, 0.12) * (0.6 + 0.8 * g.y), smoothstep(0.10, 0.32, vCuram + (g.y - 0.5) * 0.08) * 0.8);
+  vec4 diffuseColor = vec4(warnaTanah * (1.0 - 0.30 * basahTanah * (0.6 + 0.4 * g.x)), 1.0);
+  #include <color_fragment>
+  float terang = 1.0;
+  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+  if (receiveShadow) terang = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowIntensity, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);
+  #endif
+  gl_FragColor = vec4(diffuseColor.rgb * (vLangit + vSurya * terang), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
 export class Land extends THREE.Group {
   constructor(T, grid, blood) {
     super(); this.T = T; this.grid = grid;
@@ -29,18 +63,8 @@ export class Land extends THREE.Group {
     const mat = this.soil = new THREE.MeshLambertMaterial(), m = new THREE.Mesh(g, mat);
     bloody(mat, blood, STAIN, s => {
       Object.assign(s.uniforms, { lukisan: { value: map }, butir: { value: grain }, basahTanah: this.wet, rata: { value: mean } });
-      s.vertexShader = 'varying vec3 vTegak;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTegak = normal;');
-      s.fragmentShader = 'uniform sampler2D lukisan, butir; uniform float basahTanah; uniform vec3 rata; varying vec3 vTegak;\n' + s.fragmentShader.replace('#include <color_fragment>', `
-        vec2 petaUv = vec2(vTanah.x / ${FIELD_W.toFixed(4)} + 0.5, vTanah.y / ${FIELD_D.toFixed(4)} + 0.5), tepi = abs(petaUv - 0.5);
-        vec3 warnaTanah = mix(texture2D(lukisan, petaUv).rgb, rata, smoothstep(0.485, 0.5, max(tepi.x, tepi.y)));
-        // Rumput dan kerikil: tiga ukuran butir, yang terhalus hanya terbaca dari dekat.
-        vec2 q1 = mat2(0.80, 0.60, -0.60, 0.80) * vTanah, q2 = mat2(0.36, 0.93, -0.93, 0.36) * vTanah, q3 = mat2(-0.71, 0.70, -0.70, -0.71) * vTanah;
-        float g1 = 0.5 * (texture2D(butir, q1 * 0.021).r + texture2D(butir, q3 * 0.047).r), g2 = 0.5 * (texture2D(butir, q2 * 0.29).r + texture2D(butir, q1 * 0.137).r), g3 = 0.5 * (texture2D(butir, q3 * 1.3).r + texture2D(butir, q2 * 2.3).r);
-        warnaTanah *= 0.10 + 0.30 * g1 + 0.36 * g2 + 0.40 * g3;
-        float curam = 1.0 - normalize(vTegak).y; warnaTanah = mix(warnaTanah, vec3(0.20, 0.165, 0.12) * (0.6 + 0.8 * g2), smoothstep(0.10, 0.32, curam + (g2 - 0.5) * 0.08) * 0.8);
-        warnaTanah *= 1.0 - 0.30 * basahTanah * (0.6 + 0.4 * g1);
-        diffuseColor.rgb = warnaTanah;
-        #include <color_fragment>`);
+      s.vertexShader = SOIL_V + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + LIT_V);
+      s.fragmentShader = SOIL_F;
     });
     mat.customProgramCacheKey = () => 'tanah-laga';
     m.receiveShadow = true; m.renderOrder = 10; m.matrixAutoUpdate = false; m.frustumCulled = false; return m;

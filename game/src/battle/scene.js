@@ -93,19 +93,20 @@ export class Scene {
     for (const s of this.statics) if (s.stair) s.hide = s.part.down;
   }
   // Trees and houses turn see-through while men stand among or behind them.
-  fade() {
-    for (const s of this.statics) {
+  // Looks at statics[from..to) only, so that a caller can spread one round over several frames.
+  fade(from = 0, to = this.statics.length) {
+    const units = this.sim.units.filter(u => u.state !== 'gone').map(u => ({ u, c: Math.cos(u.a), n: Math.sin(u.a) }));
+    for (let i = from; i < Math.min(to, this.statics.length); i++) {
+      const s = this.statics[i];
       if (s.cover) { // walls and gatehouses: only for men right behind them (north), as deep as the picture reaches
         const [w, deep] = s.cover; s.to = 1;
-        for (const u of this.sim.units) { if (u.state === 'gone') continue; const c = Math.abs(Math.cos(u.a)), n = Math.abs(Math.sin(u.a)), hx = (u.d * c + u.w * n) / 2, hy = (u.d * n + u.w * c) / 2; if (Math.abs(u.x - s.x) < hx + w && u.y - hy < s.y - 4 && u.y + hy > s.y - deep) { s.to = 0.62; break; } }
+        for (const o of units) { const u = o.u, c = Math.abs(o.c), n = Math.abs(o.n), hx = (u.d * c + u.w * n) / 2, hy = (u.d * n + u.w * c) / 2; if (Math.abs(u.x - s.x) < hx + w && u.y - hy < s.y - 4 && u.y + hy > s.y - deep) { s.to = 0.62; break; } }
         continue;
       }
       if (!s.r) continue; s.to = 1;
       const y = s.y - s.r * 0.8;
-      for (const u of this.sim.units) {
-        if (u.state === 'gone') continue;
+      for (const { u, c, n } of units) {
         const dx = s.x - u.x, dy = y - u.y, R = s.r + 8; if (Math.abs(dx) > 260 || Math.abs(dy) > 260) continue;
-        const c = Math.cos(u.a), n = Math.sin(u.a);
         if (Math.abs(dx * c + dy * n) < u.d / 2 + R && Math.abs(dy * c - dx * n) < u.w / 2 + R) { s.to = 0.42; break; }
       }
     }

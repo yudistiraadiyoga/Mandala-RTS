@@ -1,4 +1,5 @@
 // Main menu, faction selection, custom battle setup, load screen and help.
+import { mapChoice, setMapChoice } from './map3d-ui.js';
 import { T, L, LANG, setLang, NUM_LOCALE } from '../i18n/index.js';
 import { FIGURES } from '../data/figures.js';
 import { figTitle } from '../core/figures.js';
@@ -129,6 +130,7 @@ export class MainMenu {
           el('span', { class: 'grow' }),
           el('span', { class: 'dim' }, T("Tingkat kesulitan")),
           el('div', { class: 'seg' }, ...diffs.map(([k, t]) => el('button', { class: diff === k ? 'on' : '', onclick: () => { diff = k; render(); } }, t))),
+          el('span', { class: 'dim' }, T('Peta')), el('div', { class: 'seg' }, ...[['3d', '3D'], ['2.5d', '2.5D']].map(([k, t]) => el('button', { class: mapChoice() === k ? 'on' : '', title: k === '3d' ? T('Daratan Asia 3D: pasukan bergerak bebas dengan Action Points.') : T('Peta lukisan per provinsi, untuk komputer yang lebih lama.'), onclick: () => { setMapChoice(k); render(); } }, t))),
           el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff); } }, T("Mulai sebagai {0}", F.name)),
           el('div', { class: 'note' }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff])));
       if (this.spoken !== cur) { this.spoken = cur; audio.say(`${F.name}. ${F.intro}`, { interrupt: true }); }

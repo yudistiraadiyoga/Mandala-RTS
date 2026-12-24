@@ -10,7 +10,8 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | --- | --- |
 | `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
 | `crates/mandala-sim/src/combat/` | `duel` (jam dan keadaan duel), `fight` (pasangan, dadu, akibat), `army` (unit, taktik, kabur), `formulas`, `morale`, `events` (kejadian gore), `setup` (angka dari JavaScript) |
-| ○ `crates/mandala-sim/src/campaign_sim/` | Peta kontinu, AP, Zone of Control, ekonomi (Slice 4) |
+| `crates/mandala-sim/src/campaign_sim/` | `terrain` dan `noise` (daratan), `movement` (AP, Zone of Control), `roads`, `sites`, `fog`, `textures`, `rules` (populasi, pengepungan, diplomasi, politik). Pintunya `wasm_map.rs` |
+| `game/src/campaign3d/` | `engine.js` (memuat Rust), `view3d.js` (pengganti `MapView`), `land.js` dan `ground.js` (daratan), `trees.js`, `town.js`, `pieces.js` (miniatur), `air.js`, `lanes.js` |
 | `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `pacer.js` (penjaga kelancaran), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
 | `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
 | `tools/blender/` | `face_gen.py` (wajah), `armor_gen.py` (badan, zirah, senjata), `rig.py` (tulang, gerak), `textures.py`, `figures3d.py` (tokoh), `build_soldiers.py` (ekspor) |
@@ -42,6 +43,15 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 - **Gore hanya tampilan.** Sidik jari laga sama pada tingkat Off, Sedang, dan Penuh. Noda tanah dicap ke satu tekstur 2048×1024, jadi biayanya tetap berapa pun jumlahnya. Tetes darah dan benda lepas memakai cincin berukuran tetap.
 - **Mencoba laga:** `3d.html?units=20&men=100,100&taktik=supit,samurai&gore=penuh&laju=0.25`. Taktik Majapahit: `supit`, `garuda`, `tulughma`; Ashikaga: `samurai`, `tulughma`.
 - **Belum ada di 3D:** panglima, kavaleri, pemanah, gajah, dan meriam (Slice 5). Karena itu bonus Tulughma dan bonus penuh Garuda belum bisa tercapai; gerak barisannya sudah.
+
+## Peta kampanye
+
+- **Keadaan permainan tetap di `game/src/core/`.** Rust menyimpan peta yang tidak berubah dan menjawab pertanyaan lewat `core/geo.js`, jadi simpanan tidak memuat isi Rust.
+- **Rumus kampanye** ada di `core/formulas.js` dan `rules.rs`. Angkanya dikirim dari `game/src/data/` lewat `weights()`; urutannya harus sama di kedua berkas. `test_rules.mjs` membandingkan hasilnya.
+- **Daratan dilukis sekali** ke petak clipmap (`ground.js`), lalu disalin tiap frame. Laut, kabut, dan batas wilayah tetap dihitung per frame.
+- **Bayangan dua contoh** (`render3d/shadow.js`) dipakai peta dan pertempuran.
+- **Mengukur:** `node tools/bench-3d.mjs --peta`. Hasil 2026-12-24 di FirePro M4150, 1902×984: keenam sudut uji 59,7–60,1 FPS, GPU 5,4–8,1 ms.
+- **Tes antarmuka:** `python tests/ui/ui_peta3d.py`.
 
 ## Model prajurit
 

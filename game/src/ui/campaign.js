@@ -31,15 +31,18 @@ import * as A from '../core/agents.js';
 import * as PO from '../core/politics.js';
 import { popCap, popGrowth, realmPop, classOf } from '../core/population.js';
 import { POP, CLASSES } from '../data/population.js';
+import { inCity, together } from '../core/geo.js';
+import { orderAt, apBar, raidButtons, nodeList, nodeTip, planTip } from './map3d-ui.js';
 
 
 export class CampaignUI {
-  constructor(root, state, app) {
-    this.root = root; this.state = state; this.app = app;
+  // `engine`: hasil loadMap3D() untuk peta 3D, atau null untuk peta 2.5D.
+  constructor(root, state, app, engine = null) {
+    this.root = root; this.state = state; this.app = app; this.stamp = 0;
     this.selProv = null; this.selArmy = null; this.selAgent = null; this.reach = null; this.armySel = new Set(); this.provTab = 'ringkasan';
     this.busy = false; this.alive = true;
     this.build();
-    this.map = new MapView(this.mapCanvas, this);
+    this.map = engine ? new engine.MapView3D(this.mapCanvas, this, engine) : new MapView(this.mapCanvas, this); this.is3d = !!engine;
     const cap = state.factions[state.player].capital;
     if (cap) this.map.centerOn(cap, 0.8, true);
     this.refresh();
@@ -50,7 +53,7 @@ export class CampaignUI {
     setTimeout(() => this.startOfTurn(true), 200);
   }
   music() { audio.playMusic(REGION_MUSIC[FACTIONS[this.me].culture] || 'nusantara', 3); }
-  destroy() { this.alive = false; window.removeEventListener('keydown', this.onKey); this.wrap.remove(); }
+  destroy() { this.alive = false; this.map.destroy?.(); window.removeEventListener('keydown', this.onKey); this.wrap.remove(); }
   get s() { return this.state; }
   get me() { return this.state.player; }
 
@@ -98,6 +101,7 @@ export class CampaignUI {
 
   // ---------------- refresh ----------------
   refresh() {
+    this.stamp++;
     const s = this.s, me = this.me, f = s.factions[me], F = FACTIONS[me];
     const inc = R.factionIncome(s, me);
     const season = seasonOf(s.turn);
@@ -147,20 +151,20 @@ export class CampaignUI {
     if (PROV[pid].wild) { this.selProv = null; this.renderSide(); return; }
     this.selProv = pid; this.selArmy = null; this.selAgent = null; this.reach = null; this.armySel.clear();
     const mine = Object.values(this.s.armies).filter(a => a.prov === pid && a.faction === this.me);
-    if (mine.length === 1 && this.s.provinces[pid].owner !== this.me) { this.selectArmy(mine[0].id); return; }
+    if (!this.is3d && mine.length === 1 && this.s.provinces[pid].owner !== this.me) { this.selectArmy(mine[0].id); return; }
     this.renderSide(); this.renderArmy();
   }
   selectArmy(id) {
     const a = this.s.armies[id]; if (!a) return;
     if (this.selArmy !== id) audio.play('select');
     this.selArmy = id; this.selAgent = null; this.selProv = a.prov; this.armySel.clear();
-    this.reach = a.faction === this.me ? M.reachable(this.s, a) : null;
+    this.reach = a.faction === this.me && !this.is3d ? M.reachable(this.s, a) : null;
     this.renderSide(); this.renderArmy();
   }
   selectAgent(id) {
     const a = this.s.agents[id]; if (!a) return; if (this.selAgent !== id) audio.play('select');
     this.selAgent = id; this.selArmy = null; this.armySel.clear(); this.selProv = a.prov; this.reach = null;
-    if (a.faction === this.me && a.moves > 0) { const w = A.walk(this.s, a); this.reach = Object.fromEntries(Object.keys(w).filter(p => w[p]).map(p => [p, { agent: true, route: [a.prov, p] }])); }
+    if (a.faction === this.me && a.moves > 0 && !this.is3d) { const w = A.walk(this.s, a); this.reach = Object.fromEntries(Object.keys(w).filter(p => w[p]).map(p => [p, { agent: true, route: [a.prov, p] }])); }
     this.renderSide(); this.renderArmy();
   }
   clearSelection() { this.selArmy = null; this.selAgent = null; this.selProv = null; this.reach = null; this.armySel.clear(); this.renderSide(); this.renderArmy(); }
@@ -169,9 +173,10 @@ export class CampaignUI {
     if (!list.length) return;
     const i = list.findIndex(a => a.id === this.selArmy);
     const a = list[(i + 1) % list.length];
-    this.selectArmy(a.id); this.map.centerOn(a.prov);
+    this.selectArmy(a.id); if (this.is3d) this.map.lookAt(a.x, a.y); else this.map.centerOn(a.prov);
   }
-  onHover(pid, army, mouse, agent) {
+  rightClickPoint(t) { return orderAt(this, t); }
+  onHover(pid, army, mouse, agent, node) {
     if (!pid && !army && !agent) { this.tip.classList.add('hidden'); return; }
     const s = this.s;
     let html = '';
@@ -179,7 +184,9 @@ export class CampaignUI {
     else if (army) {
       const F = FACTIONS[army.faction];
       html = T("<b>{0}</b><br>{1} · {2} unit · {3} prajurit", army.general.name, F.name, army.units.length, fmt(army.units.reduce((t, u) => t + u.men, 0)));
-    } else {
+      if (this.is3d && this.selArmy && this.selArmy !== army.id && s.armies[this.selArmy]?.faction === this.me && army.faction !== this.me) html += planTip(this, T('Klik kanan: serang'));
+    } else if (node) html = nodeTip(this, node) + (this.selArmy ? planTip(this, T('Jarak')) : '');
+    else {
       const P = s.provinces[pid], S = PROV[pid];
       if (S.wild) html = T("<b>{0}</b><br>Wilayah liar, tidak bisa dilalui", S.name);
       else {
@@ -188,7 +195,8 @@ export class CampaignUI {
         if (this.map.mode === 'populasi') html += '<br>' + CLASSES.map(k => `${L(POP[k].name)}: ${fmt(P.pop[k])} / ${fmt(popCap(s, pid, k))}`).join('<br>');
         const gov = this.map.mode === 'loyalitas' && P.owner === this.me && PO.governorOf(s, pid); if (gov) html += '<br>' + T('Gubernur {0}: loyalitas {1}', gov.name, Math.round(gov.loyal));
         if (!A.sees(s, this.me, pid)) html += '<br><span class="dim">' + T('Tertutup kabut: pasukan di sini tidak terlihat.') + '</span>';
-        if (this.selAgent) { if (this.reach?.[pid]) html += '<br><span class="pos">' + T('Klik kanan: berjalan ke sini') + '</span>'; }
+        if (this.is3d) { if (this.selAgent || this.selArmy && s.armies[this.selArmy]?.faction === this.me) html += planTip(this, T('Klik kanan: berjalan ke sini')); }
+        else if (this.selAgent) { if (this.reach?.[pid]) html += '<br><span class="pos">' + T('Klik kanan: berjalan ke sini') + '</span>'; }
         else if (this.reach && this.reach[pid]) html += T("<br><span class=\"{0}\">{1}</span>", this.reach[pid].hostile ? 'neg' : 'pos', this.reach[pid].hostile ? T("Klik kanan: serang") : this.reach[pid].sea ? T("Klik kanan: berlayar") : T("Klik kanan: bergerak"));
         else if (this.selArmy && s.armies[this.selArmy]?.faction === this.me) {
           const w = M.needsWarToEnter(s, this.me, pid);
@@ -231,7 +239,7 @@ export class CampaignUI {
   }
 
   // ---------------- sieges ----------------
-  canStorm(a) { return a.faction === this.me && SG.canBesiege(this.s, a, a.prov); }
+  canStorm(a) { return a.faction === this.me && inCity(this.s, a, a.prov) && SG.canBesiege(this.s, a, a.prov); }
   async storm(a) {
     if (a.moves <= 0) { toast(T("Pasukan ini sudah tidak punya langkah giliran ini.")); return; }
     const b = M.battleAt(this.s, a, a.prov); if (!b) return;
@@ -256,7 +264,7 @@ export class CampaignUI {
     if (ours) {
       const rate = SG.workRate(s, pid), works = el('div', { class: 'siege-works' });
       for (const k of GEAR_ORDER) { const G = GEAR[k], full = sg.gear[k] >= G.max, on = sg.build === k; works.append(el('button', { class: on ? 'on' : '', disabled: full ? '' : null, title: `${L(G.name)}: ${L(G.desc)}\n${T("Selesai dalam {0} giliran", Math.max(1, Math.ceil((G.cost - (on ? sg.work : Math.min(sg.work, G.cost))) / rate)))}`, onclick: () => { SG.setWork(s, pid, k); this.refresh(); } }, el('span', { html: uiIcon(G.icon, 22) }), el('span', {}, L(G.name)), el('b', { class: 'num' }, `${sg.gear[k]}/${G.max}`), on ? el('div', { class: 'meter' }, el('i', { style: { width: clamp(sg.work / G.cost * 100, 0, 100) + '%' } })) : null)); }
-      const a = s.armies[this.selArmy]?.prov === pid && this.canStorm(s.armies[this.selArmy]) ? s.armies[this.selArmy] : SG.besiegers(s, pid).sort((x, y) => y.moves - x.moves || R.armyPower(y) - R.armyPower(x))[0];
+      const a = s.armies[this.selArmy] && inCity(s, s.armies[this.selArmy], pid) && this.canStorm(s.armies[this.selArmy]) ? s.armies[this.selArmy] : SG.besiegers(s, pid).sort((x, y) => y.moves - x.moves || R.armyPower(y) - R.armyPower(x))[0];
       box.append(el('div', { class: 'sec' }, T("Alat kepung")), works, el('button', { class: 'btn-primary wide', disabled: a && a.moves > 0 ? null : '', onclick: () => this.storm(a) }, a && a.moves > 0 ? T("Serbu kota") : T("Serbu kota (giliran depan)")), el('div', { class: 'dim' }, T("Kepungan berakhir jika semua pasukan pengepung pergi.")));
     } else {
       if (have.length) box.append(el('div', { class: 'chips' }, ...have.map(k => el('span', { class: 'chip', title: L(GEAR[k].desc), html: uiIcon(GEAR[k].icon, 14) + `${L(GEAR[k].name)} ${sg.gear[k]}` }))));
@@ -295,7 +303,7 @@ export class CampaignUI {
       el('div', { class: 'balance' }, el('span', {}, T("Perkiraan kekuatan kita")), el('div', { class: 'bar' }, el('i', { style: { width: (ratio * 100).toFixed(0) + '%' } })), el('b', {}, ratio > 0.62 ? T("Unggul jauh") : ratio > 0.52 ? T("Sedikit unggul") : ratio > 0.45 ? T("Seimbang") : ratio > 0.35 ? T("Kalah kuat") : T("Sangat berbahaya"))),
     );
     const buttons = [{ text: T("Hasil otomatis"), value: 'auto' }, { text: T("Pimpin langsung"), value: 'manual', primary: true }];
-    const lead = s.armies[b.attacker.armies[0]], fresh = playerAttacking && b.siege && b.walls && lead && (lead.prov !== b.pid || !R.siegeOf(s, b.pid)) && SG.canBesiege(s, lead, b.pid);
+    const lead = s.armies[b.attacker.armies[0]], fresh = playerAttacking && b.siege && b.walls && lead && (!inCity(s, lead, b.pid) || !R.siegeOf(s, b.pid)) && SG.canBesiege(s, lead, b.pid);
     if (b.siege && b.walls) body.append(this.siegeBrief(b)); if (b.sally || b.relief) body.append(el('p', {}, b.sally ? T("Garnisun keluar menyerang pengepung.") : b.rear?.length ? T("Garnisun keluar dan menyerang pengepung dari belakang.") : T("Pasukan bantuan menyerang pengepung.")));
     if (fresh) buttons.unshift({ text: T("Kepung kota"), value: 'siege' });
     if (playerAttacking) buttons.unshift({ text: T("Batal"), value: 'cancel' });
@@ -375,7 +383,7 @@ export class CampaignUI {
         if (side === -1) return M.autoResolve(s, b);
         this.busyEl.classList.add('hidden');
         this.map.playRecorded();
-        this.map.centerOn(b.pid, Math.max(this.map.cam.z, 0.8));
+        if (this.is3d && b.field) this.map.lookAt(b.x, b.y, Math.max(this.map.cam.z, 1.1)); else this.map.centerOn(b.pid, Math.max(this.map.cam.z, 0.8));
         await Promise.race([this.map.waitMoves(), new Promise(r => setTimeout(r, 2500))]);
         // the flow applies the battle itself; tell the AI fight() not to apply again
         const res = await this.battleFlowFromAI(b, side);
@@ -490,12 +498,13 @@ export class CampaignUI {
         P.buildings.tembok ? el('span', { class: 'chip', html: uiIcon('tembok', 14) + WALL_NAMES[P.buildings.tembok] }) : null,
         PROV_REGION[pid] ? el('span', { class: 'chip', title: T('Wilayah rekrutmen'), html: uiIcon('army', 14) + regionName(PROV_REGION[pid]) }) : null)));
     const sbox = this.siegePanel(pid); if (sbox) p.append(sbox);
+    if (this.is3d && (!mine || this.provTab === 'ringkasan')) this.nodeBox = nodeList(this, pid); else this.nodeBox = null;
     if (mine) {
       const tabs = el('div', { class: 'tabs' }, ...[['ringkasan', T("Ringkasan")], ['bangun', T("Bangun")], ['rekrut', T("Rekrut")], ['agen', T('Agen')]].map(([k, t]) => el('button', { class: this.provTab === k ? 'on' : '', onclick: () => { this.provTab = k; this.renderSide(); } }, t)));
       p.append(tabs);
       const body = el('div', { class: 'sp-body' });
       p.append(body);
-      if (this.provTab === 'ringkasan') this.provSummary(body, pid);
+      if (this.provTab === 'ringkasan') { this.provSummary(body, pid); if (this.nodeBox) body.append(this.nodeBox); }
       else if (this.provTab === 'bangun') this.provBuild(body, pid);
       else if (this.provTab === 'agen') hirePanel(this, body, pid);
       else this.provRecruit(body, pid);
@@ -511,7 +520,7 @@ export class CampaignUI {
         body.append(el('div', { class: 'sec' }, T("Wilayah")));
         body.append(el('div', { class: 'kv' }, el('span', {}, T("Budaya")), el('b', {}, CULTURES[P.culture]?.name || '-')));
         body.append(el('div', { class: 'kv' }, el('span', {}, T("Kepercayaan")), el('b', {}, RELIGIONS[P.religion]?.name || '-')));
-        body.append(el('div', { class: 'kv' }, el('span', {}, T("Tembok")), el('b', {}, WALL_NAMES[P.buildings.tembok || 0])));
+        body.append(el('div', { class: 'kv' }, el('span', {}, T("Tembok")), el('b', {}, WALL_NAMES[P.buildings.tembok || 0]))); if (this.nodeBox) body.append(this.nodeBox);
         const gov = PO.governorOf(s, pid), eyes = gov && A.agentsOf(s, this.me).some(a => a.prov === pid && (a.kind === 'telik' || a.kind === 'duta'));
         if (gov) body.append(el('div', { class: 'sec' }, T('Gubernur {0}', gov.name)), eyes ? personBox(this, { key: '', kind: 'gov', who: gov, region: PROV_REGION[pid], f: o }, () => {}, { traits: false }) : el('div', { class: 'dim' }, T('Kirim Duta atau Telik Sandi ke sini untuk mengetahui kesetiaannya.')));
         body.append(el('button', { class: 'wide', onclick: () => this.openDiplomacy(o), html: T("{0}<span>Diplomasi dengan {1}</span>", uiIcon('diplomacy', 18), FACTIONS[o].name) }));
@@ -576,7 +585,7 @@ export class CampaignUI {
   }
   provRecruit(body, pid) {
     const s = this.s;
-    const army = Object.values(s.armies).find(a => a.prov === pid && a.faction === this.me && a.units.length < R.MAX_UNITS);
+    const army = Object.values(s.armies).find(a => inCity(s, a, pid) && a.faction === this.me && a.units.length < R.MAX_UNITS);
     body.append(el('div', { class: 'dim', style: { marginBottom: '8px' } }, army ? T("Unit baru bergabung dengan pasukan {0} ({1}/{2}).", army.general.name, army.units.length, R.MAX_UNITS) : T("Unit baru membentuk pasukan baru ({0}/{1} pasukan).", R.factionArmies(s, this.me).length, R.maxArmies(s, this.me))));
     const opts = R.recruitOptions(s, pid);
     const reg = PROV_REGION[pid];
@@ -616,7 +625,7 @@ export class CampaignUI {
       el('span', { class: 'gname' }, a.general.name), stars ? el('span', { class: 'stars', title: T('{0} bintang', stars), html: uiIcon('star', 14).repeat(Math.min(5, stars)) }) : null,
       figOfArmy(a) ? el('span', { class: 'fig-badge', title: L(figOfArmy(a).bio) || '' }, T('Tokoh sejarah')) : null,
       el('span', { class: 'meta' }, T("{0}, {1}/{2} unit, {3} prajurit", F.name, a.units.length, R.MAX_UNITS, fmt(total))),
-      mine ? el('span', { class: 'moves', title: T("Langkah tersisa giliran ini") }, T("Langkah"), ...Array.from({ length: M_MAX(a) }, (_, i) => el('i', { class: i < a.moves ? 'on' : '' }))) : null,
+      mine && this.is3d ? apBar(a) : mine ? el('span', { class: 'moves', title: T("Langkah tersisa giliran ini") }, T("Langkah"), ...Array.from({ length: M_MAX(a) }, (_, i) => el('i', { class: i < a.moves ? 'on' : '' }))) : null,
       el('button', { class: 'x', title: T("Tutup (Esc)"), onclick: () => this.clearSelection(), html: uiIcon('close', 16) })));
     const gp = mine && PO.personOf(s, this.me, 'gen:' + a.id), gtr = generalTraitChips(a.general); if (gp) p.append(el('div', { class: 'ap-gen' }, gtr, personBox(this, gp, () => { if (s.armies[a.id]?.faction !== this.me) this.clearSelection(); this.refresh(); }, { traits: false }))); else if (gtr) p.append(gtr);
     const row = el('div', { class: 'ap-units' });
@@ -631,16 +640,17 @@ export class CampaignUI {
     });
     p.append(row);
     if (mine) {
-      const others = Object.values(s.armies).filter(o => o.prov === a.prov && o.faction === this.me && o.id !== a.id);
+      const others = Object.values(s.armies).filter(o => together(s, o, a) && o.faction === this.me && o.id !== a.id);
       const acts = el('div', { class: 'ap-actions' });
       if (this.canStorm(a) && a.moves > 0) acts.append(el('button', { class: 'btn-primary', onclick: () => this.storm(a) }, T("Serbu kota")));
       else if (SG.shutIn(s, a.prov).includes(a)) acts.append(el('button', { class: 'btn-primary', onclick: () => this.sally(a.prov) }, T("Keluar menyerang")));
+      if (this.is3d) acts.append(...raidButtons(this, a));
       if (this.armySel.size) {
         acts.append(el('button', { onclick: () => { const nb = M.splitArmy(s, a.id, [...this.armySel]); if (!nb) toast(T("Tidak bisa memisah: batas jumlah pasukan tercapai."), 'bad'); else { this.selectArmy(nb.id); toast(T("Pasukan dipisah.")); } this.refresh(); } }, T("Pisahkan {0} unit", this.armySel.size)));
         acts.append(el('button', { class: 'btn-danger', onclick: async () => { if (await confirmBox(T("Bubarkan unit?"), T("Bubarkan {0} unit terpilih? Tindakan ini tidak bisa dibatalkan.", this.armySel.size), T("Bubarkan"))) { [...this.armySel].sort((x, y) => y - x).forEach(i => M.disband(s, a.id, i)); this.armySel.clear(); if (s.armies[a.id]) this.selectArmy(a.id); else this.clearSelection(); this.refresh(); } } }, T("Bubarkan")));
       }
       for (const o of others) acts.append(el('button', { disabled: !!M.mergeBlock(a, o), title: M.mergeBlock(a, o), onclick: () => { M.mergeArmies(s, a.id, o.id); this.selectArmy(a.id); this.refresh(); } }, T("Gabung dengan {0}", o.general.name)));
-      acts.append(el('span', { class: 'dim' }, a.moves > 0 ? T("Klik kanan provinsi tujuan untuk bergerak atau menyerang.") : T("Langkah habis giliran ini.")));
+      acts.append(el('span', { class: 'dim' }, a.moves > 0 ? this.is3d ? T('Klik kanan tempat mana pun untuk bergerak atau menyerang.') : T("Klik kanan provinsi tujuan untuk bergerak atau menyerang.") : T("Langkah habis giliran ini.")));
       p.append(acts);
     }
   }
@@ -768,10 +778,11 @@ export class CampaignUI {
     toast(ok ? T("Permainan disimpan.") : T("Gagal menyimpan."), ok ? 'good' : 'bad');
   }
   async openMenu() {
-    const v = await modal({ title: T("Menu"), body: T("<p>Permainan otomatis tersimpan di setiap akhir giliran.</p>"), buttons: [{ text: T("Panduan (F1)"), value: 'help' }, { text: T("Pengaturan"), value: 'settings' }, { text: T("Simpan"), value: 'save' }, { text: T("Menu utama"), value: 'menu', danger: true }, { text: T("Kembali"), value: null, primary: true }] });
+    const v = await modal({ title: T("Menu"), body: T("<p>Permainan otomatis tersimpan di setiap akhir giliran.</p>"), buttons: [{ text: T("Panduan (F1)"), value: 'help' }, { text: T("Pengaturan"), value: 'settings' }, { text: T("Simpan"), value: 'save' }, { text: this.is3d ? T('Pindah ke peta 2.5D') : T('Pindah ke peta 3D'), value: 'map' }, { text: T("Menu utama"), value: 'menu', danger: true }, { text: T("Kembali"), value: null, primary: true }] });
     if (v === 'help') this.openHelp();
     if (v === 'settings') openSettings();
     if (v === 'save') this.openSave();
+    if (v === 'map') await this.app.switchMap(!this.is3d);
     if (v === 'menu') { await saveGame('autosave', serialize(this.s), this.saveMeta()); this.app.showMenu(); }
   }
   openHelp() { this.app.showHelp(); }

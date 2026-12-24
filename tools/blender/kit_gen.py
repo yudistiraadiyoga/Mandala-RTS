@@ -120,7 +120,10 @@ def body(name, lod):
         rings(m, rows, seg, [hipchest(r[0]) for r in rows], ao=ao, uv_scale=(6, 4), **kw_of(S['baju']))
         if S.get('silang') and lod == 0:  # kerah menyilang
             for s in (1, -1):
-                m.tube([(s * .064, 1.492, -.040), (s * .070, 1.478, .016), (s * .046, 1.425, .092), (-s * .012, 1.300, .131), (-s * .075, 1.140, .110)], [(.006, .017)] * 5, 6, bones='chest', layer=S['baju'][0], color=(.95, .92, .86) if s > 0 else (.30, .24, .22))
+                path = [(s * .064, 1.492, -.040), (s * .070, 1.478, .016), (s * .046, 1.425, .092), (-s * .012, 1.300, .131), (-s * .075, 1.140, .110)]
+                if S.get('zirah'):  # selebihnya tertutup zirah
+                    path[3:] = [(s * .030, 1.392, .098)]
+                m.tube(path, [(.006, .017)] * len(path), 6, bones='chest', layer=S['baju'][0], color=(.95, .92, .86) if s > 0 else (.30, .24, .22))
         elif lod == 0:
             rings(m, [(1.470, .092, .075, -.011), (1.492, .074, .070, -.011), (1.508, .066, .064, -.009)], 14, 'chest', layer=CLOTH, color=(.34, .24, .16))
     else:
@@ -187,7 +190,7 @@ def body(name, lod):
             for u in (.10, .30, .42):
                 rope(m, (low * (1 - u) + up * u) * [1.004, 1, 1.004], .0045 if u > .1 else .007, hang(1.03, .55, .85), 3, layer=CLOTH, color=(.32, .18, .11))
     else:
-        skirt(m, lod, S['baju'], 1.00, S['hem'], (.146, .114), .085 if not S.get('lebar') else .11, seg)
+        skirt(m, lod, S['baju'], 1.00, S['hem'], (.146, .114), .11 if S.get('lebar') else .060 if S.get('kyahan') else .085, seg)
     if S.get('kain') and lod < 2:  # wiron atau ujung sampur di depan
         n, u = by(lod, 6, 3), np.linspace(0, 1, by(lod, 6, 3))[:, None]
         c = np.linspace(-1, 1, by(lod, 5, 2))[None, :]
@@ -217,8 +220,8 @@ def body(name, lod):
                 m.tube([(s * .090, 1.375, .124), (s * .100, 1.452, .056), (s * .104, 1.464, -.012), (s * .098, 1.445, -.070), (s * .090, 1.372, -.118)][:: by(lod, 1, 2)], [(.024, .008)] * by(lod, 5, 3), by(lod, 6, 4), bones='chest', layer=LEATHER, color=(.28, .16, .10))
         if S.get('rok') and S['rok'] > .7 and lod == 0:  # rok zirah berpanel
             for i in range(7):
-                a = (i + np.linspace(.04, .96, 4)) * 2 * np.pi / 7 + np.pi / 7
-                pts = [np.stack([rx * np.sin(a), np.full(4, y), rz * np.cos(a)], 1) for y, rx, rz in ((1.01, .158, .128), (.92, .182, .154), (.83, .205, .180), (S['rok'], .222, .198))]
+                a, o = (i + np.linspace(-.03, 1.03, 4)) * 2 * np.pi / 7 + np.pi / 7, .004 * np.linspace(1, -1, 4)  # saling menindih sedikit
+                pts = [np.stack([(rx + o) * np.sin(a), np.full(4, y), (rz + o) * np.cos(a)], 1) for y, rx, rz in ((1.01, .158, .128), (.92, .182, .154), (.83, .205, .180), (S['rok'], .222, .198))]
                 m.grid(pts, (1.6, 4), bones=hang(1.0, .7, .55), ao=[.7, .9, 1, .95], **kw_of(S['zirah']))
         elif S.get('rok'):  # rok panjang terbelah untuk menunggang kuda
             for i in range(by(lod, 4, 2, 2)):

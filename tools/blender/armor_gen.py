@@ -282,8 +282,9 @@ def samurai(lod, face, expr='focus', head=True, hat='kabuto', weapons=True):
     if lod == 0:
         n = 7
         for i in range(n):
-            a = (i + np.linspace(.04, .96, 4)) * 2 * np.pi / n + np.pi / n
-            pts = np.array([np.stack([rx * np.sin(a), np.full(4, y), rz * np.cos(a)], 1) for y, rx, rz in skirt])
+            a = (i + np.linspace(-.03, 1.03, 4)) * 2 * np.pi / n + np.pi / n  # panel saling menindih sedikit, supaya celahnya tidak tembus
+            o = .004 * np.linspace(1, -1, 4)
+            pts = np.array([np.stack([(rx + o) * np.sin(a), np.full(4, y), (rz + o) * np.cos(a)], 1) for y, rx, rz in skirt])
             m.grid(pts, (1.6, 4), layer=LAMELLAR, color=(1, 1, 1), team=.9, bones=hang(1.0, .7, .55), ao=[.7, .9, 1, .95])
             for u, r, c in ((1., .0065, (.72, .12, .09)), (.86, .0045, (.92, .90, .84)), (.74, .0045, (.72, .12, .09))):  # tali bawah merah dan putih
                 rope(m, (pts[-1] * u + pts[-2] * (1 - u)) * [1.006, 1, 1.006], r, hang(1.0, .7, .55), 3, layer=CLOTH, color=c)

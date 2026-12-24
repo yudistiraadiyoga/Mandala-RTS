@@ -95,9 +95,9 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | 4 | Pengepungan lintas giliran, alat kepung, api, *capture points* | Selesai dikerjakan, lolos gerbang uji |
 | 5 | Populasi berkelas, diplomasi poin dan *Quick Deal*, politik internal, agen | Selesai dikerjakan, lolos gerbang uji |
 | Slice 1 | Pondasi 3D: Rust ke WebAssembly, Three.js, empat skill 3D, 4.000 prajurit | Selesai |
-| Slice 2 | Skrip Blender: wajah dan prajurit modular untuk dua faksi, potret 3D | Selesai dikerjakan, menunggu konfirmasi |
-| Slice 3 | Pertempuran 3D: duel, rumus tempur di Rust, gore, formasi budaya | Belum dimulai |
-| Slice 4 | Peta kampanye 3D kontinu | Belum dimulai |
+| Slice 2 | Skrip Blender: wajah dan prajurit modular untuk dua faksi, potret 3D | Selesai |
+| Slice 3 | Pertempuran 3D: duel, rumus tempur di Rust, gore, formasi budaya | Selesai |
+| Slice 4 | Peta kampanye 3D kontinu | Selesai dikerjakan, menunggu konfirmasi |
 | Slice 5 | Delapan budaya, 158 unit, 164 tokoh, uji beban akhir | Belum dimulai |
 
 ## Status prototipe (v0.4)
@@ -183,7 +183,16 @@ Contoh: Hanthawaddy, Champa, Lan Xang, Samudera Pasai, Ternate, Gowa, Kesultanan
 
 ## Peta kampanye
 
-Peta kampanye adalah peta 2D bergaya peta kuno yang terbagi menjadi sekitar 180 provinsi. Pasukan bergerak bebas di atas medan, dengan biaya gerak tergantung jenis medan dan musim.
+Peta kampanye terbagi menjadi 153 provinsi dan punya dua tampilan: peta 3D kontinu dan peta 2.5D. Pemain memilihnya di menu.
+
+### Aturan peta 3D
+
+- **Gerak:** satu langkah peta 2.5D bernilai 100 Action Points. Biaya per jarak mengikuti medan, jalan, angin, lumpur, dan salju. Sungai besar hanya bisa diseberangi di jembatan atau arungan.
+- **Zone of Control:** pasukan musuh di darat dan kota musuh yang bergarnisun menahan gerak di sekitarnya.
+- **Bangunan ekonomi:** sawah, pelabuhan, tambang, tempat ibadah, dan pos dagang berdiri di luar kota. Menjarah memberi emas dan menghentikan bangunan 3 giliran; membakar memberi lebih sedikit emas, menghentikannya 7 giliran, dan menurunkan satu tingkat.
+- **Batasan:** belum ada pertempuran laut, dan lima provinsi pesisir belum punya tempat pelabuhan.
+
+Angkanya ada di `game/src/data/geo.js`. Bentuk alamnya disusun dari daftar pegunungan, sungai, dan gunung api, bukan dari data elevasi satelit.
 
 ### Struktur wilayah
 

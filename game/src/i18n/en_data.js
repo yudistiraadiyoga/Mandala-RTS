@@ -10,6 +10,7 @@ export const BUILDINGS_EN = {
   pertanian: { name: 'Fields & Farms', desc: 'Population growth and income.' },
   ibadah: { name: 'Place of Worship', desc: 'Order +2 per level. Speeds up cultural assimilation.' },
   tembok: { name: 'Walls', desc: 'City walls in battle and garrison +2 units per level.' },
+  jalan: { name: 'Highway', desc: 'Armies and agents travel further on the roads of this province: road cost drops from 0.72 to 0.60, 0.50 and 0.42.' },
 };
 export const WALLS_EN = ['No walls', 'Wooden palisade', 'Stone walls', 'Fortress'];
 export const TECHS_EN = {

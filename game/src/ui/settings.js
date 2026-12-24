@@ -1,8 +1,9 @@
 // Sound and voice settings.
-import { T, LANG, setLang } from '../i18n/index.js';
+import { T, L, LANG, setLang } from '../i18n/index.js';
 import { el } from '../core/util.js';
 import { modal } from './modal.js';
 import { audio } from '../audio.js';
+import { GORE_LEVELS } from '../data/combat.js';
 
 export function openSettings({ inBattle = false } = {}) {
   const st = audio.settings;
@@ -39,13 +40,17 @@ export function openSettings({ inBattle = false } = {}) {
   const langSel = el('select', { class: 'lang-sel', disabled: inBattle }, el('option', { value: 'en' }, 'English'), el('option', { value: 'id' }, 'Bahasa Indonesia'));
   langSel.value = LANG;
   langSel.addEventListener('change', () => { setLang(langSel.value); window.dispatchEvent(new CustomEvent('mandala-lang')); });
+  const gore = el('select', {}, ...Object.entries(GORE_LEVELS).map(([k, n]) => el('option', { value: k }, L(n))));
+  gore.value = st.gore; gore.addEventListener('change', () => { st.gore = gore.value; audio.save(); });
   const body = el('div', { class: 'settings' },
     el('div', { class: 'set-group' }, el('h4', {}, T('Bahasa')), el('label', { class: 'set-row' }, el('span', {}, 'Language'), langSel),
       inBattle ? el('p', { class: 'dim' }, T('Bahasa bisa diganti setelah pertempuran selesai.')) : el('p', { class: 'dim' }, T('Permainan dimuat ulang dengan bahasa baru; kampanye tersimpan otomatis.'))),
     el('div', { class: 'set-group' }, el('h4', {}, T("Volume")),
       slider('master', T("Utama")), slider('music', T("Musik")), slider('sfx', T("Efek suara")), slider('voice', T("Narator"))),
     el('div', { class: 'set-group' }, el('h4', {}, T('Tampilan')),
-      toggle('shake', T('Guncangan layar'), T('Layar bergetar saat meriam meletus dan serbuan menghantam.'))),
+      toggle('shake', T('Guncangan layar'), T('Layar bergetar saat meriam meletus dan serbuan menghantam.')),
+      el('label', { class: 'set-row' }, el('span', {}, T('Darah dan luka')), gore),
+      el('p', { class: 'dim' }, T('Hanya mengubah tampilan pertempuran, bukan hasilnya. Penuh menampilkan anggota tubuh yang terputus di medan 3D.'))),
     el('div', { class: 'set-group' }, el('h4', {}, T("Suara narator")),
       toggle('narrator', T('Narasi peristiwa'), T('Membacakan pengantar kerajaan, peristiwa, dan hasil pertempuran.')),
       toggle('unitVoice', T('Jawaban pasukan'), T('Pasukan menjawab saat dipilih dan diberi perintah.')),

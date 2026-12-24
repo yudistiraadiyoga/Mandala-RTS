@@ -14,6 +14,8 @@ import { popFor, heads, taxLoss, classOf } from './population.js';
 import { POP } from '../data/population.js';
 import { agentMoney } from './agents.js';
 import { T, L, REFS } from '../i18n/index.js';
+import { inCity, idleNode, raidedNodes } from './geo.js';
+import { NODES, RAID } from '../data/geo.js';
 
 // ---------- caches (invalidated when s.rev or s.turn changes) ----------
 let cacheKey = null, cache = {};
@@ -124,7 +126,7 @@ export function provinceOrder(s, pid) {
   add('Dasar', 2);
   const b = P.buildings;
   add(BUILDINGS.pemerintahan.name, b.pemerintahan || 0);
-  if (b.ibadah) add(BUILDINGS.ibadah.name, BUILDINGS.ibadah.order[b.ibadah - 1]);
+  if (b.ibadah && !idleNode(s, pid, 'ibadah')) add(BUILDINGS.ibadah.name, BUILDINGS.ibadah.order[b.ibadah - 1]);
   if (Object.values(s.armies).some(a => a.prov === pid && a.faction === f)) add('Pasukan berjaga', 2);
   if (F.culture) add(P.culture === F.culture ? T("Budaya sama") : T("Budaya berbeda"), P.culture === F.culture ? 2 : -3);
   if (F.religion) add(P.religion === F.religion ? T("Kepercayaan sama") : T("Kepercayaan berbeda"), P.religion === F.religion ? 1 : -2);
@@ -132,6 +134,7 @@ export function provinceOrder(s, pid) {
   add('Pajak', tax === 'rendah' ? 2 : tax === 'tinggi' ? -3 : 0);
   if (f !== 'rebels') add(T("Lingkar Mandala ") + RING_NAMES[mandalaRing(s, f, pid)], [1, 0, -3][mandalaRing(s, f, pid)]);
   if (P.recent > 0) add('Baru ditaklukkan', -P.recent);
+  add('Bangunan luar kota dijarah', RAID.order * raidedNodes(s, pid));
   if (hasTech(s, f, 'hukum')) add('Kitab Hukum', 2);
   const w = s.factions[f]?.wibawa ?? 40;
   if (w >= 70) add('Wibawa tinggi', 1); else if (w < 20) add('Wibawa rendah', -1);
@@ -154,12 +157,12 @@ export function provinceIncome(s, pid) {
   let base = (30 + 36 * P.level) * TX.income;
   if (S.terrain === 'sawah') base *= 1 + fmod(f, 'sawahIncome');
   parts.push([T("Pajak penduduk"), base]);
-  if (S.res) parts.push([RESOURCES[S.res].name, RESOURCES[S.res].value * (1 + fmod(f, 'resIncome') + (S.res === 'emas' || S.res === 'berlian' ? realmMod(s, f, 'gemIncome') : 0))]);
+  if (S.res && !(NODES.tambang.mineral.includes(S.res) && idleNode(s, pid, 'tambang'))) parts.push([RESOURCES[S.res].name, RESOURCES[S.res].value * (1 + fmod(f, 'resIncome') + (S.res === 'emas' || S.res === 'berlian' ? realmMod(s, f, 'gemIncome') : 0))]);
   const b = P.buildings;
-  if (b.pasar) parts.push([T("Pasar"), BUILDINGS.pasar.income[b.pasar - 1]]);
-  if (b.pertanian) parts.push([T("Sawah & Ladang"), BUILDINGS.pertanian.income[b.pertanian - 1] * (hasTech(s, f, 'irigasi') ? 1.25 : 1)]);
+  if (b.pasar && !idleNode(s, pid, 'dagang')) parts.push([T("Pasar"), BUILDINGS.pasar.income[b.pasar - 1]]);
+  if (b.pertanian && !idleNode(s, pid, 'sawah')) parts.push([T("Sawah & Ladang"), BUILDINGS.pertanian.income[b.pertanian - 1] * (hasTech(s, f, 'irigasi') ? 1.25 : 1)]);
   const sg = siegeOf(s, pid);
-  if (b.pelabuhan && !blockaded(s, pid)) {
+  if (b.pelabuhan && !blockaded(s, pid) && !idleNode(s, pid, 'pelabuhan')) {
     let v = BUILDINGS.pelabuhan.income[b.pelabuhan - 1];
     if (hasTech(s, f, 'galangan')) v *= 1.25;
     v *= 1 + fmod(f, 'portIncome');
@@ -226,7 +229,7 @@ export function tradeValue(s, f) {
 export function provinceGrowth(s, pid) {
   const P = s.provinces[pid]; const S = PROV[pid];
   let g = 1 + TERRAIN[S.terrain].growth;
-  if (P.buildings.pertanian) g += BUILDINGS.pertanian.growth[P.buildings.pertanian - 1];
+  if (P.buildings.pertanian && !idleNode(s, pid, 'sawah')) g += BUILDINGS.pertanian.growth[P.buildings.pertanian - 1];
   if (hasTech(s, P.owner, 'irigasi')) g += 1;
   if (provinceOrder(s, pid).total < 0) g -= 1;
   g += fmod(P.owner, 'growth') + (governorFx(s, pid)?.fx.govGrowth || 0);
@@ -249,7 +252,7 @@ export function buildingRef(type, pid, s) {
 REFS.bld = v => v.bld === 'pemerintahan' && v.gov ? CULTURES[v.gov].gov : v.bld === 'ibadah' && v.rel ? RELIGIONS[v.rel].temple : (BUILDINGS[v.bld]?.name || '');
 REFS.unit = v => UNITS[v.unit]?.name || '';
 export function buildSlots(s, pid) { return Math.round(2 + 1.5 * s.provinces[pid].level); }
-export const slotUsed = P => Object.keys(P.buildings).filter(k => k !== 'pemerintahan' && k !== 'tembok' && P.buildings[k] > 0).length;
+export const slotUsed = P => Object.keys(P.buildings).filter(k => k !== 'pemerintahan' && k !== 'tembok' && k !== 'jalan' && P.buildings[k] > 0).length;
 export function buildOptions(s, pid) {
   const P = s.provinces[pid]; const f = P.owner; const out = [];
   const used = slotUsed(P);
@@ -257,12 +260,12 @@ export function buildOptions(s, pid) {
     const B = BUILDINGS[type]; const cur = P.buildings[type] || 0; const next = cur + 1;
     if (next > B.max) continue;
     let ok = true, reason = '';
-    if (B.coastal && !PROV[pid].coastal) continue;
+    if (B.coastal && !PROV[pid].coastal || B.geo && !s.geo) continue;
     if (P.build) { ok = false; reason = T("Sedang membangun"); }
     else if (siegeOf(s, pid)) { ok = false; reason = T("Kota sedang dikepung"); }
     else if (type === 'pemerintahan' && next > Math.min(3, P.level)) { ok = false; reason = T("Butuh penduduk tingkat {0}", next); }
     else if (type !== 'pemerintahan' && next > (P.buildings.pemerintahan || 1)) { ok = false; reason = T("Butuh {0} tingkat {1}", buildingName('pemerintahan', pid, s), next); }
-    else if (type !== 'pemerintahan' && type !== 'tembok' && cur === 0 && used >= buildSlots(s, pid)) { ok = false; reason = T("Slot bangunan penuh"); }
+    else if (type !== 'pemerintahan' && type !== 'tembok' && type !== 'jalan' && cur === 0 && used >= buildSlots(s, pid)) { ok = false; reason = T("Slot bangunan penuh"); }
     else if (B.techFor && B.techFor[next - 1] && !hasTech(s, f, B.techFor[next - 1])) { ok = false; reason = T("Butuh teknologi ") + TECHS[B.techFor[next - 1]].name; }
     const cost = Math.round(B.cost[next - 1] * (1 + fmod(f, 'buildCost')));
     if (ok && s.factions[f].gold < cost) { ok = false; reason = T("Emas tidak cukup"); }
@@ -331,7 +334,7 @@ export function maxArmies(s, f) {
 export function siegeOf(s, pid) {
   const sg = s.sieges?.[pid]; if (!sg) return null;
   const o = s.provinces[pid].owner; if (o === sg.by || !atWar(s, o, sg.by)) return null;
-  for (const id in s.armies) if (s.armies[id].prov === pid && s.armies[id].faction === sg.by) return sg;
+  for (const id in s.armies) if (s.armies[id].faction === sg.by && inCity(s, s.armies[id], pid)) return sg;
   return null;
 }
 // A harbour is closed when the besieger has an equal one within a sea lane, or a great fleet.

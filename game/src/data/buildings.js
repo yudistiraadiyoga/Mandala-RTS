@@ -12,8 +12,9 @@ export const BUILDINGS = {
   pertanian: { name: 'Sawah & Ladang', icon: '🌾', max: 3, cost: [250, 600, 1200], turns: [1, 2, 3], income: [25, 60, 110], growth: [1, 2, 3], desc: 'Pertumbuhan penduduk dan pendapatan.' },
   ibadah: { name: 'Tempat Ibadah', icon: '⛩', max: 3, cost: [300, 700, 1400], turns: [1, 2, 3], order: [2, 4, 6], desc: 'Ketertiban +2 per tingkat. Mempercepat pembauran budaya.' },
   tembok: { name: 'Tembok', icon: '🧱', max: 3, cost: [400, 900, 2000], turns: [2, 3, 4], desc: 'Tembok kota dalam pertempuran dan garnisun +2 unit per tingkat.' },
+  jalan: { name: 'Jalan Raya', icon: '🛤', max: 3, cost: [250, 650, 1300], turns: [2, 3, 4], geo: true, desc: 'Pasukan dan agen bergerak lebih jauh di jalan provinsi ini: biaya jalan turun dari 0,72 menjadi 0,60, 0,50, dan 0,42.' },
 };
-export const BUILDING_ORDER = ['pemerintahan', 'barak', 'panahan', 'istal', 'bengkel', 'pasar', 'pelabuhan', 'pertanian', 'ibadah', 'tembok'];
+export const BUILDING_ORDER = ['pemerintahan', 'barak', 'panahan', 'istal', 'bengkel', 'pasar', 'pelabuhan', 'pertanian', 'ibadah', 'tembok', 'jalan'];
 export const WALL_NAMES = ['Tanpa tembok', 'Pagar kayu', 'Tembok batu', 'Benteng'];
 
 // tree: militer | pemerintahan | maritim

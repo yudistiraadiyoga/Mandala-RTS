@@ -468,4 +468,4 @@ def robe(culture, hat, female=False):
     return m
 
 
-MODELS = {'majapahit': dict(region='nusantara', culture='nusantara', body=bhayangkara, pose=rig.spear_shield), 'ashikaga': dict(region='asia_timur', culture='jepang', body=samurai, pose=rig.polearm)}
+MODELS = {'majapahit': dict(region='nusantara', culture='nusantara', body=bhayangkara, pose=rig.spear_shield, blade=(1.45, 1.56)), 'ashikaga': dict(region='asia_timur', culture='jepang', body=samurai, pose=rig.polearm, blade=(1.10, 1.55))}

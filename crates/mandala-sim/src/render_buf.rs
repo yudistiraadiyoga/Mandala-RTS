@@ -4,7 +4,7 @@
 //! Tiap kelompok (jenis model × LOD) punya ruang sendiri sebesar jumlah prajurit, jadi alamatnya tidak pernah berpindah
 //! setelah `new`. Nomor kelompok = jenis × `LODS` + LOD. Jenis model saat ini sama dengan pihak.
 
-use crate::battle_sim::Battle;
+use crate::battle_sim::{Battle, DT, Man};
 use crate::math::{angle_diff, cos, sin};
 
 pub const LODS: usize = 3;
@@ -15,8 +15,8 @@ pub const GROUPS: usize = KINDS * LODS;
 pub const MATRIX: usize = 16;
 /// nomor klip, fase 0..1, ekspresi wajah, noda darah 0..1
 pub const ANIM: usize = 4;
-/// pihak, variasi 0..1
-pub const LOOK: usize = 2;
+/// pihak, variasi 0..1, bagian yang terlepas (`combat::events::part`)
+pub const LOOK: usize = 3;
 
 /// Kelompok jarak: `BUCKETS` sampai batas LOD1, lalu `FAR_BUCKETS` yang lebih lebar untuk sisanya.
 const BUCKETS: usize = 128;
@@ -30,6 +30,8 @@ pub struct RenderBuf {
     pub anim: Vec<f32>,
     pub look: Vec<f32>,
     pub count: [u32; GROUPS],
+    /// Detik sebelum mayat menghilang ke tanah (gore Off). Nol = tetap selamanya.
+    pub corpse_secs: f32,
     capacity: usize,
     bucket: Vec<u8>,
     order: Vec<u32>,
@@ -53,6 +55,7 @@ impl RenderBuf {
             anim: vec![0.0; capacity * ANIM * GROUPS],
             look: vec![0.0; capacity * LOOK * GROUPS],
             count: [0; GROUPS],
+            corpse_secs: 0.0,
             capacity,
             bucket: vec![0; capacity],
             order: vec![0; capacity],
@@ -73,6 +76,10 @@ impl RenderBuf {
         let mut hist = [0usize; BUCKETS + FAR_BUCKETS];
 
         for i in 0..n {
+            if b.man[i] == Man::Gone || (b.man[i] == Man::Dead && self.sunk(b, i) >= 1.0) {
+                self.bucket[i] = HIDDEN;
+                continue;
+            }
             let x = b.old_x[i] + (b.x[i] - b.old_x[i]) * alpha;
             let z = b.old_z[i] + (b.z[i] - b.old_z[i]) * alpha;
             let y = HEIGHT * 0.5;
@@ -82,6 +89,8 @@ impl RenderBuf {
             }
             let (dx, dy, dz) = (x - eye[0], y - eye[1], z - eye[2]);
             let d = (dx * dx + dy * dy + dz * dz).sqrt();
+            // Mayat memakai detail lebih rendah, supaya jatah detail tinggi untuk yang masih bertempur.
+            let d = if b.man[i] == Man::Dead { d * 1.6 } else { d };
             let k = if d < far {
                 ((d / far * BUCKETS as f32) as usize).min(BUCKETS - 1)
             } else {
@@ -140,20 +149,34 @@ impl RenderBuf {
             let yaw = b.old_yaw[i] + angle_diff(b.old_yaw[i], b.yaw[i]) * alpha;
             let size = 0.95 + b.variant[i] * 0.1;
             let (s, c) = (sin(yaw) * size, cos(yaw) * size);
+            let y = if b.man[i] == Man::Dead { -0.45 * self.sunk(b, i) } else { 0.0 };
+            // Fase simulasi maju 20 kali per detik; di antaranya dihaluskan mundur dari nilai terakhir.
+            let phase = b.phase[i] - b.rate[i] * (1.0 - alpha);
+            let phase = if b.clip[i].loops() { phase - phase.floor() } else { phase.max(0.0) };
             self.matrix[at * MATRIX..][..MATRIX].copy_from_slice(&[
                 c, 0.0, -s, 0.0, //
                 0.0, size, 0.0, 0.0, //
                 s, 0.0, c, 0.0, //
-                x, 0.0, z, 1.0,
+                x, y, z, 1.0,
             ]);
             self.anim[at * ANIM..][..ANIM].copy_from_slice(&[
                 b.clip[i] as u8 as f32,
-                b.phase[i],
+                phase,
                 b.face[i] as u8 as f32,
                 b.blood[i],
             ]);
-            self.look[at * LOOK..][..LOOK].copy_from_slice(&[f32::from(b.side[i]), b.variant[i]]);
+            self.look[at * LOOK..][..LOOK].copy_from_slice(&[f32::from(b.side[i]), b.variant[i], f32::from(b.lost[i])]);
         }
+    }
+}
+
+impl RenderBuf {
+    /// 0 = mayat masih utuh di atas tanah, 1 = sudah hilang.
+    fn sunk(&self, b: &Battle, i: usize) -> f32 {
+        if self.corpse_secs <= 0.0 {
+            return 0.0;
+        }
+        (((b.tick - b.fell[i]) as f32 * DT - self.corpse_secs) / 2.0).clamp(0.0, 1.0)
     }
 }
 
@@ -179,6 +202,7 @@ fn frustum(m: &[f32; 16]) -> [[f32; 4]; 6] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::combat::setup::Setup;
 
     const LIM: LodLimits = LodLimits { near: 20.0, mid: 60.0, max_near: 100, max_mid: 800 };
 
@@ -196,7 +220,7 @@ mod tests {
     }
 
     fn frame(eye: [f32; 3]) -> (Battle, RenderBuf) {
-        let mut b = Battle::new(1, 20, 100);
+        let mut b = Battle::new(1, 20, Setup::sample());
         b.step();
         let mut r = RenderBuf::new(b.len());
         r.write(&b, 0.5, &camera(eye), eye, LIM);
@@ -254,7 +278,7 @@ mod tests {
 
     #[test]
     fn alamat_tidak_berpindah() {
-        let mut b = Battle::new(1, 20, 100);
+        let mut b = Battle::new(1, 20, Setup::sample());
         let mut r = RenderBuf::new(b.len());
         let at = (r.matrix.as_ptr(), r.anim.as_ptr(), r.look.as_ptr());
         for _ in 0..50 {

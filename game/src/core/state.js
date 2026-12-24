@@ -9,6 +9,7 @@ import { makeRng } from './util.js';
 import { TRUST } from '../data/diplomacy.js';
 import { initPop } from './population.js';
 import { initPolitics } from './politics.js';
+import { settle, hasEngine, ready } from './geo.js';
 
 export const START_YEAR = 1405;
 export const SAVE_VERSION = 1;
@@ -25,6 +26,7 @@ export function newGame(playerId, opts = {}) {
     log: [], popups: [], offers: [], fired: {}, victory: null, defeated: false, rev: 0,
     stats: { battlesWon: 0, battlesLost: 0, captured: 0 },
   };
+  if (opts.geo) s.geo = true; // peta kontinu, lihat core/geo.js
   for (const id in FACTIONS) {
     const F = FACTIONS[id];
     s.factions[id] = {
@@ -127,6 +129,7 @@ export function createArmy(s, faction, prov, unitIds, rng, culture) {
   const units = unitIds.map(t => ({ t, men: UNITS[t].men, xp: 0 }));
   s.armies[id] = { id, faction, prov, general: newGeneral(s, faction, rng, culture), units, moves: 0, from: null };
   s.armies[id].moves = maxMoves(s.armies[id]);
+  if (s.geo) settle(s, s.armies[id], prov);
   s.rev++;
   return s.armies[id];
 }
@@ -154,6 +157,7 @@ export function deserialize(str) {
   s.sieges ||= {}; // since sieges span turns
   initPop(s); // since provinces have population classes
   s.naps ||= {}; s.access ||= {}; s.payments ||= []; s.resDeals ||= []; s.agents ||= {}; s.nextAgentId ||= 1; s.cool ||= {}; for (const f of Object.values(s.factions)) f.trust ??= TRUST.start; // since deals have many items
+  if (s.geo) ready(s, hasEngine());
   upgradeGenerals(s); if (!Object.values(s.factions).some(f => f.governors)) initPolitics(s); // only once: later regions get theirs at the end of a turn; since commanders have loyalty and regions have governors
   // saves up to v0.4 stored these texts already translated: turn them back into source strings
   for (const f of Object.values(s.factions)) for (const b in f.mem || {}) for (const m of Object.values(f.mem[b])) m.text = toSource(m.text);

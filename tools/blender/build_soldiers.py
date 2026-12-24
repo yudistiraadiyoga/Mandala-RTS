@@ -209,6 +209,7 @@ def soldiers(name, out):
     over = [k for k in count if count[k] > BUDGET[k]]
     if over:
         raise SystemExit(f'{name}: LOD {over} melebihi anggaran {BUDGET}')
+    rig.check_reach(name, M['pose'], M['blade'])
     animate(arm, M['pose'])
     path = os.path.join(out, f'{name}.glb')
     export(path, True)

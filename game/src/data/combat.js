@@ -79,3 +79,7 @@ export const MORALE_WHY = {
   gateLost: { id: 'Gerbang jatuh', en: 'Gate lost' }, centreLost: { id: 'Pusat kota jatuh', en: 'City centre lost' }, fire: { id: 'Terbakar atau dikepung api', en: 'Burning or ringed by fire' },
   rout: { id: 'Kawan di dekatnya kabur', en: 'Friends nearby are routing' }, army: { id: 'Pasukan besar hancur', en: 'The army is falling apart' }, doctrine: { id: 'Taktik pasukan', en: 'Army doctrine' },
 };
+
+// ---------- gore ----------
+// Pilihan pemain. Hanya mengubah tampilan, tidak pernah hasil pertempuran.
+export const GORE_LEVELS = { off: { id: 'Tanpa darah', en: 'Off' }, sedang: { id: 'Sedang', en: 'Medium' }, penuh: { id: 'Penuh', en: 'Full' } };

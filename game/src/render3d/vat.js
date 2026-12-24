@@ -16,11 +16,12 @@ export function dataTexture(data, w, h, type, internalFormat) {
 const half = THREE.DataUtils.toHalfFloat, snorm = v => Math.round(Math.max(-1, Math.min(1, v)) * 127);
 
 // frames: matriks tulang (Float32Array, 16 angka per tulang) untuk tiap baris. Titik ke `skip` ke atas saja yang dihitung.
-export function bakeVat(geometry, frames, skip = 0) {
-  const { position: P, normal: N, skinIndex: I, skinWeight: W } = geometry.attributes, w = P.count, h = frames.length;
+// joints: [{ bone, at }] sendi tempat bagian tubuh bisa terputus; letaknya per frame disimpan di kolom terakhir.
+export function bakeVat(geometry, frames, skip = 0, joints = []) {
+  const { position: P, normal: N, skinIndex: I, skinWeight: W } = geometry.attributes, verts = P.count, w = verts + joints.length, h = frames.length;
   const pos = new Uint16Array(w * h * 4), nor = new Int8Array(w * h * 4), m = new Float32Array(12);
   frames.forEach((bones, row) => {
-    for (let v = skip, o = (row * w + skip) * 4; v < w; v++, o += 4) {
+    for (let v = skip, o = (row * w + skip) * 4; v < verts; v++, o += 4) {
       m.fill(0);
       for (let k = 0; k < 4; k++) {
         const g = W.getComponent(v, k); if (!g) continue;
@@ -32,6 +33,7 @@ export function bakeVat(geometry, frames, skip = 0) {
       for (let r = 0; r < 3; r++) pos[o + r] = half(m[r] * x + m[3 + r] * y + m[6 + r] * z + m[9 + r]);
       nor[o] = snorm(nx / l); nor[o + 1] = snorm(ny / l); nor[o + 2] = snorm(nz / l);
     }
+    joints.forEach(({ bone, at: [x, y, z] }, k) => { const o = (row * w + verts + k) * 4, b = bone * 16; for (let r = 0; r < 3; r++) pos[o + r] = half(bones[b + r] * x + bones[b + 4 + r] * y + bones[b + 8 + r] * z + bones[b + 12 + r]); });
   });
   return { pos: dataTexture(pos, w, h, THREE.HalfFloatType, 'RGBA16F'), nor: dataTexture(nor, w, h, THREE.ByteType, 'RGBA8_SNORM') };
 }
@@ -50,7 +52,25 @@ export function bakeFaces(base, faces, expressions) {
   return { pos: dataTexture(pos, w, h, THREE.HalfFloatType, 'RGBA16F'), nor: dataTexture(nor, w, h, THREE.ByteType, 'RGBA8_SNORM'), count: w, faces: faces.length };
 }
 
-const head = (smooth, face) => /* glsl */`
+// Bagian yang terlepas (look.z dari simulasi) diringkas ke titik sendinya, jadi leher atau siku tertutup sendiri.
+// Nomor `bagian`: 1 kepala, 2 lengan bawah kanan, 3 penutup kepala, 4 perisai. Bit-nya sama dengan `events::part` di Rust.
+const severed = /* glsl */`
+  attribute float bagian; uniform int goreParts;
+  int sendiPutus() {
+    int lepas = int(look.z + 0.5) & goreParts, b = int(bagian + 0.5);
+    if (lepas == 0 || b == 0) return -1;
+    if (b == 1) return (lepas & 1) != 0 ? 0 : -1;
+    if (b == 2) return (lepas & 2) != 0 ? 1 : -1;
+    if (b == 3) return (lepas & 5) != 0 ? 0 : -1;
+    return (lepas & 8) != 0 ? 1 : -1;
+  }
+  vec3 utuhAtauPutus(vec3 p) {
+    int s = sendiPutus(); if (s < 0) return p;
+    int a, b; float k; vatRows(a, b, k);
+    return texelFetch(vatPos, ivec2(textureSize(vatPos, 0).x - 2 + s, a), 0).xyz;
+  }`;
+
+const head = (smooth, face, parts) => /* glsl */`
   attribute vec4 anim; // klip, fase, ekspresi, darah
   uniform sampler2D vatPos; uniform sampler2D vatNor;
   void vatRows(out int a, out int b, out float k) {
@@ -83,21 +103,24 @@ const head = (smooth, face) => /* glsl */`
     }
     return n;
   }` : 'vec3 vatPosition() { return vatRead(vatPos); } vec3 vatNormal() { return vatRead(vatNor); }'}
+  ${parts ? severed : 'vec3 utuhAtauPutus(vec3 p) { return p; }'}
 `;
 
 // Pasang pembacaan VAT ke material bawaan Three.js, termasuk material bayangan. `more(shader)` untuk tambahan lain; dijalankan
 // setelahnya, jadi `look` yang dipakai wajah boleh dideklarasikan di sana.
+// `parts` = uniform { value } berisi bagian yang boleh terlepas menurut tingkat gore; butuh `look`.
 // `smooth` menghaluskan gerak di antara dua frame; dari jauh dan pada bayangan bedanya tidak terlihat, jadi dimatikan.
-export function useVat(material, { vat, face }, { smooth = true, more } = {}) {
+export function useVat(material, { vat, face }, { smooth = true, more, parts } = {}) {
   material.onBeforeCompile = shader => {
     shader.uniforms.vatPos = { value: vat.pos }; shader.uniforms.vatNor = { value: vat.nor };
     if (face) { shader.uniforms.facePos = { value: face.pos }; shader.uniforms.faceNor = { value: face.nor }; shader.uniforms.headBone = { value: face.bone }; }
-    shader.vertexShader = head(smooth, face) + shader.vertexShader
+    if (parts) shader.uniforms.goreParts = parts;
+    shader.vertexShader = head(smooth, face, parts) + shader.vertexShader
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vatNormal();')
-      .replace('#include <begin_vertex>', 'vec3 transformed = vatPosition();');
+      .replace('#include <begin_vertex>', 'vec3 transformed = utuhAtauPutus(vatPosition());');
     more?.(shader);
   };
   // Jumlah titik kepala tertulis di dalam shader dan berbeda per faksi, jadi harus ikut di kunci program.
-  material.customProgramCacheKey = () => `vat${smooth ? '+halus' : ''}${face ? `+wajah${face.count}x${face.faces}` : ''}${more ? '+' + more.key : ''}`;
+  material.customProgramCacheKey = () => `vat${smooth ? '+halus' : ''}${parts ? '+putus' : ''}${face ? `+wajah${face.count}x${face.faces}` : ''}${more ? '+' + more.key : ''}`;
   return material;
 }

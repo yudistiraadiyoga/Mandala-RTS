@@ -12,6 +12,8 @@ import * as M from './military.js';
 import * as S from './siege.js';
 import { makeRng, hashStr } from './util.js';
 import { M as Msg } from '../i18n/index.js';
+import * as G from './geo.js';
+import { AI_GEO, ZOC } from '../data/geo.js';
 import { popFor } from './population.js';
 import { aiAgents, sees } from './agents.js';
 import { aiPolitics, people, isPlotting } from './politics.js';
@@ -88,7 +90,7 @@ function aiEconomy(s, f, rng) {
     const opts = R.buildOptions(s, pid).filter(o => o.ok && fs.gold - o.cost > reserve);
     if (!opts.length) continue;
     const score = o => {
-      let v = { pemerintahan: 10, pasar: 8, pertanian: 7, pelabuhan: 7, barak: 5, panahan: 4, istal: 3, ibadah: 3, tembok: 2, bengkel: 2 }[o.type];
+      let v = { pemerintahan: 10, pasar: 8, pertanian: 7, pelabuhan: 7, barak: 5, panahan: 4, istal: 3, ibadah: 3, tembok: 2, bengkel: 2, jalan: 2 }[o.type];
       if (o.type === 'ibadah' && ord <= 1) v += 9;
       if (o.type === 'tembok' && frontier) v += atWar ? 8 : 4;
       if (o.type === 'istal' && (res.has('kuda') || res.has('gajah'))) v += 4;
@@ -233,7 +235,7 @@ function aiRecruit(s, f, rng) {
     if (upkeep > gross * capFrac * (FACTIONS[f].minor ? 0.8 : 1)) break;
     let done = false;
     for (const pid of provs) {
-      const here = Object.values(s.armies).find(a => a.prov === pid && a.faction === f && a.units.length < R.MAX_UNITS);
+      const here = Object.values(s.armies).find(a => a.faction === f && a.units.length < R.MAX_UNITS && G.inCity(s, a, pid));
       if (!here && R.factionArmies(s, f).length >= R.maxArmies(s, f)) continue;
       const opts = R.recruitOptions(s, pid).filter(o => o.ok && fs.gold - o.cost > 150);
       if (!opts.length) continue;
@@ -258,7 +260,7 @@ function aiUpgrade(s, f, rng) {
   if (swaps <= 0) return;
   for (const a of R.factionArmies(s, f).sort((x, y) => R.armyPower(y) - R.armyPower(x))) {
     if (swaps <= 0) break;
-    if (s.provinces[a.prov].owner !== f || a.units.length < R.MAX_UNITS) continue;
+    if (s.provinces[a.prov].owner !== f || a.units.length < R.MAX_UNITS || !G.inCity(s, a, a.prov)) continue;
     const opts = R.recruitOptions(s, a.prov).filter(o => o.ok && o.d.tier >= 2);
     if (!opts.length) continue;
     while (swaps > 0) {
@@ -299,7 +301,7 @@ function graphPath(s, f, from, goalFn, maxNodes = 400) {
 // What stands in the way there, as far as our eyes reach: an army in the fog is not counted.
 function defenseAt(s, f, pid) {
   let d = 0;
-  if (sees(s, f, pid)) for (const a of Object.values(s.armies)) if (a.prov === pid && R.atWar(s, f, a.faction)) d += R.armyPower(a);
+  if (sees(s, f, pid)) for (const a of Object.values(s.armies)) if (G.inCity(s, a, pid) && R.atWar(s, f, a.faction)) d += R.armyPower(a);
   const o = s.provinces[pid].owner;
   if (o !== f && R.atWar(s, f, o) && o !== 'rebels') d += R.garrisonPower(s, pid, S.wallWorth(R.siegeOf(s, pid)));
   return d;
@@ -310,30 +312,32 @@ async function aiMilitary(s, f, rng, hooks) {
   // merge armies sharing a province
   for (const a of R.factionArmies(s, f)) {
     if (!s.armies[a.id]) continue;
-    const other = R.factionArmies(s, f).find(b => b.id !== a.id && b.prov === a.prov && s.armies[b.id]);
+    const other = R.factionArmies(s, f).find(b => b.id !== a.id && G.together(s, a, b) && s.armies[b.id]);
     if (other && a.units.length + other.units.length <= R.MAX_UNITS) M.mergeArmies(s, a.id, other.id);
   }
   const boldness = { ekspansionis: 1.0, oportunis: 1.15, pedagang: 1.3, bertahan: 1.35 }[fs.personality] || 1.2;
   const armies = R.factionArmies(s, f).sort((a, b) => R.armyPower(b) - R.armyPower(a));
   await aiSally(s, f, hooks);
+  if (s.geo) for (const p of R.ownedProvinces(s, f)) for (const n of s.provinces[p].raid ? G.nodesOf(s, p) : []) if (n.left && fs.gold > G.repairCost(s, p, n.kind) * AI_GEO.repair) G.repair(s, p, n.kind);
   for (const army of armies) {
     if (!s.armies[army.id] || army.moves <= 0 || !army.units.length) continue;
     const power = R.armyPower(army);
-    if (R.siegeOf(s, army.prov)?.by === f && await aiSiege(s, f, army, boldness, hooks)) continue;
+    if (R.siegeOf(s, army.prov)?.by === f && G.inCity(s, army, army.prov) && await aiSiege(s, f, army, boldness, hooks)) continue;
     const full = army.units.reduce((t, u) => t + UNITS[u.t].men, 0);
     const cur = army.units.reduce((t, u) => t + u.men, 0);
-    const reach = M.reachable(s, army);
+    const view = s.geo ? G.survey(s, army) : null, reach = view ? view.cities : M.reachable(s, army);
     const P = s.provinces[army.prov];
     // weak army: go home to replenish
     if (cur < full * 0.45 && wars.length) {
       if (P.owner !== f) {
         const home = Object.keys(reach).filter(p => s.provinces[p].owner === f && !reach[p].hostile && !R.siegeOf(s, p)).sort((a, b) => reach[b].left - reach[a].left)[0];
-        if (home) M.moveArmyTo(s, army, home);
-      }
+        if (home) M.moveArmyTo(s, army, home); else if (view) homeward(s, army);
+      } else if (view && !army.at) homeward(s, army);
       continue;
     }
     if (!wars.length) {
-      if (P.owner !== f && !R.friendly(s, f, P.owner)) {
+      if (view && !army.at) homeward(s, army);
+      else if (P.owner !== f && !R.friendly(s, f, P.owner)) {
         const path = graphPath(s, f, army.prov, p => s.provinces[p].owner === f);
         if (path) await advanceAlong(s, army, path, hooks, power, boldness);
       }
@@ -351,11 +355,11 @@ async function aiMilitary(s, f, rng, hooks) {
     }
     if (defended) continue;
     // 2) attack a reachable target
-    let best = null, bestScore = 0, invest = false;
+    let best = null, bestScore = 0, invest = false, prey = null;
     for (const pid in reach) {
       const r = reach[pid];
       const o = s.provinces[pid].owner;
-      const enemyArmies = Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, f, a.faction) && sees(s, f, pid));
+      const enemyArmies = Object.values(s.armies).some(a => G.inCity(s, a, pid) && R.atWar(s, f, a.faction) && sees(s, f, pid));
       if (!r.hostile && !enemyArmies) continue;
       const def = defenseAt(s, f, pid), sg = R.siegeOf(s, pid), help = sg && sg.by !== f && R.friendly(s, f, o) ? insidePower(s, pid) : 0;
       const storm = power + help >= def * boldness * (r.hostile && s.provinces[pid].buildings.tembok && !enemyArmies ? AI_SIEGE.storm : 1);
@@ -364,9 +368,15 @@ async function aiMilitary(s, f, rng, hooks) {
       if (enemyArmies) val += 12;
       if (help) val += 25; else if (!storm) val *= 0.75;
       if (o === s.player) val += 4;
-      const sc = val / (1 + r.path.length * 0.4) * (r.sea ? 0.8 : 1);
+      const sc = val / (1 + (r.steps ?? r.path.length) * 0.4) * (r.sea ? 0.8 : 1);
       if (sc > bestScore) { bestScore = sc; best = pid; invest = !storm; }
     }
+    // the open field: an army on its own, worth most when it stands on our land
+    if (view) for (const { army: foe, cost } of view.foes) {
+      const def = view.foes.reduce((t, e) => t + (e.army === foe || G.gap(e.army, foe) <= ZOC.reinforce ? R.armyPower(e.army) : 0), 0); if (power < def * boldness) continue;
+      const sc = (AI_GEO.foe + (s.provinces[foe.prov].owner === f ? AI_GEO.home : 0)) / (1.4 + cost / G.AP * 0.4); if (sc > bestScore) { bestScore = sc; prey = foe; }
+    }
+    if (prey) { const res = M.march(s, army, { foe: prey.id }); if (res.battle) await fight(s, res.battle, hooks); continue; }
     if (best) {
       const res = M.moveArmyTo(s, army, best);
       if (res.battle && invest && S.besiege(s, army, res.battle.pid)) continue;
@@ -378,8 +388,19 @@ async function aiMilitary(s, f, rng, hooks) {
       const o = s.provinces[p].owner;
       return o !== f && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
     });
-    if (path) await advanceAlong(s, army, path, hooks, power, boldness);
+    if (view && (!path || rng() < AI_GEO.raid) && aiRaid(s, f, army, view, power, rng)) continue;
+    if (path) await advanceAlong(s, army, path, hooks, power, boldness); else if (view && !army.at && P.owner !== f) homeward(s, army);
   }
+}
+// Peta kontinu: pulang ke kota sendiri yang terdekat, atau menjarah bangunan musuh ketika kotanya terlalu kuat.
+function homeward(s, army) {
+  const f = army.faction, near = PROV_IDS.filter(p => s.provinces[p].owner === f && !R.siegeOf(s, p)).sort((a, b) => Math.hypot(PROV[a].ax - army.x, PROV[a].ay - army.y) - Math.hypot(PROV[b].ax - army.x, PROV[b].ay - army.y));
+  if (near.length) M.march(s, army, { city: near[0] });
+}
+function aiRaid(s, f, army, view, power, rng) {
+  const danger = n => Object.values(s.armies).reduce((t, a) => t + (!a.sea && R.atWar(s, f, a.faction) && Math.hypot(a.x - n.x, a.y - n.y) < AI_GEO.danger && G.armySeen(s, f, a) ? R.armyPower(a) : 0), 0);
+  const n = view.nodes.filter(n => power > danger(n)).sort((a, b) => G.nodeWorth(s, b.pid, b.kind) - b.cost * 0.3 - G.nodeWorth(s, a.pid, a.kind) + a.cost * 0.3)[0]; if (!n) return false;
+  M.march(s, army, { node: [n.pid, n.kind] }); if (army.moves <= 0) army.moves = 0.01; return !!G.raid(s, army, n.pid, n.kind, rng() < AI_GEO.burn ? 'burn' : 'loot').gold;
 }
 
 // ---------- sieges ----------
@@ -409,7 +430,7 @@ async function advanceAlong(s, army, path, hooks, power, boldness) {
   // farthest reachable province along the path
   for (let i = path.length - 1; i >= 1; i--) {
     const pid = path[i]; const r = reach[pid]; if (!r) continue;
-    if (r.hostile || Object.values(s.armies).some(a => a.prov === pid && R.atWar(s, army.faction, a.faction))) {
+    if (r.hostile || Object.values(s.armies).some(a => G.inCity(s, a, pid) && R.atWar(s, army.faction, a.faction))) {
       if (power < defenseAt(s, army.faction, pid) * boldness) {
         if (!S.canBesiege(s, army, pid) || power < defenseAt(s, army.faction, pid) * boldness * AI_SIEGE.invest) continue;
         const res = M.moveArmyTo(s, army, pid); if (res.battle) S.besiege(s, army, res.battle.pid); return;
@@ -419,6 +440,7 @@ async function advanceAlong(s, army, path, hooks, power, boldness) {
     if (res.battle) await fight(s, res.battle, hooks);
     return;
   }
+  if (s.geo) { const next = path.find((p, i) => i > 0 && p !== army.at); if (next) M.march(s, army, { city: next }); } // several turns away
 }
 
 export async function fight(s, b, hooks) {

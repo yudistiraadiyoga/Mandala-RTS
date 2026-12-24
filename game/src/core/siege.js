@@ -2,9 +2,11 @@
 // State: s.sieges[pid] = { by, since, meter 0–3, food, maxFood, gear: { ladder, ram, tower, sap }, build, work }.
 import { PROV } from './world.js';
 import { UNITS } from '../data/units.js';
-import { SIEGE, STAGES, GEAR, GEAR_ORDER, WALL_LOSS } from '../data/siege.js';
+import { SIEGE, STAGES, GEAR, GEAR_ORDER } from '../data/siege.js';
+import { N } from './formulas.js';
 import * as R from './rules.js';
 import * as M from './military.js';
+import { inCity, encamp } from './geo.js';
 import { L, M as Msg, REFS } from '../i18n/index.js';
 import { clamp } from './util.js';
 REFS.gear = v => L(GEAR[v.gear].name);
@@ -12,19 +14,19 @@ REFS.stage = v => L(STAGES[v.stage].name);
 
 export const siegeOf = R.siegeOf;
 export const stageOf = sg => Math.min(3, Math.floor(sg.meter + 1e-6));
-export const besiegers = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => a.prov === pid && a.faction === sg.by) : []; };
+export const besiegers = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => a.faction === sg.by && inCity(s, a, pid)) : []; };
 // Armies shut in with the garrison.
-export const shutIn = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => a.prov === pid && a.faction !== sg.by && R.friendly(s, a.faction, s.provinces[pid].owner) && R.atWar(s, a.faction, sg.by)) : []; };
+export const shutIn = (s, pid) => { const sg = s.sieges[pid]; return sg ? Object.values(s.armies).filter(a => inCity(s, a, pid) && a.faction !== sg.by && R.friendly(s, a.faction, s.provinces[pid].owner) && R.atWar(s, a.faction, sg.by)) : []; };
 const guns = list => list.reduce((t, a) => t + a.units.filter(u => UNITS[u.t]?.cls === 'art').length, 0);
 const menOf = list => list.reduce((t, a) => t + a.units.reduce((x, u) => x + u.men, 0), 0);
 
-export function maxFood(s, pid) { const P = s.provinces[pid]; return Math.round((SIEGE.food + SIEGE.foodFarm * (P.buildings.pertanian || 0) + SIEGE.foodLevel * P.level) * 2) / 2; }
+export function maxFood(s, pid) { const P = s.provinces[pid]; return N.siegeFood(P.buildings.pertanian || 0, P.level); }
 export const eats = (s, pid) => (PROV[pid].coastal && s.provinces[pid].buildings.pelabuhan && !R.blockaded(s, pid) ? SIEGE.portShare : 1);
 export function escalation(s, pid) {
   const by = s.sieges[pid]?.by, list = besiegers(s, pid);
-  return Math.max(0.25, SIEGE.rate + SIEGE.rateWall * (s.provinces[pid].buildings.tembok || 0) + Math.min(SIEGE.rateGunMax, guns(list) * SIEGE.rateGun) + 0.5 * R.fmod(by, 'siegeDmg'));
+  return N.escalation(s.provinces[pid].buildings.tembok || 0, guns(list), R.fmod(by, 'siegeDmg'));
 }
-export function workRate(s, pid) { const by = s.sieges[pid]?.by, list = besiegers(s, pid); return (SIEGE.work + menOf(list) / SIEGE.workMen + guns(list) * SIEGE.workGun) * (1 + R.fmod(by, 'siegeDmg')); }
+export function workRate(s, pid) { const by = s.sieges[pid]?.by, list = besiegers(s, pid); return N.workRate(menOf(list), guns(list), R.fmod(by, 'siegeDmg')); }
 
 // May this army invest pid now? It must stand in the province or be able to step into it.
 export function canBesiege(s, army, pid) {
@@ -35,7 +37,8 @@ export function canBesiege(s, army, pid) {
 // The army moves in front of the walls. A battle is not fought; whoever is inside stays inside.
 export function besiege(s, army, pid) {
   if (!canBesiege(s, army, pid)) return false;
-  if (army.prov !== pid) { M.hooks.move?.(army, army.prov, pid); army.from = army.prov; army.prov = pid; }
+  if (s.geo) encamp(s, army, pid);
+  else if (army.prov !== pid) { M.hooks.move?.(army, army.prov, pid); army.from = army.prov; army.prov = pid; }
   army.moves = 0; army.pendingPath = null;
   if (!siegeOf(s, pid)) {
     const food = maxFood(s, pid), o = s.provinces[pid].owner;
@@ -67,15 +70,10 @@ export function siegeTurn(s) {
       continue;
     }
     const seen = o === s.player || sg.by === s.player, before = stageOf(sg);
-    if (sg.build) {
-      sg.work += workRate(s, pid);
-      while (sg.build && sg.work >= GEAR[sg.build].cost) {
-        sg.work -= GEAR[sg.build].cost; sg.gear[sg.build]++;
-        if (sg.by === s.player) s.log.push({ turn: s.turn, msg: Msg('{0} selesai dibuat di depan {1}.', { gear: sg.build }, { prov: pid }), fac: [sg.by], type: 'good', prov: pid });
-        if (sg.gear[sg.build] >= GEAR[sg.build].max || sg.build === 'ladder') sg.build = GEAR_ORDER.find(k => k !== 'ladder' && sg.gear[k] < GEAR[k].max) || GEAR_ORDER.find(k => sg.gear[k] < GEAR[k].max) || null;
-      }
-    }
-    sg.meter = Math.min(3, sg.meter + escalation(s, pid)); sg.food -= eats(s, pid);
+    // Pekerjaan, eskalasi, dan pangan dihitung sekali jalan.
+    const G = sg.gear, [meter, food, work, ladder, ram, tower, sap, build, ...done] = N.siegeStep(sg.meter, sg.food, sg.work, G.ladder, G.ram, G.tower, G.sap, GEAR_ORDER.indexOf(sg.build), workRate(s, pid), escalation(s, pid), eats(s, pid));
+    Object.assign(sg, { meter, food, work, gear: { ladder, ram, tower, sap }, build: GEAR_ORDER[build] || null });
+    if (sg.by === s.player) done.forEach((n, i) => { for (; n > 0; n--) s.log.push({ turn: s.turn, msg: Msg('{0} selesai dibuat di depan {1}.', { gear: GEAR_ORDER[i] }, { prov: pid }), fac: [sg.by], type: 'good', prov: pid }); });
     const now = stageOf(sg), hungry = sg.food <= 0, loss = hungry ? SIEGE.starve : now >= 1 ? SIEGE.ration : null;
     if (now > before && seen) s.log.push({ turn: s.turn, msg: Msg('Pengepungan {0}: {1}.', { prov: pid }, { stage: now }), fac: [o, sg.by], type: o === s.player ? 'bad' : 'good', prov: pid });
     if (loss) {
@@ -96,5 +94,5 @@ function surrender(s, pid, sg) {
 // How much of its walls' worth a city still has against an assault (for estimates and automatic battles).
 export function wallWorth(sg) {
   if (!sg) return 1; const g = sg.gear || {}, st = sg.stage ?? stageOf(sg);
-  const W = WALL_LOSS; return clamp(1 - W.stage[st] - Math.min(1, g.ladder || 0) * W.ladder - Math.min(1, Math.max(g.ram || 0, sg.open ? 1 : 0)) * W.ram - (g.tower || 0) * W.tower - (g.sap || 0) * W.sap, W.least, 1);
+  return N.wallWorth(st, g.ladder || 0, Math.max(g.ram || 0, sg.open ? 1 : 0), g.tower || 0, g.sap || 0);
 }

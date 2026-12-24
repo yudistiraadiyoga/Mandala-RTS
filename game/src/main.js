@@ -13,6 +13,8 @@ import { FACTIONS } from './data/factions.js';
 import { el } from './core/util.js';
 import { audio } from './audio.js';
 import { openSettings } from './ui/settings.js';
+import { loadMap3D, mapChoice, setMapChoice } from './ui/map3d-ui.js';
+import { ready, leave } from './core/geo.js';
 document.title = T('MANDALA: Perang Kerajaan Asia'); document.documentElement.lang = LANG;
 
 class App {
@@ -44,23 +46,34 @@ class App {
     this.layer.innerHTML = '';
   }
   showMenu() { this.clear(); this.menu = new MainMenu(this.root, this); }
-  newCampaign(faction, difficulty) {
-    const s = newGame(faction, { difficulty });
+  // Mesin peta 3D, atau null bila pemain memilih 2.5D atau komputer ini tidak sanggup membukanya.
+  async engine3d(want) {
+    if (!want) return null; const cover = el('div', { class: 'map-loading' }, el('div', {}, el('b', {}, T('Melukis peta Asia')), el('span', {}, T('Gunung, sungai, dan kota sedang disiapkan.')))); document.body.append(cover);
+    await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+    try { return await loadMap3D(); } catch (e) { console.warn('Peta 3D tidak bisa dibuka:', e); toast(T('Peta 3D tidak bisa dibuka di komputer ini. Permainan memakai peta 2.5D.'), 'bad'); return null; } finally { cover.remove(); }
+  }
+  async switchMap(to3d) {
+    const s = this.campaign.state, engine = await this.engine3d(to3d); if (to3d && !engine) return; setMapChoice(to3d ? '3d' : '2.5d'); if (engine) ready(s); else leave(s);
+    this.clear(); this.campaign = new CampaignUI(this.root, s, this, engine);
+  }
+  async newCampaign(faction, difficulty, map = mapChoice()) {
+    const engine = await this.engine3d(map === '3d'), s = newGame(faction, { difficulty, geo: !!engine });
     updateFigures(s, true);
     runEvents(s);
     this.clear();
-    this.campaign = new CampaignUI(this.root, s, this);
+    this.campaign = new CampaignUI(this.root, s, this, engine);
     saveGame('autosave', serialize(s), this.campaign.saveMeta()).catch(() => {});
   }
   async loadSave(name) {
     try {
       const txt = await loadGame(name);
       if (!txt) { alertBox(T("Gagal memuat"), T("File simpanan tidak ditemukan.")); return; }
-      const s = deserialize(txt);
+      const engine = await this.engine3d(mapChoice() === '3d'), s = deserialize(txt);
+      if (engine) ready(s); else if (s.geo) leave(s);
       if (!s.rulers) updateFigures(s, true);
       upgradeGenerals(s); // saves from v0.3: commanders get their born trait and a record
       this.clear();
-      this.campaign = new CampaignUI(this.root, s, this);
+      this.campaign = new CampaignUI(this.root, s, this, engine);
       toast(T("Melanjutkan sebagai {0}.", FACTIONS[s.player].name));
     } catch (e) { console.error(e); alertBox(T("Gagal memuat"), T("File simpanan rusak atau tidak cocok: ") + e.message); }
   }

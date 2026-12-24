@@ -119,7 +119,11 @@ Yang terbukti paling berpengaruh di GPU acuan:
 - LOD2 dan bayangan membaca satu frame gerak, tanpa penghalusan.
 - Hutan lebat pernah memakan 28 dari 43 ms: 230 pohon dengan 120 lembar daun yang saling menembus, dan lembar berlubang tidak bisa menutup yang di belakangnya. Sekarang tiap tajuk punya **inti padat** yang digambar lebih dulu, daunnya 72 lembar, pohon diurutkan dari yang terdekat, dan pohon yang sedang tembus pandang memakai bentuk jarang (`*_tipis`). Sisanya sekitar 5 ms. Mengisi kedalaman lebih dulu justru memperlambat, karena lubang daun harus dihitung dua kali.
 - Panel HTML di atas medan laga hanya ditulis bila nilainya berubah (`put` di `battle/view.js`), dan tidak boleh memakai `transition` pada `width`. 17 bilah moral yang terus bergeser dulu membuat Chrome menata dan melukis ulang semua panel di setiap frame, sekitar separuh beban CPU proses kartu grafis.
-- Pohon medan laga punya shader sendiri (`TREE_V`, `TREE_F` di `campaign3d/pieces.js`): warna dan kadar tembus pandang dihitung per titik, bukan per piksel daun. Biaya pohon turun dari sekitar 20 menjadi 14 ms pada ketajaman penuh. Pohon yang lebih jauh dari 80 m memakai sekitar separuh lembar daun.
+- Pohon medan laga punya shader sendiri (`TREE_V`, `TREE_F` di `campaign3d/pieces.js`): warna dan kadar tembus pandang dihitung per titik, bukan per piksel daun. Biaya pohon turun dari sekitar 20 menjadi 14 ms pada ketajaman penuh.
+- Pohon laga yang lebih jauh dari 70 m digambar sebagai foto dari modelnya sendiri (`battle3d/woods.js`): satu bidang datar per pohon, difoto ulang bila arah kamera bergeser. Bayangannya memakai bentuk sederhana khusus bayangan.
+- Kanvas 2D seluas layar di atas WebGL memakan 10–20 FPS, walau isinya sedikit. Panji, garis, panah tujuan, dan hujan sekarang digambar `battle3d/pen.js` sebagai satu panggilan WebGL; perintahnya meniru kanvas 2D, jadi `battle/scene.js` tetap dipakai bersama versi 2.5D.
+- Gambar 3D ditulis ke tekstur lalu disalin ke layar. **Ketajamannya mengikuti waktu kartu grafis** (`render3d/gpuclock.js`, `quality` di `battle3d/scene3d.js`): di atas 10,5 ms turun, paling rendah 0,66 per sisi, dan naik lagi bila longgar. Tepinya ditajamkan saat disalin. Panji, garis, dan tulisan selalu setajam layar.
+- Jangan menurunkan kelas dari `THREE.Object3D` untuk alat yang punya metode `scale`, `rotate`, atau sejenisnya: sifat bawaan dengan nama yang sama menutupi metode itu.
 - Noda darah dicap ke tekstur tanah setiap 12 frame. Berpindah tekstur tujuan membuat kartu grafis menunggu 5 sampai 20 ms, berapa pun jumlah nodanya.
 
 Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23). Diukur tepat setelah Slice 1, saat Blender dari proyek lain juga berjalan:
@@ -151,7 +155,7 @@ Angkanya berubah menurut panas laptop dan program lain: pada malam yang sama ade
 
 Ruang CPU tetap tipis di i7-5600U: pada pengukuran lain di hari yang sama, saat CPU 100% terpakai, adegan dekat turun sampai 44 FPS.
 
-`npm run bench:3d` mencetak dua angka: `kerja` (CPU dan GPU, ikut naik bila program lain sibuk) dan `GPU` (lebih tahan gangguan). Tutup program lain sebelum menyimpulkan FPS.
+`npm run bench:3d` mencetak dua angka: `kerja` (CPU dan GPU, ikut naik bila program lain sibuk) dan `GPU` (lebih tahan gangguan). Bila skrip permainan galat, alat ini gagal dan mencetak `GALAT SKRIP`, karena layar yang berhenti terukur 60 FPS. Tutup program lain sebelum menyimpulkan FPS.
 
 ## Memasang alat
 

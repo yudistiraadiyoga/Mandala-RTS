@@ -16,7 +16,7 @@ for (const line of read('crates/mandala-sim/tests/golden.txt').toString().trim()
 const cam = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1.0002, -1, 0, -2, 400 * 1.0002 - 0.2, 400], eye = { x: 0, y: 2, z: 400 };
 const b = new SimBridge(memory);
 assert.equal(b.frame(0.05, cam, eye), false);
-assert.equal(b.sim.tick(), 1); assert.equal(b.count[2], 4000);
+assert.equal(b.sim.tick(), 1); assert.deepEqual([...b.count], [0, 0, 2000, 0, 0, 2000]);
 assert.equal(b.matrix[0].buffer, memory.buffer, 'view harus menunjuk ke memori WebAssembly, bukan salinan');
 const before = b.matrix[2].slice(0, 16); assert.ok(before[15] === 1 && before.every(Number.isFinite));
 const old = memory.buffer; memory.grow(16); assert.notEqual(memory.buffer, old);

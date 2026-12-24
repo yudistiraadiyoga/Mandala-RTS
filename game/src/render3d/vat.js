@@ -1,48 +1,103 @@
 // Vertex Animation Texture (VAT): posisi dan arah permukaan setiap titik di setiap frame animasi disimpan di tekstur,
 // lalu dibaca vertex shader. Ribuan prajurit beranimasi tanpa tulang dan tanpa kerja CPU.
-// Susunan: x = nomor titik, y = klip × FRAMES + frame. Blender (Slice 2) wajib mengekspor susunan yang sama.
+// Susunan: x = nomor titik, y = klip × FRAMES + frame. Dibuat saat memuat, dari rig dan klip di berkas .glb.
+//
+// Kepala LOD0 berbeda untuk tiap prajurit, jadi titiknya tidak ada di VAT. Titik itu dibaca dari tekstur wajah
+// (baris = wajah, lalu ekspresi) dan digerakkan matriks tulang kepala.
 import * as THREE from 'three';
 
 export const FRAMES = 16; // per klip; frame terakhir menyambung ke frame pertama
 
-// pose(klip, fase, titik, posisi, normal) mengubah posisi dan normal satu titik di tempat.
-export function bakeVat(geometry, clips, pose) {
-  const P = geometry.attributes.position, N = geometry.attributes.normal, w = P.count, h = clips * FRAMES;
-  const pos = new Uint16Array(w * h * 4), nor = new Int8Array(w * h * 4), p = new THREE.Vector3(), n = new THREE.Vector3();
-  const half = THREE.DataUtils.toHalfFloat;
-  for (let c = 0, o = 0; c < clips; c++) for (let f = 0; f < FRAMES; f++) for (let v = 0; v < w; v++, o += 4) {
-    p.fromBufferAttribute(P, v); n.fromBufferAttribute(N, v); pose(c, f / FRAMES, v, p, n);
-    pos[o] = half(p.x); pos[o + 1] = half(p.y); pos[o + 2] = half(p.z);
-    nor[o] = Math.round(n.x * 127); nor[o + 1] = Math.round(n.y * 127); nor[o + 2] = Math.round(n.z * 127);
-  }
-  const tex = (data, type, format) => {
-    const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, type);
-    t.internalFormat = format; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
-    return t;
-  };
-  return { pos: tex(pos, THREE.HalfFloatType, 'RGBA16F'), nor: tex(nor, THREE.ByteType, 'RGBA8_SNORM') };
+export function dataTexture(data, w, h, type, internalFormat) {
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, type);
+  t.internalFormat = internalFormat; t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+  return t;
+}
+const half = THREE.DataUtils.toHalfFloat, snorm = v => Math.round(Math.max(-1, Math.min(1, v)) * 127);
+
+// frames: matriks tulang (Float32Array, 16 angka per tulang) untuk tiap baris. Titik ke `skip` ke atas saja yang dihitung.
+export function bakeVat(geometry, frames, skip = 0) {
+  const { position: P, normal: N, skinIndex: I, skinWeight: W } = geometry.attributes, w = P.count, h = frames.length;
+  const pos = new Uint16Array(w * h * 4), nor = new Int8Array(w * h * 4), m = new Float32Array(12);
+  frames.forEach((bones, row) => {
+    for (let v = skip, o = (row * w + skip) * 4; v < w; v++, o += 4) {
+      m.fill(0);
+      for (let k = 0; k < 4; k++) {
+        const g = W.getComponent(v, k); if (!g) continue;
+        const b = I.getComponent(v, k) * 16;
+        for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) m[c * 3 + r] += bones[b + c * 4 + r] * g;
+      }
+      const x = P.getX(v), y = P.getY(v), z = P.getZ(v), a = N.getX(v), b = N.getY(v), c = N.getZ(v);
+      const nx = m[0] * a + m[3] * b + m[6] * c, ny = m[1] * a + m[4] * b + m[7] * c, nz = m[2] * a + m[5] * b + m[8] * c, l = Math.hypot(nx, ny, nz) || 1;
+      for (let r = 0; r < 3; r++) pos[o + r] = half(m[r] * x + m[3 + r] * y + m[6 + r] * z + m[9 + r]);
+      nor[o] = snorm(nx / l); nor[o + 1] = snorm(ny / l); nor[o + 2] = snorm(nz / l);
+    }
+  });
+  return { pos: dataTexture(pos, w, h, THREE.HalfFloatType, 'RGBA16F'), nor: dataTexture(nor, w, h, THREE.ByteType, 'RGBA8_SNORM') };
 }
 
-const head = smooth => /* glsl */`
+// Bentuk wajah dan ekspresi. shapes: [{ pos, nor }] posisi dan normal utuh; baris 0..faces-1 wajah, sisanya selisih ekspresi dari `base`.
+export function bakeFaces(base, faces, expressions) {
+  const w = base.pos.length / 3, h = faces.length + expressions.length + 1;
+  const pos = new Uint16Array(w * h * 4), nor = new Int8Array(w * h * 4);
+  const put = (row, s, from) => {
+    for (let i = 0, o = row * w * 4; i < w * 3; i += 3, o += 4) for (let k = 0; k < 3; k++) {
+      pos[o + k] = half(s.pos[i + k] - (from ? from.pos[i + k] : 0)); nor[o + k] = snorm((s.nor[i + k] - (from ? from.nor[i + k] : 0)) * (from ? 0.5 : 1));
+    }
+  };
+  faces.forEach((s, k) => put(k, s)); // ekspresi 0 (fokus) selisihnya nol, jadi barisnya dibiarkan kosong
+  expressions.forEach((s, k) => put(faces.length + 1 + k, s, base));
+  return { pos: dataTexture(pos, w, h, THREE.HalfFloatType, 'RGBA16F'), nor: dataTexture(nor, w, h, THREE.ByteType, 'RGBA8_SNORM'), count: w, faces: faces.length };
+}
+
+const head = (smooth, face) => /* glsl */`
   attribute vec4 anim; // klip, fase, ekspresi, darah
   uniform sampler2D vatPos; uniform sampler2D vatNor;
-  vec3 vatRead(sampler2D t) {
-    float f = anim.y * ${FRAMES}.0; int a = int(f) % ${FRAMES}, b = (a + 1) % ${FRAMES}, row = int(anim.x) * ${FRAMES};
-    vec3 p = texelFetch(t, ivec2(gl_VertexID, row + a), 0).xyz;
-    return ${smooth ? 'mix(p, texelFetch(t, ivec2(gl_VertexID, row + b), 0).xyz, fract(f))' : 'p'};
+  void vatRows(out int a, out int b, out float k) {
+    float f = anim.y * ${FRAMES}.0; int row = int(anim.x) * ${FRAMES}; a = int(f) % ${FRAMES}; b = row + (a + 1) % ${FRAMES}; a += row; k = fract(f);
   }
+  vec3 vatRead(sampler2D t) {
+    int a, b; float k; vatRows(a, b, k);
+    vec3 p = texelFetch(t, ivec2(gl_VertexID, a), 0).xyz;
+    return ${smooth ? 'mix(p, texelFetch(t, ivec2(gl_VertexID, b), 0).xyz, k)' : 'p'};
+  }
+  ${face ? /* glsl */`
+  uniform sampler2D facePos; uniform sampler2D faceNor; uniform sampler2D headBone; // headBone: 4 kolom matriks per baris
+  int faceRow() { return int(look.y * ${face.faces}.0) % ${face.faces}; }
+  vec4 headCol(int c, int a, int b, float k) { return mix(texelFetch(headBone, ivec2(c, a), 0), texelFetch(headBone, ivec2(c, b), 0), k); }
+  vec3 vatPosition() {
+    vec3 p = vatRead(vatPos);
+    if (gl_VertexID < ${face.count}) {
+    int a, b; float k; vatRows(a, b, k);
+    p = texelFetch(facePos, ivec2(gl_VertexID, faceRow()), 0).xyz + texelFetch(facePos, ivec2(gl_VertexID, ${face.faces} + int(anim.z)), 0).xyz;
+    p = headCol(0, a, b, k).xyz * p.x + headCol(1, a, b, k).xyz * p.y + headCol(2, a, b, k).xyz * p.z + headCol(3, a, b, k).xyz;
+    }
+    return p;
+  }
+  vec3 vatNormal() {
+    vec3 n = vatRead(vatNor);
+    if (gl_VertexID < ${face.count}) {
+    int a, b; float k; vatRows(a, b, k);
+    n = normalize(texelFetch(faceNor, ivec2(gl_VertexID, faceRow()), 0).xyz + 2.0 * texelFetch(faceNor, ivec2(gl_VertexID, ${face.faces} + int(anim.z)), 0).xyz);
+    n = headCol(0, a, b, k).xyz * n.x + headCol(1, a, b, k).xyz * n.y + headCol(2, a, b, k).xyz * n.z;
+    }
+    return n;
+  }` : 'vec3 vatPosition() { return vatRead(vatPos); } vec3 vatNormal() { return vatRead(vatNor); }'}
 `;
 
-// Pasang pembacaan VAT ke material bawaan Three.js, termasuk material bayangan. `more(shader)` untuk tambahan lain.
+// Pasang pembacaan VAT ke material bawaan Three.js, termasuk material bayangan. `more(shader)` untuk tambahan lain; dijalankan
+// setelahnya, jadi `look` yang dipakai wajah boleh dideklarasikan di sana.
 // `smooth` menghaluskan gerak di antara dua frame; dari jauh dan pada bayangan bedanya tidak terlihat, jadi dimatikan.
-export function useVat(material, vat, { smooth = true, more } = {}) {
+export function useVat(material, { vat, face }, { smooth = true, more } = {}) {
   material.onBeforeCompile = shader => {
     shader.uniforms.vatPos = { value: vat.pos }; shader.uniforms.vatNor = { value: vat.nor };
-    shader.vertexShader = head(smooth) + shader.vertexShader
-      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vatRead(vatNor);')
-      .replace('#include <begin_vertex>', 'vec3 transformed = vatRead(vatPos);');
+    if (face) { shader.uniforms.facePos = { value: face.pos }; shader.uniforms.faceNor = { value: face.nor }; shader.uniforms.headBone = { value: face.bone }; }
+    shader.vertexShader = head(smooth, face) + shader.vertexShader
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vatNormal();')
+      .replace('#include <begin_vertex>', 'vec3 transformed = vatPosition();');
     more?.(shader);
   };
-  material.customProgramCacheKey = () => `vat${smooth ? '+halus' : ''}${more ? '+' + more.name : ''}`;
+  // Jumlah titik kepala tertulis di dalam shader dan berbeda per faksi, jadi harus ikut di kunci program.
+  material.customProgramCacheKey = () => `vat${smooth ? '+halus' : ''}${face ? `+wajah${face.count}x${face.faces}` : ''}${more ? '+' + more.key : ''}`;
   return material;
 }

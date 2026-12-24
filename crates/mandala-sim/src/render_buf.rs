@@ -1,12 +1,16 @@
 //! Data satu frame untuk kartu grafis. Prajurit di luar pandangan dibuang, sisanya dibagi ke tiga tingkat detail (LOD),
 //! lalu ditulis rapat ke array datar, dari yang terdekat supaya GPU tidak mewarnai piksel yang nanti tertutup. Three.js membaca array itu langsung dari memori WebAssembly, tanpa salinan.
 //!
-//! Tiap LOD punya ruang sendiri sebesar jumlah prajurit, jadi alamatnya tidak pernah berpindah setelah `new`.
+//! Tiap kelompok (jenis model × LOD) punya ruang sendiri sebesar jumlah prajurit, jadi alamatnya tidak pernah berpindah
+//! setelah `new`. Nomor kelompok = jenis × `LODS` + LOD. Jenis model saat ini sama dengan pihak.
 
 use crate::battle_sim::Battle;
 use crate::math::{angle_diff, cos, sin};
 
 pub const LODS: usize = 3;
+/// Jenis model prajurit yang digambar bersama.
+pub const KINDS: usize = 2;
+pub const GROUPS: usize = KINDS * LODS;
 /// Matriks 4×4, urut kolom.
 pub const MATRIX: usize = 16;
 /// nomor klip, fase 0..1, ekspresi wajah, noda darah 0..1
@@ -25,7 +29,7 @@ pub struct RenderBuf {
     pub matrix: Vec<f32>,
     pub anim: Vec<f32>,
     pub look: Vec<f32>,
-    pub count: [u32; LODS],
+    pub count: [u32; GROUPS],
     capacity: usize,
     bucket: Vec<u8>,
     order: Vec<u32>,
@@ -45,10 +49,10 @@ pub struct LodLimits {
 impl RenderBuf {
     pub fn new(capacity: usize) -> Self {
         RenderBuf {
-            matrix: vec![0.0; capacity * MATRIX * LODS],
-            anim: vec![0.0; capacity * ANIM * LODS],
-            look: vec![0.0; capacity * LOOK * LODS],
-            count: [0; LODS],
+            matrix: vec![0.0; capacity * MATRIX * GROUPS],
+            anim: vec![0.0; capacity * ANIM * GROUPS],
+            look: vec![0.0; capacity * LOOK * GROUPS],
+            count: [0; GROUPS],
             capacity,
             bucket: vec![0; capacity],
             order: vec![0; capacity],
@@ -117,7 +121,7 @@ impl RenderBuf {
             }
         }
 
-        self.count = [0; LODS];
+        self.count = [0; GROUPS];
         for k in 0..visible {
             let i = self.order[k] as usize;
             let lod = if self.dist[i] < near {
@@ -127,8 +131,9 @@ impl RenderBuf {
             } else {
                 2
             };
-            let at = lod * self.capacity + self.count[lod] as usize;
-            self.count[lod] += 1;
+            let group = b.side[i] as usize * LODS + lod;
+            let at = group * self.capacity + self.count[group] as usize;
+            self.count[group] += 1;
 
             let x = b.old_x[i] + (b.x[i] - b.old_x[i]) * alpha;
             let z = b.old_z[i] + (b.z[i] - b.old_z[i]) * alpha;
@@ -201,26 +206,31 @@ mod tests {
     #[test]
     fn semua_terlihat_dari_jauh_dan_tidak_ada_dari_balik_kamera() {
         let (b, r) = frame([0.0, 2.0, 400.0]);
-        assert_eq!(r.count, [0, 0, b.len() as u32]);
+        let half = b.len() as u32 / 2;
+        assert_eq!(r.count, [0, 0, half, 0, 0, half]);
         let (_, r) = frame([0.0, 2.0, -400.0]);
-        assert_eq!(r.count, [0, 0, 0]);
+        assert_eq!(r.count, [0; GROUPS]);
     }
 
     #[test]
     fn jumlah_detail_tinggi_dibatasi() {
         let (_, r) = frame([0.0, 2.0, 60.0]);
-        assert!(r.count[0] > 0 && r.count[0] as usize <= LIM.max_near, "{:?}", r.count);
-        assert!((r.count[0] + r.count[1]) as usize <= LIM.max_near + LIM.max_mid, "{:?}", r.count);
-        assert!(r.count[2] > 0);
+        let total = |lod: usize| (0..KINDS).map(|k| r.count[k * LODS + lod] as usize).sum::<usize>();
+        assert!(total(0) > 0 && total(0) <= LIM.max_near, "{:?}", r.count);
+        assert!(total(0) + total(1) <= LIM.max_near + LIM.max_mid, "{:?}", r.count);
+        assert!(total(2) > 0);
     }
 
     #[test]
     fn matriks_memuat_posisi_antara_dua_langkah() {
         let (b, r) = frame([0.0, 2.0, 400.0]);
-        // Semua masuk LOD2; `order` mencatat prajurit mana yang ada di tiap tempat.
-        for k in [0, 1999, 3999] {
-            let i = r.order[k] as usize;
-            let m = &r.matrix[(2 * r.capacity() + k) * MATRIX..][..MATRIX];
+        // Semua masuk LOD2; `order` mencatat urutan prajurit, dan tiap pihak ditulis ke kelompoknya sendiri.
+        let mut next = [0; KINDS];
+        for &i in &r.order {
+            let i = i as usize;
+            let kind = b.side[i] as usize;
+            let m = &r.matrix[((kind * LODS + 2) * r.capacity() + next[kind]) * MATRIX..][..MATRIX];
+            next[kind] += 1;
             assert!((m[12] - (b.old_x[i] + b.x[i]) / 2.0).abs() < 1e-5);
             assert!((m[14] - (b.old_z[i] + b.z[i]) / 2.0).abs() < 1e-5);
             assert_eq!(m[15], 1.0);
@@ -231,14 +241,14 @@ mod tests {
     fn terdekat_ditulis_lebih_dulu() {
         let eye = [0.0, 2.0, 60.0];
         let (_, r) = frame(eye);
-        for lod in 0..LODS {
-            let d: Vec<f32> = (0..r.count[lod] as usize)
+        for group in 0..GROUPS {
+            let d: Vec<f32> = (0..r.count[group] as usize)
                 .map(|k| {
-                    let m = &r.matrix[(lod * r.capacity() + k) * MATRIX..][..MATRIX];
+                    let m = &r.matrix[(group * r.capacity() + k) * MATRIX..][..MATRIX];
                     ((m[12] - eye[0]).powi(2) + (m[14] - eye[2]).powi(2)).sqrt()
                 })
                 .collect();
-            assert!(d.windows(2).all(|w| w[1] > w[0] - 4.0), "LOD{lod} tidak urut");
+            assert!(d.windows(2).all(|w| w[1] > w[0] - 4.0), "kelompok {group} tidak urut");
         }
     }
 

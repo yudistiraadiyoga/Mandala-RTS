@@ -11,27 +11,42 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
 | ○ `crates/mandala-sim/src/combat/` | Duel, rumus tempur, moral, kejadian gore (Slice 3) |
 | ○ `crates/mandala-sim/src/campaign_sim/` | Peta kontinu, AP, Zone of Control, ekonomi (Slice 4) |
-| `game/src/render3d/` | `bridge.js` (memori WASM), `crowd.js` (prajurit instanced), `vat.js`, `stage.js`, `main.js`, `bench.js` |
-| ○ `game/assets/models/` | `.glb` dan VAT dari Blender (Slice 2) |
-| ○ `tools/blender/` | Skrip `bpy`: wajah, badan, senjata, bangunan, bake VAT (Slice 2) |
+| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
+| `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
+| `tools/blender/` | `face_gen.py` (wajah), `armor_gen.py` (badan, zirah, senjata), `rig.py` (tulang, gerak), `textures.py`, `figures3d.py` (tokoh), `build_soldiers.py` (ekspor) |
 | `tests/sim3d/` | Tes hasil WebAssembly dan jembatan di Node |
 | `game/wasm/`, `game/vendor/` | Hasil build, tidak masuk Git |
 
 ## Kontrak data per frame
 
-`SimBridge.frame()` menulis kamera ke memori WASM, menjalankan langkah simulasi yang tertunda, lalu memanggil `write_frame`. Rust membuang prajurit di luar pandangan, membagi sisanya ke tiga LOD, dan menulis array rapat. `InstancedMesh` memakai view ke array itu, jadi tidak ada salinan di CPU. Pengiriman ke GPU tetap terjadi, hanya sepanjang jumlah yang terlihat.
+`SimBridge.frame()` menulis kamera ke memori WASM, menjalankan langkah simulasi yang tertunda, lalu memanggil `write_frame`. Rust membuang prajurit di luar pandangan, membagi sisanya ke enam kelompok (jenis model × 3 LOD), dan menulis array rapat. `InstancedMesh` memakai view ke array itu, jadi tidak ada salinan di CPU. Pengiriman ke GPU tetap terjadi, hanya sepanjang jumlah yang terlihat.
 
 | Array | Isi per prajurit |
 | --- | --- |
 | `matrix` | Matriks 4×4, urut kolom |
 | `anim` | nomor klip, fase 0..1, ekspresi wajah (0 fokus, 1 teriak, 2 sakit, 3 panik, 4 gugur), noda darah 0..1 |
 | `look` | pihak, variasi tetap 0..1 |
-| `count` | Jumlah prajurit per LOD |
+| `count` | Jumlah prajurit per kelompok; nomor kelompok = jenis × 3 + LOD |
 
-- Tiap LOD punya ruang sendiri sebesar jumlah seluruh prajurit, jadi alamatnya tetap.
+- Tiap kelompok punya ruang sendiri sebesar jumlah seluruh prajurit, jadi alamatnya tetap.
 - Bila memori WASM membesar, semua view lama kosong. `refresh()` mendeteksinya dan `Crowd.update(true)` mengganti view.
 - Decal darah, mayat, dan antrean kejadian gore ditambahkan di Slice 3 sebagai array baru dengan pola yang sama.
 - Prajurit di luar pandangan juga tidak membuat bayangan. Batas buangnya dilonggarkan 1,4 m.
+
+## Model prajurit
+
+`npm run build:models` menjalankan Blender tanpa layar. Tiap faksi menghasilkan dua `.glb`:
+
+| Berkas | Isi |
+| --- | --- |
+| `<faksi>.glb` | Rig 18 tulang, klip `idle`, `walk`, `fight` (16 frame), mesh `LOD0_kepala`, `LOD0_badan`, `LOD1`, `LOD2` |
+| `<faksi>-potret.glb` | Kepala lebih halus, jubah, zirah, dan penutup kepala untuk potret |
+
+- **Wajah:** `LOD0_kepala` memuat 16 blendshape wajah dan empat ekspresi. Prajurit memilih wajahnya dari `look.y`. Tekstur wajahnya satu lapis per orang.
+- **VAT dibuat saat memuat,** dari rig di `.glb`, bukan disimpan sebagai berkas. Berkasnya lebih kecil, dan urutan titik boleh berubah saat ekspor. Kepala LOD0 tidak masuk VAT: titiknya dibaca dari tekstur wajah, lalu digerakkan matriks tulang kepala.
+- **`_BAHAN`:** satu angka per titik. Bagian bulat adalah lapis bahan (-1 = kulit), pecahannya bobot warna faksi × 0,9.
+- **Pemeriksaan otomatis:** skrip Blender berhenti bila segitiga melebihi anggaran, atau bila helm menutup mata, hidung, atau mulut dari depan atau dari 45 derajat. `test_models.mjs` memeriksa hasilnya tanpa Blender.
+- **Melihat model:** `3d.html?jajar=8`, dengan `klip=0..2`, `fase=0..1`, `lod=0..2`, dan `putar=` (radian). Tiap baris memakai ekspresi berbeda.
 
 Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi tetap 0,05 detik; tampilan menginterpolasi di antaranya.
 
@@ -40,9 +55,9 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 | Hal | Batas |
 | --- | --- |
 | Segitiga per frame, termasuk bayangan | 1,5 juta |
-| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 6.000 segitiga |
-| LOD1 (di bawah 55 m) | 500 prajurit, 900 segitiga |
-| LOD2 | sisanya, 120 segitiga |
+| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 7.000 segitiga |
+| LOD1 (di bawah 55 m) | 500 prajurit, 1.000 segitiga |
+| LOD2 | sisanya, 140 segitiga |
 | Waktu GPU | 12 ms, supaya tersisa ruang saat laptop panas |
 | Panggilan gambar prajurit | 1 per LOD per jenis model, ditambah bayangan |
 | Simulasi per langkah + tulis frame | 6 ms |
@@ -50,22 +65,27 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 
 Jumlah LOD0 dan LOD1 dijaga Rust: bila kerumunan di dekat kamera terlalu padat, batas jaraknya maju otomatis.
 
-Yang terbukti paling berpengaruh di GPU acuan, dengan prajurit sementara:
+Yang terbukti paling berpengaruh di GPU acuan:
 
-- Biaya terbesar adalah mewarnai piksel, bukan jumlah segitiga. `MeshStandardMaterial` pada tanah seluas layar saja memakan 7–8 ms; `MeshLambertMaterial` sekitar separuhnya. PBR penuh hanya untuk LOD0.
+- Biaya terbesar adalah mewarnai piksel, bukan jumlah segitiga. `MeshStandardMaterial` pada tanah seluas layar saja memakan 7–8 ms; `MeshLambertMaterial` sekitar separuhnya. LOD0 memakai kilap Blinn-Phong yang mengikuti kekasaran dan logam tiap bahan (`surface.js`); PBR penuh hanya untuk potret, karena di medan perang 4–5 ms lebih mahal.
 - Prajurit ditulis dari yang terdekat dan tanah digambar terakhir, supaya piksel yang tertutup tidak diwarnai.
+- **Jangan memakai `flat varying`.** Di Direct3D, ANGLE menirunya dengan geometry shader. Satu kata itu membuat waktu GPU 2–3 kali lipat (75 menjadi 35 ms di adegan dekat).
+- Segitiga diurutkan ulang saat memuat (`mesh-order.js`), supaya titik yang sudah dihitung dipakai lagi. Adegan dekat turun dari 18 menjadi 13 ms.
+- LOD0 mengisi kedalaman lebih dulu, karena zirah, kain, dan badan bertumpuk (30 menjadi 22 ms).
+- `scene.environment` tidak dipakai di medan perang: material Lambert pada tanah dan LOD jauh ikut menghitungnya.
+- Bayangan membaca dua contoh per piksel, bukan lima bawaan Three.js.
 - Bayangan memakai model satu LOD lebih sederhana.
 - LOD2 dan bayangan membaca satu frame VAT, tanpa penghalusan.
 
-Hasil Slice 1 dengan prajurit sementara (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23, beban CPU dari program lain sekitar 40% sebelum diukur):
+Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23). Diukur tepat setelah Slice 1, saat Blender dari proyek lain juga berjalan:
 
-| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU |
-| --- | --- | --- | --- | --- |
-| Jauh, semua prajurit terlihat | 59,9 | 1 | 6,6 ms | 12,0 ms |
-| Tengah | 59,9 | 2 | 8,2 ms | 13,8 ms |
-| Dekat, di tengah barisan | 60,1 | 0 | 11,3 ms | 17,0 ms |
+| Adegan | FPS | Frame telat dari 300 | GPU | CPU + GPU | Slice 1: FPS, GPU |
+| --- | --- | --- | --- | --- | --- |
+| Jauh, semua prajurit terlihat | 60,1 | 0 | 3,8 ms | 8,0 ms | 60,1, 6,6 ms |
+| Tengah | 60,1 | 0 | 5,7 ms | 10,0 ms | 60,1, 9,0 ms |
+| Dekat, di tengah barisan | 59,9 | 1 | 9,9 ms | 15,8 ms | 58,9, 12,0 ms |
 
-Ruangnya tipis: pada pengukuran lain di hari yang sama, saat beban CPU lebih berat, adegan yang sama turun sampai 46 FPS (sekali 22 FPS).
+Ruang CPU tetap tipis di i7-5600U: pada pengukuran lain di hari yang sama, saat CPU 100% terpakai, adegan dekat turun sampai 44 FPS.
 
 `npm run bench:3d` mencetak dua angka: `kerja` (CPU dan GPU, ikut naik bila program lain sibuk) dan `GPU` (lebih tahan gangguan). Tutup program lain sebelum menyimpulkan FPS.
 

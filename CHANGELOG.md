@@ -6,6 +6,12 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Wajah dan prajurit 3D (Slice 2)
+
+- Bhayangkara Majapahit dan samurai Ashikaga menggantikan prajurit sementara di `3d.html`: zirah, senjata, dan warna faksi sendiri, dengan gerak diam, berjalan, dan bertempur.
+- Setiap faksi punya 16 wajah prajurit yang berbeda, dengan lima ekspresi. Helm dan ikat kepala tidak menutup wajah.
+- Potret 3D yang hidup untuk semua tokoh Majapahit dan Ashikaga di layar kerajaan dan panel pasukan. Kerajaan lain masih memakai huruf awal.
+
 ### Pondasi 3D (Slice 1)
 
 - Halaman uji `3d.html`: 4.000 prajurit sementara maju dan bertemu di medan 3D. Game 2.5D tidak berubah.

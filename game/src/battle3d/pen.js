@@ -15,25 +15,26 @@ function colorOf(css) {
   if (colors.size > 4000) colors.clear(); colors.set(css, c); return c;
 }
 
-export class Pen extends THREE.Mesh {
+// Bukan turunan Mesh: Object3D sudah punya sifat `scale` sendiri, yang akan menutupi scale() milik kuas.
+export class Pen {
   constructor(renderer) {
     const data = new Float32Array(ROOM * 4 * STRIDE), buffer = new THREE.InterleavedBuffer(data, STRIDE), index = new Uint16Array(ROOM * 6), g = new THREE.BufferGeometry(); buffer.setUsage(THREE.DynamicDrawUsage);
     for (let i = 0; i < ROOM; i++) index.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     g.setIndex(new THREE.BufferAttribute(index, 1)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(buffer, 2, 0)); g.setAttribute('isi', new THREE.InterleavedBufferAttribute(buffer, 3, 2)); g.setAttribute('warna', new THREE.InterleavedBufferAttribute(buffer, 4, 5));
     const page = new THREE.DataTexture(new Uint8Array(PAGE * PAGE * 4), PAGE, PAGE); page.magFilter = page.minFilter = THREE.LinearFilter; page.needsUpdate = true;
-    super(g, new THREE.ShaderMaterial({
+    const mesh = this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       uniforms: { layar: { value: new THREE.Vector2(1, 1) }, gambar: { value: page } }, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
       // isi: jarak dari garis tengah dan setengah tebal garis (piksel layar), atau letak di halaman gambar bila isi.z negatif.
       vertexShader: 'attribute vec3 isi; attribute vec4 warna; uniform vec2 layar; varying vec3 vIsi; varying vec4 vWarna; void main() { vIsi = isi; vWarna = warna; gl_Position = vec4(position.x / layar.x * 2.0 - 1.0, 1.0 - position.y / layar.y * 2.0, 0.0, 1.0); }',
       fragmentShader: 'uniform sampler2D gambar; varying vec3 vIsi; varying vec4 vWarna; void main() { gl_FragColor = vIsi.z < 0.0 ? textureLod(gambar, vIsi.xy, 0.0) * vWarna.a : vec4(vWarna.rgb, 1.0) * (vWarna.a * clamp(vIsi.z + 0.5 - abs(vIsi.x), 0.0, 1.0)); }',
     }));
-    Object.assign(this, { renderer, buffer, data, page, n: 0, ratio: 1, frustumCulled: false, matrixAutoUpdate: false, renderOrder: 2 }); this.stack = []; this.wipe(); this.reset();
+    Object.assign(mesh, { frustumCulled: false, matrixAutoUpdate: false, renderOrder: 2 }); Object.assign(this, { renderer, buffer, data, page, n: 0, ratio: 1 }); this.stack = []; this.wipe(); this.reset();
   }
   reset() { Object.assign(this, { S: 1, X: 0, Y: 0, dash: [], fillStyle: '#000', strokeStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px sans-serif' }); this.subs = []; }
   wipe() { this.cells = new Map(); this.gen = cacheGen(); this.cx = this.cy = this.row = 0; }
   // w, h: ukuran kanvas yang ditiru. ratio: piksel layar sebenarnya per piksel kanvas itu.
-  begin(w, h, ratio) { this.material.uniforms.layar.value.set(w, h); this.ratio = ratio; this.n = 0; this.reset(); if (this.gen !== cacheGen()) this.wipe(); }
-  end() { this.geometry.setDrawRange(0, this.n * 6); this.visible = this.n > 0; this.buffer.clearUpdateRanges(); if (this.n) { this.buffer.addUpdateRange(0, this.n * 4 * STRIDE); this.buffer.needsUpdate = true; } }
+  begin(w, h, ratio) { this.mesh.material.uniforms.layar.value.set(w, h); this.ratio = ratio; this.n = 0; this.reset(); if (this.gen !== cacheGen()) this.wipe(); }
+  end() { this.mesh.geometry.setDrawRange(0, this.n * 6); this.mesh.visible = this.n > 0; this.buffer.clearUpdateRanges(); if (this.n) { this.buffer.addUpdateRange(0, this.n * 4 * STRIDE); this.buffer.needsUpdate = true; } }
 
   setTransform(a, b, c, d, e, f) { this.S = a; this.X = e; this.Y = f; }
   translate(x, y) { this.X += x * this.S; this.Y += y * this.S; }
@@ -92,7 +93,7 @@ export class Pen extends THREE.Mesh {
   // Huruf selalu ditengahkan pada titiknya.
   fillText(text, x, y) { const S = this.S, font = this.font, col = this.fillStyle, n = Math.ceil(26 * S); this.paste(this.cell(`${text}|${font}|${S}|${col}`, n, n, g => { g.scale(S, S); g.font = font; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 13, 13); }), Math.round(x * S + this.X - n / 2), Math.round(y * S + this.Y - n / 2), n, n); }
 
-  dispose() { this.geometry.dispose(); this.material.dispose(); this.page.dispose(); }
+  dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.page.dispose(); }
 }
 
 // Menyalin gambar 3D ke layar. Ketajaman gambar 3D boleh turun, tetapi lapisan atas tetap digambar pada ukuran layar. Warna musim dan

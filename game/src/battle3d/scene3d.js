@@ -33,7 +33,7 @@ export class Scene3D extends Scene {
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const [sky, sunC, hemiC, power, near, far] = AIR[T.rain ? 'hujan' : T.fog ? 'kabut' : T.type === 'gurun' ? 'gurun' : 'cerah'];
     const s = this.world = new THREE.Scene(); s.background = new THREE.Color(sky); s.fog = new THREE.Fog(sky, near, far); this.haze = [near, far];
-    s.add(new THREE.HemisphereLight(hemiC, 0x6d5b3c, T.rain || T.fog ? 2.1 : 1.6)); const sun = this.sun = new THREE.DirectionalLight(sunC, power);
+    const dome = this.dome = new THREE.HemisphereLight(hemiC, 0x6d5b3c, T.rain || T.fog ? 2.1 : 1.6); s.add(dome); const sun = this.sun = new THREE.DirectionalLight(sunC, power);
     this.sunAt = this.v.player === 0 ? new THREE.Vector3(-118, 128, 74) : new THREE.Vector3(118, 128, -74); // dari belakang bahu pemain, supaya barisannya terang
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.04; s.add(sun, sun.target); this.span = 0;
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 1400); this.pv = new THREE.Matrix4(); this.height = (x, z) => heightAt(grid, x, z);
@@ -48,13 +48,13 @@ export class Scene3D extends Scene {
     // yang sudah jadi (ACES dan sRGB) ke tekstur 8 bit biasa, jadi tidak perlu tekstur 16 bit yang berat.
     const frame = this.frame = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); frame.isXRRenderTarget = true; r.info.autoReset = false;
     const c = (R, G, B, a) => [R / 255, G / 255, B / 255, a]; this.screen = new Screen({ all: T.rain ? c(44, 58, 84, 0.2) : T.season === 'barat' ? c(70, 110, 90, 0.05) : c(255, 196, 96, 0.07), top: T.fog ? c(232, 232, 226, 0.55) : c(226, 226, 210, 0.13), fade: T.fog ? [0.24, 1] : [0, 0.4] });
-    this.screen.material.uniforms.gambar.value = frame.texture; this.pen = new Pen(r); this.top = new THREE.Scene(); this.top.add(this.screen, this.pen); this.flat = new THREE.Camera();
+    this.screen.material.uniforms.gambar.value = frame.texture; this.pen = new Pen(r); this.top = new THREE.Scene(); this.top.add(this.screen, this.pen.mesh); this.flat = new THREE.Camera();
     this.sharp = 1; this.pacer = new Pacer(n => bridge.sim.set_lod(14, 55, 48, n)); this.heavy = 0; this.lastEffect = -1; this.townKey = ''; this.oil = 0;
   }
   resize(W, H, dpr) { this.W = W; this.H = H; const k = this.scale = Math.min(1.25, dpr); this.renderer.setPixelRatio(k); this.renderer.setSize(W, H, false); this.frame.setSize(Math.max(1, Math.round(W * k * this.sharp)), Math.max(1, Math.round(H * k * this.sharp))); this.screen.material.uniforms.layar.value.set(W, H); this.camera.aspect = W / H; this.camera.updateProjectionMatrix(); }
   // Model dan teksturnya dipakai lagi oleh laga berikutnya; dispose() hanya melepas salinannya di kartu grafis.
   dispose() {
-    this.bridge.dispose(); this.land.dispose(); this.frame.dispose(); this.pen.dispose(); this.screen.geometry.dispose(); this.screen.material.dispose(); const seen = new Set(), drop = o => { if (o?.dispose && !seen.has(o)) { seen.add(o); o.dispose(); } };
+    this.bridge.dispose(); this.land.dispose(); this.things.woods?.dispose(); this.frame.dispose(); this.pen.dispose(); this.screen.geometry.dispose(); this.screen.material.dispose(); const seen = new Set(), drop = o => { if (o?.dispose && !seen.has(o)) { seen.add(o); o.dispose(); } };
     this.world.traverse(o => { drop(o.geometry); for (const m of [o.material, o.customDepthMaterial].flat()) { if (!m) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) if (v?.isTexture) drop(v); drop(m); } });
     for (const k of this.v.kit.kinds) for (const v of [...Object.values(k.skin), ...[k.motion, k.face].flatMap(x => x?.isTexture ? [x] : Object.values(x || {}))]) if (v?.isTexture) drop(v);
     drop(grain); drop(blotch); drop(this.v.kit.pieces.face); this.renderer.dispose(); this.renderer.forceContextLoss();
@@ -120,7 +120,7 @@ export class Scene3D extends Scene {
     const moved = this.bridge.frame(al, this.pv.elements, cam.position); this.crowd.update(moved); this.shots.update(moved);
     this.gore.update(this.bridge.events, this.sdt); for (const e of this.gore.heard) if (e.kind >= SHOT) this.react(e); this.trails();
     this.things.carry(S.units); this.towerShots(); this.puffs.tick(this.sdt, this.world.fog);
-    r.setRenderTarget(this.frame); r.render(this.world, cam); r.setRenderTarget(null); this.stats = r.info.render;
+    this.things.woods?.shoot(r, cam, [this.dome, this.sun]); r.setRenderTarget(this.frame); r.render(this.world, cam); r.setRenderTarget(null); this.stats = r.info.render;
     // lapisan atas
     ctx.begin(v.W * v.dpr, v.H * v.dpr, this.scale / v.dpr); this.sc = v.scaleAt() * v.dpr;
     this.groundMarks(ctx); this.weather(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); if (S.siege) this.points(ctx);

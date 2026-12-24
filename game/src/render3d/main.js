@@ -81,7 +81,7 @@ const app = { bridge, stage, view, frame, cost, gore, setGore, setPace: v => { p
 if (q.has('bench')) {
   const result = await runBench(app, text => { hud.textContent = text; });
   hud.textContent = JSON.stringify(result, null, 1);
-  await fetch('/bench-result', { method: 'POST', body: JSON.stringify(result) }).catch(() => {});
+  await fetch('/bench-result', { method: 'POST', body: JSON.stringify({ ...result, galatSkrip: window.galatSkrip }) }).catch(() => {});
 } else {
   const panel = show ? null : battlePanel({ gore: gore.level, speed: String(pace), sides, onGore: setGore, onSpeed: app.setPace, onRestart: next => {
     q.set('taktik', next.map(s => s.doctrine).join()); q.set('seed', 1 + Math.floor(Math.random() * 1e6)); q.delete('gore'); location.search = q;

@@ -35,5 +35,5 @@ if (q.has('bench')) {
   const adegan = {}, shot = async (name, x, y, d, yaw) => { view.look(x, y, d, yaw); adegan[name] = await measure(); };
   const [cx, cy] = [1000, 700]; await shot('barisan', cx, 1000, 150); view.start(); skip(town ? 700 : 500);
   await shot('seluruh', cx, cy, 230); await shot('bentrok', ...view.fight(), 45, 0.5); await shot('dekat', ...view.fight(), 11, 0.9); await shot('muka', ...view.fight(), 6, 2.4);
-  await fetch('/bench-result', { method: 'POST', body: JSON.stringify({ gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?', ukuran: [view.scene.frame.width, view.scene.frame.height], muatMs: Math.round(ready), laga: q.get('laga'), galatGL: gl.getError(), adegan }) });
+  await fetch('/bench-result', { method: 'POST', body: JSON.stringify({ galatSkrip: window.galatSkrip, gpu: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : '?', ukuran: [view.scene.frame.width, view.scene.frame.height], muatMs: Math.round(ready), laga: q.get('laga'), galatGL: gl.getError(), adegan }) });
 }

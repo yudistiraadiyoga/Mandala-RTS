@@ -6,6 +6,12 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Pondasi 3D (Slice 1)
+
+- Halaman uji `3d.html`: 4.000 prajurit sementara maju dan bertemu di medan 3D. Game 2.5D tidak berubah.
+- Simulasi baru dalam Rust, dikompilasi ke WebAssembly, dengan hasil yang sama sampai bit terakhir di semua sistem.
+- Empat skill studio untuk Rust, Blender, Three.js, dan duel.
+
 ### Populasi, diplomasi, istana, dan agen (Tahap 5)
 
 - Setiap provinsi punya tiga kelas penduduk: Bangsawan, Rakyat, dan Penduduk Setempat. Merekrut dan mengisi ulang pasukan mengurangi kelas yang sesuai. Perang panjang menguras pajak. Mode peta baru: Populasi.

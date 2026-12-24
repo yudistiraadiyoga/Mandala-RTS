@@ -1,6 +1,6 @@
 # ADR-001: Tetap memakai HTML5 Canvas dan launcher Go sampai Tahap 5 selesai
 
-- **Status:** Diusulkan
+- **Status:** Digantikan oleh [ADR-002](002-rust-threejs-blender.md)
 - **Tanggal:** 2026-12-22
 - **Tahap:** berlaku untuk Tahap 2–5
 - **Diputuskan oleh:** menunggu pemilik proyek

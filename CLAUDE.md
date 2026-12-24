@@ -1,10 +1,10 @@
 # MANDALA: konstitusi studio
 
-Game strategi ala Total War bertema Asia, 1405–1555: kampanye turn-based dan pertempuran real-time. HTML5 Canvas dan JavaScript tanpa dependensi, dibungkus launcher Go. Balas pemilik proyek dalam Bahasa Indonesia.
+Game strategi ala Total War bertema Asia, 1405–1555: kampanye turn-based dan pertempuran real-time. Versi 2.5D memakai HTML5 Canvas dan JavaScript tanpa dependensi; versi 3D (Rust, Three.js, Blender) sedang dibangun di sampingnya. Keduanya dibungkus launcher Go. Balas pemilik proyek dalam Bahasa Indonesia.
 
 ## Visi dan pilar
 
-- **Tampilan:** 2D semi-3D (2.5D) dilukis tangan, dengan suasana ala *Iron Kings* (@mjg.dev). Formasi besar terbaca sekilas dan tiap budaya dikenali dari siluetnya.
+- **Tampilan:** menuju 3D realistis dengan wajah yang terlihat pada setiap prajurit ([ADR-002](docs/adr/002-rust-threejs-blender.md)). Versi 2.5D tetap bisa dimainkan sampai penggantinya siap. Formasi besar terbaca sekilas dan tiap budaya dikenali dari siluetnya.
 - **Kedalaman:** mekanik tempur, pengepungan, ekonomi, dan politik yang melampaui Total War.
 - **Asia sebagai pusat:** Sistem Mandala, monsun, dan taktik budaya adalah aturan main, bukan hiasan.
 
@@ -20,6 +20,13 @@ Keputusan desain yang berlaku ada di `docs/design/GDD.md`, bagian "Keputusan des
 6. **Simpanan lama tetap terbuka.** Field baru di state diisi di `newGame()` dan `deserialize()`.
 
 Kontrak lengkap: `docs/architecture/simulation-spec.md`. Bentuk data: `docs/architecture/data-schemas.md`.
+
+## Aturan 3D
+
+- Simulasi baru ditulis di `crates/mandala-sim/`; simulasi JavaScript tetap aturan resmi sampai padanannya lolos uji.
+- Tampilan ada di `game/src/render3d/` dan hanya membaca array dari Rust. Kontrak dan anggaran: `docs/architecture/engine-3d.md`.
+- `game/wasm/` dan `game/vendor/` adalah hasil build. Jangan di-commit.
+- Setiap perubahan 3D lolos `npm run verify:3d`, dan `npm run bench:3d` tetap 60 FPS di GPU asli.
 
 ## Aturan performa 2.5D
 
@@ -47,7 +54,7 @@ npm run check:headless             # batas simulasi, seed, simpan-muat
 
 ## Cara kerja
 
-- Tahap 1–5 ada di tabel "Urutan pengerjaan" pada GDD. Jangan memulai tahap berikutnya sebelum pemilik proyek mengonfirmasi tahap sebelumnya.
-- Tidak yakin mulai dari mana: `/studio-router`. Daftar 19 skill dan 5 sub-agent: `docs/claude-skills-guide.md`.
+- Tahap 1–5 dan Slice 1–5 ada di tabel "Urutan pengerjaan" pada GDD. Jangan memulai tahap atau slice berikutnya sebelum pemilik proyek mengonfirmasi yang sebelumnya.
+- Tidak yakin mulai dari mana: `/studio-router`. Daftar 23 skill dan 5 sub-agent: `docs/claude-skills-guide.md`.
 - Keputusan yang mahal dibalik dicatat di `docs/adr/`.
 - Repo ini publik. Jangan menulis token, kata sandi, atau data pribadi.

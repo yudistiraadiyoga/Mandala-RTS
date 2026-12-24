@@ -1,6 +1,6 @@
 ---
 name: studio-router
-description: Dipakai di awal permintaan pengembangan game MANDALA yang belum jelas bidangnya atau menyentuh lebih dari satu bidang, misalnya "lanjut tahap 2", "tambahkan fitur X", "kerjakan formasi dan animasinya", "mulai dari mana", "skill mana yang cocok", "which skill". Mencakup tempur, visual 2.5D, AI, ekonomi, diplomasi, UI, audio, QA, dan sejarah. Bukan untuk permintaan yang jelas satu bidang (langsung pakai skill bidang itu) atau memecah fitur besar menjadi milestone (pakai game-producer).
+description: Dipakai di awal permintaan pengembangan game MANDALA yang belum jelas bidangnya atau menyentuh lebih dari satu bidang, misalnya "lanjut tahap 2", "lanjut slice 2", "tambahkan fitur X", "kerjakan formasi dan animasinya", "mulai dari mana", "skill mana yang cocok", "which skill". Mencakup tempur, visual 2.5D dan 3D, AI, ekonomi, diplomasi, UI, audio, QA, dan sejarah. Bukan untuk permintaan yang jelas satu bidang (langsung pakai skill bidang itu) atau memecah fitur besar menjadi milestone (pakai game-producer).
 ---
 
 # Studio Router
@@ -35,7 +35,11 @@ Memilih satu skill utama, skill pendamping seperlunya, dan dokumen acuan sebelum
 | Perjanjian, vassal, kesetiaan, agen | `diplomacy-politics-espionage` | Riset §7–8 |
 | Gerak pasukan, pathfinding, taktik AI tempur | `battle-ai-and-steering` | Riset §10 |
 | Keputusan AI di peta, kas AI, dominasi faksi | `campaign-ai-strategist` | GDD "AI kampanye" |
-| Prajurit, kota, bayangan, perspektif | `art-25d-pipeline` | `docs/design/art-direction-25d.md` |
+| Prajurit, kota, bayangan, perspektif 2.5D | `art-25d-pipeline` | `docs/design/art-direction-25d.md` |
+| Simulasi Rust, WASM, buffer, SIMD | `rust-wasm-sim-engineer` | `docs/architecture/engine-3d.md` |
+| Model 3D, wajah, rig, VAT, `.glb`, Blender | `blender-3d-asset-pipeline` | `docs/architecture/engine-3d.md` |
+| Three.js, PBR, LOD, bayangan, air, potret 3D | `threejs-pbr-renderer` | `docs/architecture/engine-3d.md` |
+| Duel, kill-move, darah, ragdoll, opsi gore | `matched-combat-gore-director` | GDD "Kesehatan dan fatalitas" |
 | Hujan, asap, debu, api, guncangan kamera | `vfx-weather-and-atmosphere` | GDD "Medan pertempuran" |
 | Panel, tooltip, layar, overlay, aksesibilitas | `strategy-ui-ux-designer` | GDD "Antarmuka" |
 | Musik, efek suara, narator | `audio-and-soundscape` | GDD "Audio" |

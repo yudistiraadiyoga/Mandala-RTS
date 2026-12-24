@@ -2,3 +2,5 @@
 *.ogg binary
 *.woff2 binary
 *.png binary
+*.glb binary
+*.ktx2 binary

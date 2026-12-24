@@ -8,10 +8,11 @@ const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const ada = p => fs.existsSync(path.join(ROOT, p)), baca = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const BAGIAN = ['Trigger/Kapan dipakai', 'File Kunci Proyek', 'Langkah Kerja Wajib', 'Anti-Pattern yang Dilarang', 'Checklist Verifikasi'];
 // Path yang disebut skill tetapi memang belum ada. Hapus dari sini begitu dibuat.
-const BELUM_ADA = new Set(['docs/adr/NNN-judul-singkat.md', 'launcher/game/', 'dist/', 'dist/Mandala.exe', 'dist/mandala-linux']);
+const BELUM_ADA = new Set(['docs/adr/NNN-judul-singkat.md', 'launcher/game/', 'dist/', 'dist/Mandala.exe', 'dist/mandala-linux', 'game/wasm/', 'game/vendor/']);
 const salah = [];
 
-const kode = fs.readdirSync(path.join(ROOT, 'game/src'), { recursive: true }).map(String).filter(f => f.endsWith('.js') && !f.endsWith('map.js')).map(f => baca('game/src/' + f)).join('\n');
+const semua = (dir, akhir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map(String).filter(f => f.endsWith(akhir) && !f.endsWith('map.js')).map(f => baca(dir + '/' + f)).join('\n');
+const kode = semua('game/src', '.js') + semua('crates', '.rs');
 const kepala = (f, isi) => {
   const m = isi.match(/^---\n([\s\S]*?)\n---\n/);
   if (!m) { salah.push(`${f}: frontmatter tidak ada`); return {}; }
@@ -29,13 +30,13 @@ const skills = fs.readdirSync(path.join(ROOT, '.claude/skills')), agents = fs.re
 function isiBenar(f, isi, dir) {
   const tubuh = isi.replace(/^---\n[\s\S]*?\n---\n/, '');
   for (const m of tubuh.matchAll(/\]\((?!https?:|#)([^)#]+)[^)]*\)/g)) if (!fs.existsSync(path.join(ROOT, dir, m[1]))) salah.push(`${f}: tautan mati ${m[1]}`);
-  for (const m of tubuh.matchAll(/`((?:\.claude|\.github|docs|game|launcher|scripts|tests|tools|dist)\/[^`\s]*)`/g)) {
+  for (const m of tubuh.matchAll(/`((?:\.claude|\.github|crates|docs|game|launcher|scripts|tests|tools|dist)\/[^`\s]*)`/g)) {
     const p = m[1].replace(/[:#].*$/, '');
     if (BELUM_ADA.has(p) || /[<*…]/.test(p)) continue;
     if (!ada(p)) salah.push(`${f}: path tidak ada ${p}`);
   }
-  // `nama()` harus ada di game/src; nama yang masih rencana tidak ditulis dengan tanda kurung
-  for (const m of tubuh.matchAll(/`([A-Za-z_]\w*)\(\)`/g)) if (!new RegExp(`\\b${m[1]}\\b`).test(kode)) salah.push(`${f}: fungsi tidak ada di game/src: ${m[1]}()`);
+  // `nama()` harus ada di game/src atau crates; nama yang masih rencana tidak ditulis dengan tanda kurung
+  for (const m of tubuh.matchAll(/`([A-Za-z_]\w*)\(\)`/g)) if (!new RegExp(`\\b${m[1]}\\b`).test(kode)) salah.push(`${f}: fungsi tidak ada di game/src atau crates: ${m[1]}()`);
   for (const m of tubuh.matchAll(/(?:pakai|lewat|lihat|bersama|ke) `([a-z0-9]+(?:-[a-z0-9]+)+)`/g)) if (!skills.includes(m[1]) && !agents.includes(m[1])) salah.push(`${f}: skill atau agent tidak dikenal ${m[1]}`);
 }
 

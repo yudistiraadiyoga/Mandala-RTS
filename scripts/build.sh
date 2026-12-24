@@ -5,6 +5,8 @@ set -e
 cd "$(dirname "$0")/.."
 rm -rf launcher/game && mkdir -p launcher/game
 cp -r game/index.html game/styles game/src game/assets launcher/game/
+# Bagian 3D ikut bila sudah dibangun (npm run vendor && npm run build:wasm)
+if [ -f game/wasm/mandala_sim_bg.wasm ] && [ -d game/vendor/three ]; then cp -r game/3d.html game/wasm game/vendor launcher/game/; else echo 'Tanpa 3D: game/wasm atau game/vendor belum dibangun'; fi
 cd launcher
 [ -f go.mod ] || go mod init mandala >/dev/null 2>&1
 mkdir -p ../dist

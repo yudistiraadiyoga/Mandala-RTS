@@ -238,6 +238,7 @@ kbd { font-family: var(--sans); font-size: 11px; padding: 0 4px; border-radius: 
 .drow b { text-align: right; font-variant-numeric: tabular-nums; }
 .st { font-size: 12px; padding: 1px 7px; border-radius: 8px; background: rgba(236,224,194,.15); }
 .st-perang { background: var(--kesumba); color: #fff; } .st-sekutu { background: #2f5fb8; color: #fff; } .st-vassal, .st-penguasa { background: #7a4ab0; color: #fff; }
+.diplo-detail > .fig-av { float: right; margin: 0 0 8px 16px; }
 .diplo-detail h3 { margin: 0; font-family: var(--display); font-size: 30px; display: flex; align-items: center; gap: 10px; }
 .diplo-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .diplo-acts small { font-size: 12px; }

@@ -25,7 +25,7 @@ import { UNITS_BY_REGION } from '../data/units.js';
 import { factionTraitBlock, generalTraitChips } from './traitsui.js';
 import { openDiplomacy, dealLists, trustMeter } from './diplomacy-ui.js';
 import { courtSection, personBox } from './court-ui.js';
-import { portrait, has3dPortrait } from './portrait-ui.js';
+import { portrait } from './portrait-ui.js';
 import { agentPanel, agentRows, hirePanel, agentLine } from './agents-ui.js';
 import * as A from '../core/agents.js';
 import * as PO from '../core/politics.js';
@@ -621,7 +621,7 @@ export class CampaignUI {
     const G = GENERAL_UNIT[R.armyCulture(a)];
     const stars = Math.floor(a.general.stars || 0);
     p.append(el('div', { class: 'ap-head', style: { '--c': F.color } },
-      has3dPortrait(a.faction) ? portrait({ name: a.general.name, faction: a.faction, fig: a.general.fig }, { size: 64 }) : null,
+      portrait({ name: a.general.name, faction: a.faction, fig: a.general.fig }, { size: 64 }),
       el('span', { class: 'gname' }, a.general.name), stars ? el('span', { class: 'stars', title: T('{0} bintang', stars), html: uiIcon('star', 14).repeat(Math.min(5, stars)) }) : null,
       figOfArmy(a) ? el('span', { class: 'fig-badge', title: L(figOfArmy(a).bio) || '' }, T('Tokoh sejarah')) : null,
       el('span', { class: 'meta' }, T("{0}, {1}/{2} unit, {3} prajurit", F.name, a.units.length, R.MAX_UNITS, fmt(total))),
@@ -729,7 +729,7 @@ export class CampaignUI {
     const yrs = role === 'ruler' ? x.reign : role === 'adv' ? x.adv : x.gen;
     const trait = role === 'gen' ? genTraitText(x.gt, x.id) : realmTraitText(x.rt);
     return el('div', { class: 'fig-card' + (dim ? T(" dim") : ''), style: { '--c': F.color } },
-      portrait({ name: x.name, faction: x.faction, fig: x.id }, { size: has3dPortrait(x.faction) ? 96 : 46 }),
+      portrait({ name: x.name, faction: x.faction, fig: x.id }, { size: 96 }),
       el('div', { class: 'fig-body' },
         el('b', {}, figTitle(x)),
         el('small', { class: 'fig-role' }, `${role === 'ruler' ? T('Penguasa') : role === 'adv' ? T('Istana') : x.gt === 'navy' ? T('Laksamana') : T('Panglima')}${yrs ? ` · ${yrs[0]}–${yrs[1]}` : ''}${x.stars && role === 'gen' ? ' · ' + '★'.repeat(x.stars) : ''}`),

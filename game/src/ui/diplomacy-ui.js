@@ -6,6 +6,7 @@ import { ITEMS, QUICK, TRUST, DEAL } from '../data/diplomacy.js';
 import * as R from '../core/rules.js';
 import * as D from '../core/diplomacy.js';
 import { rulerOf, figTitle } from '../core/figures.js';
+import { portrait } from './portrait-ui.js';
 import { envoyAt } from '../core/agents.js';
 import { modal, confirmBox, toast } from './modal.js';
 import { uiIcon } from './icons.js';
@@ -53,11 +54,11 @@ export function openDiplomacy(ui, focus = null, tab = 'negeri') {
   }
   // ---------- a realm ----------
   function detail() {
-    const f = cur, F = FACTIONS[f], fs = s.factions[f], ratio = R.factionPower(s, f) / Math.max(1, R.factionPower(s, me)), box = el('div', { class: 'diplo-detail' });
+    const f = cur, F = FACTIONS[f], fs = s.factions[f], ratio = R.factionPower(s, f) / Math.max(1, R.factionPower(s, me)), box = el('div', { class: 'diplo-detail' }), ruler = rulerOf(s, f);
     const friends = Object.keys(s.alliances).filter(k => k.split('|').includes(f)).map(k => k.split('|').find(x => x !== f)), names = l => l.map(x => FACTIONS[x]?.name).join(', ') || '—';
-    box.append(...[el('h3', {}, el('span', { class: 'emb', style: { '--c': F.color } }, F.name[0]), F.name),
+    box.append(...[ruler ? portrait({ name: ruler.name, faction: f, fig: ruler.id }, { size: 132, ...(R.atWar(s, me, f) ? { mood: 'pain', strength: 0.3 } : {}) }) : null, el('h3', {}, el('span', { class: 'emb', style: { '--c': F.color } }, F.name[0]), F.name),
       el('div', { class: 'dim' }, `${CULTURES[F.culture]?.name || ''} · ${RELIGIONS[F.religion]?.name || ''} · ${T('{0} provinsi', R.ownedProvinces(s, f).length)} · ${T('Wibawa')} ${Math.round(fs.wibawa)}`),
-      rulerOf(s, f) ? kv(T('Penguasa'), figTitle(rulerOf(s, f)), '', L(rulerOf(s, f).bio) || '') : null,
+      ruler ? kv(T('Penguasa'), figTitle(ruler), '', L(ruler.bio) || '') : null,
       kv(T('Kekuatan dibanding kita'), ratio > 1.6 ? T('Jauh lebih kuat') : ratio > 1.15 ? T('Lebih kuat') : ratio > 0.85 ? T('Seimbang') : ratio > 0.5 ? T('Lebih lemah') : T('Jauh lebih lemah')),
       kv(T('Berperang dengan'), names(R.warsOf(s, f))), kv(T('Sekutu'), names(friends)), s.vassals[f] ? kv(T('Vassal dari'), names([s.vassals[f]])) : null,
       kv(T('Perjanjian dengan kita'), pacts(f).join(', ') || '—'), envoyAt(s, me, f) ? el('div', { class: 'dim' }, T('Duta kita berada di sana: tawaran kita dinilai lebih tinggi.')) : null,

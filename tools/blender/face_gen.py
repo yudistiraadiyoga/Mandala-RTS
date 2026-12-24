@@ -75,7 +75,7 @@ COLS = {'P': 64, 0: 24, 1: 12, 2: 5}
 
 _Y = np.array([-.121, -.115, -.108, -.098, -.082, -.062, -.040, -.018, .000, .018, .042, .068, .092, .108, .116, .119])
 _W = np.array([.050, .050, .051, .053, .0575, .0625, .067, .0705, .073, .0750, .0760, .0715, .0595, .0425, .0230, .000])
-_F = np.array([.030, .044, .066, .0775, .081, .082, .0825, .0825, .083, .086, .087, .081, .066, .046, .025, .000])
+_F = np.array([.028, .038, .056, .0715, .0795, .082, .0825, .0825, .083, .086, .087, .081, .066, .046, .025, .000])
 _B = np.array([.052, .053, .055, .057, .064, .074, .083, .090, .094, .096, .096, .090, .075, .053, .029, .000])
 
 
@@ -119,10 +119,11 @@ def head_surface(a, y, f, expr='focus', gap=None):
     fr, bk = _curve(y, _F), _curve(y, _B)
     s, c = np.sin(a), np.cos(a)
     front = c > 0
-    chin = .42 * smooth((-.040 - y) / .062) * (1.25 - .25 * f.jaw)  # rahang menyempit ke dagu
+    chin = .60 * smooth((-.034 - y) / .070) * (1.35 - .35 * f.jaw)  # rahang menyempit ke dagu
     q = np.abs(s) ** np.where(front, .92 + .08 * smooth((-.040 - y) / .03), 1.)
     x = w * np.sign(s) * q * np.where(front, 1 - chin * (1 - s * s), 1)
     z = np.where(front, fr * np.abs(c) ** .78, -bk * np.abs(c) ** .92)
+    jawline = .024 * smooth((-.070 - y) / .040) * np.exp(-((np.abs(a) - 1.30) / .55) ** 2)  # garis rahang naik dari dagu ke bawah telinga
     vis = smooth(c / .35)  # ciri wajah hanya di sisi depan
     ax = np.abs(x)
     nl = f.nose_l
@@ -163,7 +164,7 @@ def head_surface(a, y, f, expr='focus', gap=None):
     d += (.0055 + .0045 * f.chin) * _bump(ax, y, 0, -.101, .016, .0095)
     nx, nz = s * .35, np.maximum(c, .2)
     x, z = x + d * vis * nx, z + d * vis * nz
-    P = np.stack([x, y * np.where(y < 0, f.length, 1), z], -1)
+    P = np.stack([x, y * np.where(y < 0, f.length, 1) + jawline, z], -1)
     return _express(P, x, y, f, expr, gap, vis, es, ey, e)
 
 
@@ -336,7 +337,7 @@ def paint_face(f, region, seed, size=512, female=False):
     for k in range(3):
         mix(np.exp(-((y - .040 - k * .0085 - .002 * np.cos(x * 60)) / .0009) ** 2) * smooth((.040 - ax) / .015) * face, dark, .45 * max(f.age - .25, 0))
         mix(np.exp(-((y - .002 + (k - 1) * .0055 * (ax - .046) / .012) / .0008) ** 2) * smooth((ax - .0475) / .003) * smooth((.062 - ax) / .008) * face, dark, .7 * max(f.age - .3, 0))
-    mix(smooth((-.100 - y) / .012), dark, .45)
+    mix(smooth((-.102 - y) / .018), dark, .28)
 
     # bibir
     mw = .0245 * f.mouth_w

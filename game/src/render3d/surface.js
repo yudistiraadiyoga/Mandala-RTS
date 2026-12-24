@@ -42,21 +42,21 @@ const FLAT_BLOOD = '\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.004
 export const LAYERS = 14, SIZE = 256;
 const METAL = [0, 0, 0, 0.25, 0.85, 0, 0, 0.95, 0, 0.7, 0.15, 0, 0, 0.1];
 
-// Baca berkas WebP berisi gambar persegi bertumpuk, kembalikan RGBA semua lapis.
-// `to` = ukuran lapis hasil, bila berbeda dari ukuran di berkas.
-export async function readStrip(url, size, to = size) {
+// Baca berkas WebP berisi gambar persegi bertumpuk, kembalikan { data: RGBA semua lapis, size: ukuran satu lapis }.
+// `size` = ukuran baku; berkas dari Blender bermutu tinggi (MANDALA_MUTU=2) dua kali lebih besar. `to` = ukuran lapis hasil, bila harus sama dengan tekstur lain.
+export async function readStrip(url, size, to = 0) {
   const res = await fetch(url); if (!res.ok) throw new Error(`${url}: ${res.status}`);
   const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  if (bmp.width !== size || bmp.height % size) throw new Error(`${url}: ukuran ${bmp.width}x${bmp.height}, seharusnya kelipatan ${size}`);
-  const g = new OffscreenCanvas(to, bmp.height * to / size).getContext('2d', { willReadFrequently: true });
+  const w = bmp.width; if ((w !== size && w !== size * 2) || bmp.height % w) throw new Error(`${url}: ukuran ${w}x${bmp.height}, seharusnya lebar ${size} atau ${size * 2}`);
+  to ||= w; const g = new OffscreenCanvas(to, bmp.height * to / w).getContext('2d', { willReadFrequently: true });
   g.drawImage(bmp, 0, 0, to, g.canvas.height); bmp.close();
-  return new Uint8Array(g.getImageData(0, 0, to, g.canvas.height).data.buffer);
+  return { data: new Uint8Array(g.getImageData(0, 0, to, g.canvas.height).data.buffer), size: to };
 }
 
 // Nilai logam tiap bahan ditaruh di kanal alfa tekstur detail. Tabel konstanta yang diindeks per piksel mahal di Direct3D.
-export function detailTexture(strip) {
-  const n = SIZE * SIZE * 4; for (let k = 0; k < LAYERS; k++) for (let i = k * n + 3; i < (k + 1) * n; i += 4) strip[i] = Math.round(METAL[k] * 255);
-  return arrayTexture([strip], SIZE, false);
+export function detailTexture({ data: strip, size }) {
+  const n = size * size * 4; for (let k = 0; k < LAYERS; k++) for (let i = k * n + 3; i < (k + 1) * n; i += 4) strip[i] = Math.round(METAL[k] * 255);
+  return arrayTexture([strip], size, false);
 }
 
 export function arrayTexture(strips, size, srgb) {

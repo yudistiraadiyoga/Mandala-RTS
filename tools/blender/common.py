@@ -18,7 +18,10 @@ import face_gen as fg
 import rig
 import textures
 
-FACES, FACE_PX = 16, 256  # wajah prajurit per kawasan
+MUTU = int(os.environ.get('MANDALA_MUTU', 1))  # 1 = baku, 2 = tekstur prajurit, bahan, dan miniatur peta dua kali lebih tajam (untuk Colab, lihat tools/colab/). Potret tetap 512, karena paling besar tampil 132 px
+if MUTU not in (1, 2):
+    raise SystemExit('MANDALA_MUTU harus 1 atau 2')
+FACES, FACE_PX = 16, 256 * MUTU  # wajah prajurit per kawasan
 T0 = time.time()
 log = lambda *a: print(f'[{time.time() - T0:5.1f} s]', *a, flush=True)
 swap = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)

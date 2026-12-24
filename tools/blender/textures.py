@@ -1,9 +1,11 @@
 """Tekstur bahan. Satu lapis per bahan, warnanya abu-abu terang supaya bisa diwarnai per titik dan per faksi."""
+import os
+
 import numpy as np
 
 SKIN = -1.0  # kulit: warnanya dari tekstur wajah
 PLAIN, CLOTH, BATIK, LAMELLAR, IRON, LEATHER, WOOD, GOLD, HAIR, MAIL, STUD, FUR, HIDE, SILK = range(14)
-SIZE = 256
+SIZE = 256 * int(os.environ.get('MANDALA_MUTU', 1))  # mutu 2 = tekstur dua kali lebih tajam, dibaca permainan apa adanya
 METAL = [0, 0, 0, .25, .85, 0, 0, .95, 0, .7, .15, 0, 0, .1]  # sama dengan METAL di game/src/render3d/surface.js
 
 
@@ -95,7 +97,8 @@ def build():
 
     det = []
     for h, r in zip(H, R):
-        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .9, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .9
+        step = .9 * n / 256  # kemiringan yang sama pada ukuran berapa pun
+        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * step, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * step
         k = 1 / np.sqrt(gx * gx + gy * gy + 1)
         det.append(np.stack([.5 - gx * k * .5, .5 - gy * k * .5, r], -1))
     return np.clip(np.array(C), 0, 1), np.clip(np.array(det), 0, 1)

@@ -79,8 +79,9 @@ function facesOf(kit, region) {
 // kinds: [{ look: hasil look3d().man atau .machine, color }]. Mengembalikan jenis siap gambar dalam urutan yang sama.
 export async function loadKinds(kinds) {
   const kit = await loadParts(), regions = REGIONS.filter(r => kinds.some(k => k.look.region === r));
-  const [strips, color, detail] = await Promise.all([Promise.all(regions.map(r => readStrip(modelUrl(`wajah-${r}.webp`), SIZE))), readStrip(modelUrl('bahan-warna.webp'), SIZE), readStrip(modelUrl('bahan-detail.webp'), SIZE)]);
-  const layers = arrayTexture([...strips, color], SIZE, true), rough = detailTexture(detail), n = kit.heads, matFrom = regions.length * n, shapes = new Map();
+  const [strips, detail] = await Promise.all([Promise.all(regions.map(r => readStrip(modelUrl(`wajah-${r}.webp`), SIZE))), readStrip(modelUrl('bahan-detail.webp'), SIZE)]);
+  const px = strips[0]?.size || SIZE, color = await readStrip(modelUrl('bahan-warna.webp'), SIZE, px); // satu tekstur untuk wajah dan bahan, jadi ukurannya harus sama
+  const layers = arrayTexture([...strips, color].map(s => s.data), px, true), rough = detailTexture(detail), n = kit.heads, matFrom = regions.length * n, shapes = new Map();
   return kinds.map(({ look, color: team }) => {
     const key = kindKey(look, ''), { gerak } = kit.info, s = gerak[look.set]; if (!s) throw new Error(`himpunan gerak "${look.set}" tidak ada`);
     if (!shapes.has(key)) shapes.set(key, [0, 1, 2].map(lod => {

@@ -26,7 +26,7 @@ function stage() {
 
 const loadKit = () => kit ??= Promise.all([readFile('potret.glb'), readStrip(modelUrl('bahan-warna.webp'), SIZE, PX), readStrip(modelUrl('bahan-detail.webp'), SIZE)]).then(([glb, mats, detail]) => {
   const { info, meshes } = parseGlb(glb), h = meshes.get('kepala'), n = PX * PX * 4;
-  const color = arrayTexture([new Uint8Array(SLOTS * n), mats], PX, true); // lapis 0..27 = wajah yang sedang dipakai, sisanya bahan
+  const color = arrayTexture([new Uint8Array(SLOTS * n), mats.data], PX, true); // lapis 0..27 = wajah yang sedang dipakai, sisanya bahan
   renderer.initTexture(color); // bahan harus terkirim utuh dulu, karena setelah ini hanya lapis wajah yang berubah yang dikirim
   const delta = name => { const p = h.morph(name), b = h.pos; for (let i = 0; i < p.length; i++) p[i] -= b[i]; return p; };
   const ways = h.morphs.filter(m => m.startsWith('arah')).map(delta), mid = smoothNormals(h.pos, h.index);

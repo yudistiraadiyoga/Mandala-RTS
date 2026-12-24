@@ -23,6 +23,9 @@ const strip = name => { // ukuran gambar WebP (VP8, VP8L, atau VP8X)
   const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1];
 };
 
+// Mutu baku, atau dua kali lebih tajam (MANDALA_MUTU=2). Semua berkas sejenis harus semutu.
+let mutu = 0; const same = ([w, h], base, n, name) => { const q = mutu ||= w / base; assert.ok(q === 1 || q === 2, `${name}: lebar ${w}`); assert.deepEqual([w, h], [base * q, base * q * n], name); };
+
 // ---------- pasukan ----------
 const kit = glb('prajurit.glb'), heads = glb('kepala.glb'), all = [...Object.values(UNITS), ...Object.values(GENERAL_UNIT)], most = {};
 const LIMIT = { kaki: [7000, 1000, 200], kuda: [10000, 2000, 650], gajah: [5000, 1600, 520], mesin: [1400, 450, 150] };
@@ -36,7 +39,7 @@ for (const d of all) for (const look of Object.values(look3d(d))) {
     assert.ok(n <= LIMIT[kind][lod], `${d.id} LOD${lod}: ${n} segitiga`); (most[kind] ||= [0, 0, 0])[lod] = Math.max(most[kind][lod], n);
   }
 }
-for (const r of REGIONS) { assert.equal(heads.mesh.get('kepala_0').extras.targetNames.filter(t => t.startsWith(r)).length, heads.info.wajah); assert.deepEqual(strip(`wajah-${r}.webp`), [256, 256 * heads.info.wajah]); }
+for (const r of REGIONS) { assert.equal(heads.mesh.get('kepala_0').extras.targetNames.filter(t => t.startsWith(r)).length, heads.info.wajah); same(strip(`wajah-${r}.webp`), 256, heads.info.wajah, r); }
 for (const e of ['shout', 'pain', 'panic', 'dead']) assert.ok(heads.mesh.get('kepala_0').extras.targetNames.includes('ekspresi_' + e));
 assert.equal(read('gerak.bin').length, Object.values(kit.info.gerak).reduce((n, s) => n + s.jumlah, 0) * 12 * 16 * 3 * 4 * 2, 'gerak.bin tidak cocok dengan prajurit.glb');
 

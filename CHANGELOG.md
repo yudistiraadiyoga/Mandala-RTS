@@ -16,6 +16,7 @@ Simpanan lama tetap bisa dibuka.
 - Hasil pertempuran tidak berubah: aturannya sama dengan versi 2.5D, dan gambarnya mengikuti aturan itu di setiap langkah.
 - Giliran AI di peta 3D sekitar empat kali lebih cepat, dengan jalannya kampanye yang sama persis.
 - Uji beban baru `npm run stress`: AI lawan AI ratusan giliran, dengan sebagian pertempuran benar-benar dimainkan.
+- Aset 3D bisa dibangun ulang dengan tekstur prajurit dan busana dua kali lebih tajam, di Google Colab (`tools/colab/`) atau di komputer sendiri (`MANDALA_MUTU=2`).
 - Belum ada: pertempuran laut.
 
 ### Peta kampanye 3D (Slice 4)

@@ -15,7 +15,7 @@ import face_gen as fg
 import map_gen
 import mini_gen as mg
 
-FACES, PX = 4, 128  # wajah per budaya di atlas; urutan budaya = mg.LOOK
+FACES, PX = 4, 128 * bs.MUTU  # wajah per budaya di atlas; urutan budaya = mg.LOOK
 BUDGET = {'jenderal': 3600, 'pasukan': 850, 'agen': 2600, 'pohon': 120, 'rumah': 200, 'istana': 900, 'kapal': 900}
 
 out = sys.argv[sys.argv.index('--') + 1]

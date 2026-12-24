@@ -68,6 +68,7 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 | `game/src/battle3d/` | Medan, kota, dan kamera pertempuran 3D |
 | `game/src/render3d/`, `game/3d.html` | Prajurit, senjata, darah, dan potret 3D (Three.js), dengan halaman uji |
 | `tools/blender/`, `game/assets/models/` | Skrip Blender untuk prajurit dan wajah, dan hasilnya (`npm run build:models`) |
+| `tools/colab/` | Notebook Google Colab untuk membangun ulang aset itu dengan tekstur dua kali lebih tajam |
 | `crates/mandala-sim/` | Simulasi Rust untuk 3D, dikompilasi ke WebAssembly |
 | `game/assets/` | `audio/`, `fonts/`, dan `sprites/` (masih kosong, disiapkan untuk atlas 2.5D) |
 | `game/styles/` | CSS |

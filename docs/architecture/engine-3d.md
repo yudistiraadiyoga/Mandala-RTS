@@ -71,6 +71,8 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 
 `npm run build:models` menjalankan Blender tanpa layar. Satu nama atau lebih membangun sebagian saja: `npm run build:models -- potret lukisan`.
 
+`MANDALA_MUTU=2` melipatduakan ukuran tekstur wajah prajurit, bahan, dan miniatur peta. Potret tetap 512 px, karena paling besar tampil 132 px di layar. Permainan membaca ukurannya dari berkas, dan `test_models.mjs` memastikan semua wajah prajurit semutu. Notebook di `tools/colab/` menjalankannya di Google Colab.
+
 | Nama | Berkas | Isi |
 | --- | --- | --- |
 | `bahan` | `bahan-*.webp` | Tekstur bahan bersama |

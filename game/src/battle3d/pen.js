@@ -96,17 +96,24 @@ export class Pen {
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); this.page.dispose(); }
 }
 
-// Menyalin gambar 3D ke layar. Ketajaman gambar 3D boleh turun, tetapi lapisan atas tetap digambar pada ukuran layar. Warna musim dan
+// Menyalin gambar 3D ke layar. Gambar 3D boleh lebih kecil dari layar (`bagian` = pecahan tekstur yang terisi, lalu ukuran satu pikselnya);
+// tepinya ditajamkan lagi di sini. Lapisan atas tetap digambar pada ukuran layar. Warna musim dan
 // gelap di tepi layar dihitung di sini juga; angkanya sama dengan tint() di battle/scene.js.
 export class Screen extends THREE.Mesh {
   constructor(tint) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     super(g, new THREE.ShaderMaterial({
-      uniforms: { gambar: { value: null }, layar: { value: new THREE.Vector2(1, 1) }, musim: { value: new THREE.Vector4(...tint.all) }, atas: { value: new THREE.Vector4(...tint.top) }, bawah: { value: new THREE.Vector2(...tint.fade) } }, depthTest: false, depthWrite: false,
+      uniforms: { gambar: { value: null }, bagian: { value: new THREE.Vector4(1, 1, 0, 0) }, tajam: { value: 0 }, layar: { value: new THREE.Vector2(1, 1) }, musim: { value: new THREE.Vector4(...tint.all) }, atas: { value: new THREE.Vector4(...tint.top) }, bawah: { value: new THREE.Vector2(...tint.fade) } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D gambar; uniform vec2 layar, bawah; uniform vec4 musim, atas; varying vec2 vUv;
+      fragmentShader: `uniform sampler2D gambar; uniform vec2 layar, bawah; uniform vec4 musim, atas, bagian; uniform float tajam; varying vec2 vUv;
+        vec3 ambil(vec2 p) { return texture2D(gambar, clamp(p, bagian.zw * 0.5, bagian.xy - bagian.zw * 0.5)).rgb; }
         void main() {
-          vec3 c = mix(texture2D(gambar, vUv).rgb, musim.rgb, musim.a); float y = 1.0 - vUv.y; c = mix(c, atas.rgb, y > bawah.y ? 0.0 : mix(atas.a, bawah.x, clamp(y / 0.4, 0.0, 1.0)));
+          vec2 p = vUv * bagian.xy; vec3 c = ambil(p);
+          if (tajam > 0.0) { // dibatasi nilai tetangganya, supaya tidak timbul garis terang di tepi
+            vec3 u = ambil(p + vec2(0.0, bagian.w)), d = ambil(p - vec2(0.0, bagian.w)), l = ambil(p - vec2(bagian.z, 0.0)), r = ambil(p + vec2(bagian.z, 0.0));
+            c = clamp(c + (4.0 * c - u - d - l - r) * tajam, min(c, min(min(u, d), min(l, r))), max(c, max(max(u, d), max(l, r))));
+          }
+          c = mix(c, musim.rgb, musim.a); float y = 1.0 - vUv.y; c = mix(c, atas.rgb, y > bawah.y ? 0.0 : mix(atas.a, bawah.x, clamp(y / 0.4, 0.0, 1.0)));
           float r0 = min(layar.x, layar.y) * 0.5, r1 = max(layar.x, layar.y) * 0.72; c = mix(c, vec3(0.055, 0.047, 0.071), 0.42 * clamp((length((vUv - 0.5) * layar) - r0) / (r1 - r0), 0.0, 1.0)); gl_FragColor = vec4(c, 1.0);
         }`,
     }));

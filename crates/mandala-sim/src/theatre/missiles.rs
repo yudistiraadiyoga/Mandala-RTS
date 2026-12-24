@@ -169,10 +169,23 @@ impl Theatre {
                 self.play(i, Clip::Attack, len, at - 1 - late);
             }
         }
-        if t.guns == 0 {
+        if t.missile < 0 || (t.guns == 0 && !t.beast()) {
             return;
         }
         let shot = ALL[t.missile.clamp(0, SHOTS as i8 - 1) as usize];
+        if t.beast() {
+            // Pemanah di menara gajah melepas bersamaan.
+            for i in t.first..t.first + t.men {
+                let b = self.bodies[i];
+                if b.act >= Act::Fly {
+                    continue;
+                }
+                for n in 0..3 {
+                    self.launch(shot, [b.x, b.y + 4.0, b.z], on as usize, secs, n as f32, t.kind as i16);
+                }
+            }
+            return;
+        }
         let crews = (t.live.div_ceil((t.men / t.guns).max(1))).clamp(1, t.guns);
         // Hwacha dan roket menghujani sasaran; meriam menembak sekali per laras.
         let each = if shot == Shot::Rocket { (28 / crews).max(4) } else { 1 };

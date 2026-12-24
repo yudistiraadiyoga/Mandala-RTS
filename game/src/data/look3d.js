@@ -65,3 +65,17 @@ export function look3d(d) {
   return { man: manOf(d) };
 }
 export const kindKey = (r, color) => `${r.parts.join()}|${r.set}|${r.region}|${color}`;
+
+// Peluru yang dilepas unit ini, urutannya sama dengan enum Shot di crates/mandala-sim/src/theatre/missiles.rs.
+export const SHOTS = ['panah', 'anaksumpit', 'lembing', 'anakpanahsilang', 'peluru', 'bola', 'roket', 'batu'];
+export function shotOf(d) {
+  if (!d.range) return -1;
+  if (d.cls === 'gun') return 4; if (d.cls === 'xbow') return 3; if (d.cls === 'rocket') return 6;
+  if (d.cls === 'art') return d.arc === 'flat' ? 5 : 7;
+  const { set } = look3d(d).man; return set === 'sumpit' ? 1 : set === 'lembing' ? 2 : 0;
+}
+// Mata senjata: 0 tumpul, 1 tebas (bisa memutus), 2 tusuk (bisa tertinggal di badan).
+export function bladeOf(look) {
+  const w = look.parts.find(p => p.startsWith('senjata_')) || '';
+  return /naginata|glaif|dao|katana|talwar|kampilan|mandau|parang|krabi/.test(w) ? 1 : /tombak|yari/.test(w) ? 2 : 0;
+}

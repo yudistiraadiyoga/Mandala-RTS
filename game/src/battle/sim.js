@@ -70,7 +70,7 @@ export class BattleSim {
     };
     if (def.cls === 'rocket' || def.cls === 'art') u.guns = Math.max(1, Math.ceil(men / (def.crewPer || 8)));
     this.setFiles(u, def.files || 20);
-    for (let i = 0; i < u.men; i++) u.soldiers.push({ x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, alive: true, hp: def.hp, slot: i, jx: (this.rng() - 0.5) * sx * 0.3, jy: (this.rng() - 0.5) * sy * 0.3, ph: this.rng() * 6, h: u.a, wp: this.rng() * 6, lunge: 0, tempo: 3.5 + this.rng() * 2.5 });
+    for (let i = 0; i < u.men; i++) u.soldiers.push({ k: i, x: 0, y: 0, px: 0, py: 0, vx: 0, vy: 0, alive: true, hp: def.hp, slot: i, jx: (this.rng() - 0.5) * sx * 0.3, jy: (this.rng() - 0.5) * sy * 0.3, ph: this.rng() * 6, h: u.a, wp: this.rng() * 6, lunge: 0, tempo: 3.5 + this.rng() * 2.5 });
     this.assignSlots(u);
     this.units.push(u);
     return u;
@@ -448,7 +448,7 @@ export class BattleSim {
     const s = map[j], d = CM.damage(dmg, ap, armor, this.rng());
     t.wear = Math.min(CM.WEAR_MAX, t.wear + CM.wear(dmg, t.men * (t.mount === 'ele' ? 12 : 1)));
     if (this.rng() >= CM.lethality(leth, armor, t.mount) && (s.hp -= d) > 0) return false;
-    this.fell(t, j, src); return true;
+    this.fell(t, j, src, !front); return true;
   }
   melee() {
     for (const u of this.units) {
@@ -542,7 +542,7 @@ export class BattleSim {
     const speed = def.cls === 'gun' ? 900 : def.cls === 'art' ? 520 : def.cls === 'rocket' ? 300 : 380;
     const flight = dist / speed;
     this.pending.push({ at: this.time + flight, target: t, mate, shots: o.shots, p: o.p, block: o.block, shock: def.shock || 0, fire: !!def.fire, src: u, splash: def.splash, kind: def.cls });
-    this.ev({ t: 'volley', cls: def.cls, x: u.x, y: u.y, side: u.side, flight });
+    this.ev({ t: 'volley', cls: def.cls, x: u.x, y: u.y, side: u.side, flight, by: u.id, on: t.id });
     // visuals
     const nVis = def.cls === 'art' ? shooters : def.cls === 'rocket' ? 24 : Math.min(26, Math.ceil(u.men / 4));
     const kind = def.cls === 'gun' ? 'bullet' : def.cls === 'art' ? 'ball' : def.cls === 'rocket' ? 'rocket' : 'arrow';
@@ -575,11 +575,11 @@ export class BattleSim {
     this.effects = this.effects.filter(e => now - e.t < (e.kind === 'smoke' ? 5 : 1.2));
   }
   // Removes one man (or elephant) at place j of the unit's list; the man behind steps forward.
-  fell(t, j, src) {
+  fell(t, j, src, shot = false) {
     const gun = t.mount === 'gun', map = gun ? t.soldiers : t.slotMap, s = map[j], F = t.files, worth = t.mount === 'ele' ? 8 : 1;
     s.alive = false; t.men--; t.recentLoss += 1 / Math.max(1, t.startMen); t.lastHitT = this.time; t.taken += worth;
     if (src) { src.kills++; src.dealt += worth; }
-    this.corpses.push({ x: s.x, y: s.y, unit: t.id, mount: t.mount, side: t.side, a: s.h, vx: s.vx, vy: s.vy, t: this.time });
+    this.corpses.push({ x: s.x, y: s.y, unit: t.id, mount: t.mount, side: t.side, a: s.h, vx: s.vx, vy: s.vy, t: this.time, k: s.k, by: src?.id || 0, shot }); // k, by, shot: only for the picture
     if (gun) t.guns = Math.max(1, Math.ceil(t.men / (t.def.crewPer || 8)));
     else { map[j] = null; let hole = j; while (hole + F < map.length && map[hole + F]) { const b = map[hole + F]; map[hole] = b; b.slot = hole; map[hole + F] = null; hole += F; } }
     t.reflowT = 0.6;

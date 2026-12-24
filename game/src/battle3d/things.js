@@ -55,7 +55,7 @@ export class Things extends THREE.Group {
   constructor(T, statics, pieces, height, color) {
     super(); this.T = T; this.statics = statics; this.height = height; this.color = tint(color); this.style = T.culture;
     pieces.shapes.batu ||= Object.assign(pieces.shapes, extra()).batu;
-    this.box = n => size(pieces.shapes[n].boundingBox); const U = v => ({ rinci: { value: v }, pola: { value: grain } });
+    this.box = n => size(pieces.shapes[n].boundingBox); this.seen = { value: new THREE.Vector4() }; const U = v => ({ rinci: { value: v }, pola: { value: grain }, lihat: this.seen });
     this.trees = new Stock(pieces, U(2)); this.town = new Stock(pieces, U(1)); this.mobile = new Stock(pieces, U(1)); this.add(this.trees, this.town, this.mobile); this.matrixAutoUpdate = false;
     for (const s of [this.trees, this.town, this.mobile]) s.mat.shadowSide = THREE.FrontSide;
     this.land = statics.filter(s => /^(tree|rock)\|/.test(s.key)); this.key = '';

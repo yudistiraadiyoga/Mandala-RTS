@@ -104,6 +104,7 @@ export class Scene3D extends Scene {
     const v = this.v, S = this.sim, al = v.al, ctx = v.ctx, cam = this.camera, t = performance.now();
     for (const u of S.units) { u.rx = u.px + (u.x - u.px) * al; u.ry = u.py + (u.y - u.py) * al; let d = (u.a - u.pa) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318; u.ra = u.pa + d * al; }
     v.placeCamera(cam, this.calm ? 0 : v.shake); this.light(); this.quality(t);
+    const F = v.focus; this.things.seen.value.set(F.x, F.y + 1, F.z, 0.32 * Math.max(0, Math.min(1, (100 - v.dist()) / 30))); // atap di depan titik yang dilihat jadi tembus pandang
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const moved = this.bridge.frame(al, this.pv.elements, cam.position); this.crowd.update(moved); this.shots.update(moved);
     this.gore.update(this.bridge.events, this.sdt); for (const e of this.gore.heard) if (e.kind >= SHOT) this.react(e); this.trails();

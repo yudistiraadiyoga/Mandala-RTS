@@ -38,7 +38,7 @@ if (vLapis == 1.0) { // kain panji
 }
 `;
 const HEAD_F = `
-uniform sampler2D wajah, pola; uniform float waktu, salju, basah, rinci;
+uniform sampler2D wajah, pola; uniform float waktu, salju, basah, rinci; uniform vec4 lihat;
 varying float vNasib; varying vec3 vDunia; varying vec3 vArah; varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis; varying float vTim;
 `;
 const COLOR_F = `
@@ -46,6 +46,11 @@ float lapis = floor(vLapis + 0.5); vec3 w;
 if (lapis < 0.0) { float baris = floor(vCorak.a + 0.01); w = texture2D(wajah, vec2(vUv2.x, (baris + clamp(vUv2.y, 0.01, 0.99)) / ${FACES.toFixed(1)})).rgb * pow(vRupa.rgb, vec3(1.4)); }
 else {
   vec3 tim = pow(vCorak.rgb, vec3(2.2)); w = pow(vRupa.rgb, vec3(2.2)); w = mix(w, w * tim, clamp(vTim, 0.0, 1.0));
+}
+// Atap dan pohon di antara kamera dan titik yang dilihat menjadi kasa tipis. lihat = titik itu dan lebar celahnya; 0 = tidak dipakai.
+if (lihat.w > 0.0) {
+  vec3 garis = lihat.xyz - cameraPosition, q = vDunia - cameraPosition; float maju = dot(q, garis) / dot(garis, garis);
+  if (maju < 0.93) { float tepi = length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02)); vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > max(0.10, smoothstep(0.75, 1.1, tepi) + smoothstep(0.86, 0.93, maju))) discard; }
 }
 // Dari dekat (medan laga): serat dan retak dari pola yang diproyeksikan dari tiga arah, daun berlubang, benda hangus, dan pohon tembus pandang.
 if (rinci > 0.0) {
@@ -72,7 +77,7 @@ if (tinta > 0.0) { float k = dot(outgoingLight, vec3(0.3, 0.59, 0.11)); outgoing
 
 export class Stock extends THREE.Group {
   constructor({ shapes, face }, uniforms, { shadow = true } = {}) {
-    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, ...uniforms };
+    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4() }, ...uniforms };
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U); s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V);

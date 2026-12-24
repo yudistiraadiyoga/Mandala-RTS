@@ -11,6 +11,7 @@ Simpanan lama tetap bisa dibuka.
 - Pertempuran dari kampanye sekarang 3D untuk semua kerajaan: 158 unit dan delapan jenis panglima, dengan badan, zirah, helm, perisai, dan senjata menurut budayanya. Versi 2.5D tetap bisa dipilih di Pengaturan.
 - Pemanah, senapan, sumpit, lembing, meriam, manjanik, kavaleri, pemanah berkuda, dan gajah berzirah punya geraknya sendiri. Panah menancap di tubuh dan perisai; kuda, gajah, dan meriam melempar orang.
 - Medannya berbukit dan berumput, dengan sungai, hutan, kota bertembok yang bisa runtuh, asap mesiu, debu, dan api.
+- Atap, tembok, dan pohon di antara kamera dan titik yang dilihat menjadi tembus pandang.
 - Potret 3D yang hidup untuk semua 164 tokoh, serta panglima, gubernur, dan agen, di layar kerajaan, diplomasi, dan pasukan.
 - Hasil pertempuran tidak berubah: aturannya sama dengan versi 2.5D, dan gambarnya mengikuti aturan itu di setiap langkah.
 - Giliran AI di peta 3D sekitar empat kali lebih cepat, dengan jalannya kampanye yang sama persis.

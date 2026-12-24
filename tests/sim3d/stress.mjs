@@ -63,17 +63,16 @@ const hooks = { battle: async b => {
   if (every && battles % every === 0 && sides.att.length && sides.def.length) play(s, b, sides);
   return M.autoResolve(s, b);
 } };
-async function turn(state) { state.popups = []; state.offers = []; await aiTurn(state, player, hooks); await endTurn(state, hooks); }
+async function turn(state) { state.popups = []; state.offers = []; await aiTurn(state, player, hooks); await endTurn(state, hooks); state.defeated = false; } // kerajaan pemain juga dijalankan AI; bila runtuh, dunia berjalan terus
 const t0 = performance.now(), early = [], late = []; let half = null;
 while (s.turn < turns) {
   const t = performance.now(), before = played.sim + played.stage; await turn(s); const ms = performance.now() - t - (played.sim + played.stage - before);
   (s.turn <= 30 ? early : late).push(ms); slow = Math.max(slow, ms); check(s); size = Math.max(size, serialize(s).length); heap = Math.max(heap, process.memoryUsage().heapUsed);
   if (s.turn === (turns >> 1)) half = serialize(s);
   if (s.turn % 50 === 0) console.log(`  giliran ${s.turn}: ${Object.keys(s.factions).filter(f => s.factions[f].alive).length} kerajaan, ${Object.keys(s.armies).length} pasukan, ${battles} pertempuran, ${ms.toFixed(0)} ms, simpanan ${(serialize(s).length / 1024).toFixed(0)} KB`);
-  if (s.defeated) { s.defeated = false; } // pemain juga dijalankan AI; dunia terus berjalan tanpanya
 }
 // Simpanan di tengah jalan yang dibuka lagi harus sampai ke dunia yang sama persis.
-const end = digest(s), alive = s, count = battles; s = deserialize(half); every = 0; while (s.turn < turns) { await turn(s); if (s.defeated) s.defeated = false; }
+const end = digest(s), alive = s, count = battles; s = deserialize(half); every = 0; while (s.turn < turns) await turn(s);
 assert.equal(digest(s), end, 'memuat simpanan mengubah jalannya sejarah');
 
 const mean = l => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), left = Object.keys(alive.factions).filter(f => alive.factions[f].alive);

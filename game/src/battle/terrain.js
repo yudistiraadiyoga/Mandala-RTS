@@ -188,14 +188,15 @@ function nearestFree(T, c, r, own) {
   }
   return [c, r];
 }
-const heapF = new Float64Array(GC * GR * 9), heapI = new Int32Array(GC * GR * 9);
+// Scratch for planPath(): it never calls itself, so one set is enough and nothing is left for the garbage collector.
+const heapF = new Float64Array(GC * GR * 9), heapI = new Int32Array(GC * GR * 9), gCost = new Float32Array(GC * GR), gFrom = new Int32Array(GC * GR), gDone = new Uint8Array(GC * GR);
 export function planPath(T, ax, ay, bx, by, own) {
   if (!T.grid) buildGrid(T);
   bx = Math.max(5, Math.min(BW - 5, bx)); by = Math.max(5, Math.min(BH - 5, by));
   if (lineFree(T, ax, ay, bx, by, own)) return [[bx, by]];
   let [sc, sr] = cellOf(ax, ay); let [gc, gr] = cellOf(bx, by);
   if (shut(T.grid[gr * GC + gc], own)) { [gc, gr] = nearestFree(T, gc, gr, own); bx = gc * CELL + CELL / 2; by = gr * CELL + CELL / 2; }
-  const N = GC * GR; const gs = new Float32Array(N).fill(1e9); const came = new Int32Array(N).fill(-1); const closed = new Uint8Array(N);
+  const gs = gCost.fill(1e9), came = gFrom.fill(-1), closed = gDone.fill(0);
   const start = sr * GC + sc; let goal = gr * GC + gc, near = start, nd = 1e9;
   gs[start] = 0;
   const F = heapF, I = heapI; let size = 1; F[0] = Math.hypot(gc - sc, gr - sr); I[0] = start; // a binary heap in two flat arrays

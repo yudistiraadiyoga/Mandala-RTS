@@ -42,7 +42,7 @@ impl Theatre {
                     self.beast_swing(i);
                 } else if self.troops[t.foe as usize].beast() {
                     self.harass(i, &t);
-                } else {
+                } else if self.tense(self.bodies[i].x, self.bodies[i].z, side) {
                     self.find_foe(i, &t);
                 }
             }
@@ -489,7 +489,8 @@ impl Theatre {
         let t = self.troops[unit];
         let b = self.bodies[i];
         let (x, z, when) = t.blast;
-        let (x, z) = if when > 0 && self.tick - when < 12 { (x, z) } else { (b.x - sin(from) * 0.5, b.z - cos(from) * 0.5) };
+        let (x, z) =
+            if when > 0 && self.tick - when < 12 { (x, z) } else { (b.x - sin(from) * 0.5, b.z - cos(from) * 0.5) };
         self.troops[unit].blast = (x, z, self.tick.max(1));
         // Korban satu ledakan berkumpul di sekitar titik jatuhnya.
         let j = self.nearest(unit, x, z, 30.0, |c| !Self::fated(c)).unwrap_or(i);
@@ -546,7 +547,8 @@ impl Theatre {
             if b.doom_by == -2 && b.doom < PATIENCE {
                 continue; // pelurunya sedang terbang; lihat `pierced`
             }
-            let striking = matches!(self.duel_state(i), Some(State::Strike(s)) if s.out == Outcome::Kill && s.on == i as u32);
+            let striking =
+                matches!(self.duel_state(i), Some(State::Strike(s)) if s.out == Outcome::Kill && s.on == i as u32);
             if striking || (b.act == Act::Duel && b.doom < PATIENCE) {
                 continue;
             }

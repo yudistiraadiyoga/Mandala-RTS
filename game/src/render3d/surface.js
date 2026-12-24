@@ -25,6 +25,8 @@ export const blotch = (() => {
   const order = [...v.keys()].sort((a, b) => v[a] - v[b]), px = new Uint8Array(n * n); order.forEach((k, r) => { px[k] = r * 255 / (n * n - 1); });
   const t = new THREE.DataTexture(px, n, n, THREE.RedFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 })();
+// Pola yang sama dengan mipmap, untuk tanah dan bangunan yang juga dilihat dari jauh.
+export const grain = (() => { const t = blotch.clone(); t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; })();
 
 // Noda darah: paling tebal di dada, lengan, dan muka, dan tidak pernah menutup seluruh badan.
 const BLOOD = `

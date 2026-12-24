@@ -4,7 +4,16 @@ use super::*;
 use crate::render_buf::{Cast, LodLimits, RenderBuf};
 
 /// [prajurit, pihak, himpunan, perisai, mata senjata, peluru, meriam]
-fn row(men: usize, side: usize, kind: usize, set: u8, shield: bool, blade: u8, shot: i8, guns: usize) -> [f32; UNIT_SETUP] {
+fn row(
+    men: usize,
+    side: usize,
+    kind: usize,
+    set: u8,
+    shield: bool,
+    blade: u8,
+    shot: i8,
+    guns: usize,
+) -> [f32; UNIT_SETUP] {
     [
         men as f32,
         side as f32,
@@ -55,7 +64,13 @@ impl Rules {
     fn pose(&mut self) {
         for (k, t) in self.th.troops.clone().iter().enumerate() {
             let (cx, cz) = self.at[k];
-            let (wide, step) = if t.beast() { (5, 4.0) } else if t.mounted() { (12, 1.7) } else { (20, 1.0) };
+            let (wide, step) = if t.beast() {
+                (5, 4.0)
+            } else if t.mounted() {
+                (12, 1.7)
+            } else {
+                (20, 1.0)
+            };
             let back = if t.side == 0 { 1.0 } else { -1.0 };
             for m in 0..t.men {
                 if self.alive[t.first + m] {
@@ -101,7 +116,12 @@ use crate::math::PI;
 
 fn melee(secs: usize) -> Rules {
     let mut r = Rules::new(
-        &[row(100, 0, 0, 0, true, 2, -1, 0), row(100, 1, 1, 4, false, 1, -1, 0), row(40, 0, 2, 12, true, 1, -1, 0), row(80, 1, 3, 1, false, 1, -1, 0)],
+        &[
+            row(100, 0, 0, 0, true, 2, -1, 0),
+            row(100, 1, 1, 4, false, 1, -1, 0),
+            row(40, 0, 2, 12, true, 1, -1, 0),
+            row(80, 1, 3, 1, false, 1, -1, 0),
+        ],
         1.4,
     );
     for t in 0..secs * 20 {
@@ -132,7 +152,9 @@ const PATIENCE_TICKS: usize = 80;
 
 #[test]
 fn langkah_sama_hasil_sama() {
-    let print = |r: &Rules| r.th.bodies.iter().map(|b| (b.x.to_bits(), b.z.to_bits(), b.phase.to_bits(), b.clip as u8)).collect::<Vec<_>>();
+    let print = |r: &Rules| {
+        r.th.bodies.iter().map(|b| (b.x.to_bits(), b.z.to_bits(), b.phase.to_bits(), b.clip as u8)).collect::<Vec<_>>()
+    };
     assert!(print(&melee(8)) == print(&melee(8)));
 }
 
@@ -182,7 +204,12 @@ use crate::combat::events::part;
 #[test]
 fn ledakan_dan_gajah_melempar_lalu_semua_diam_di_tanah() {
     let mut r = Rules::new(
-        &[row(32, 0, 0, set::CREW, false, 0, 5, 4), row(10, 0, 1, set::ELEPHANT, false, 0, -1, 0), row(100, 1, 2, 2, true, 1, -1, 0), row(100, 1, 3, 0, true, 2, -1, 0)],
+        &[
+            row(32, 0, 0, set::CREW, false, 0, 5, 4),
+            row(10, 0, 1, set::ELEPHANT, false, 0, -1, 0),
+            row(100, 1, 2, 2, true, 1, -1, 0),
+            row(100, 1, 3, 0, true, 2, -1, 0),
+        ],
         3.0,
     );
     let mut air = 0;

@@ -47,7 +47,7 @@ const bridge = show ? lineup({ perRow: num('jajar', 8), lod: num('lod', 0), clip
   : new SimBridge(memory, { seed: num('seed', 1), units: num('units', 20), sides });
 if (show) Object.assign(view, { yaw: 0, pitch: 0.03, dist: 9 });
 const stage = createStage(canvas, { pixelRatio: num('px', 1), shadowSize });
-const gore = new Gore(stage.renderer, armies, stage.blood, bridge.dt);
+const gore = new Gore(stage.renderer, armies, stage.blood, { lag: bridge.dt });
 const setGore = level => { const L = gore.setLevel(level); if (!show) bridge.sim.set_corpse_secs(L.corpse); };
 setGore(q.get('gore') || audio.settings.gore);
 const crowd = new Crowd(bridge, armies, { shadows: num('shadowlod', 1), gore: gore.uniforms });
@@ -57,7 +57,7 @@ stage.scene.add(crowd, gore);
 addEventListener('pointerdown', () => audio.unlock?.(), { once: true });
 function listen(events, eye) {
   for (const e of events) {
-    const d = Math.hypot(e.x - eye.x, e.z - eye.z); if (d > 60 || e.kind === 4) continue;
+    const d = Math.hypot(e.x - eye.x, e.z - eye.z); if (d > 60 || e.kind >= 4) continue;
     audio.play(e.kind < 2 ? audio.pick('clash', 4) : audio.pick('hit', 3), { vol: 0.9 / (1 + d / 9), rate: e.kind === 1 ? 0.72 : undefined });
   }
 }

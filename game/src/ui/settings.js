@@ -4,6 +4,7 @@ import { el } from '../core/util.js';
 import { modal } from './modal.js';
 import { audio } from '../audio.js';
 import { GORE_LEVELS } from '../data/combat.js';
+import { battleChoice, setBattleChoice } from './map3d-ui.js';
 
 export function openSettings({ inBattle = false } = {}) {
   const st = audio.settings;
@@ -42,6 +43,7 @@ export function openSettings({ inBattle = false } = {}) {
   langSel.addEventListener('change', () => { setLang(langSel.value); window.dispatchEvent(new CustomEvent('mandala-lang')); });
   const gore = el('select', {}, ...Object.entries(GORE_LEVELS).map(([k, n]) => el('option', { value: k }, L(n))));
   gore.value = st.gore; gore.addEventListener('change', () => { st.gore = gore.value; audio.save(); });
+  const look = el('select', { disabled: inBattle }, el('option', { value: '3d' }, '3D'), el('option', { value: '2.5d' }, '2.5D')); look.value = battleChoice(); look.addEventListener('change', () => setBattleChoice(look.value));
   const body = el('div', { class: 'settings' },
     el('div', { class: 'set-group' }, el('h4', {}, T('Bahasa')), el('label', { class: 'set-row' }, el('span', {}, 'Language'), langSel),
       inBattle ? el('p', { class: 'dim' }, T('Bahasa bisa diganti setelah pertempuran selesai.')) : el('p', { class: 'dim' }, T('Permainan dimuat ulang dengan bahasa baru; kampanye tersimpan otomatis.'))),
@@ -49,6 +51,7 @@ export function openSettings({ inBattle = false } = {}) {
       slider('master', T("Utama")), slider('music', T("Musik")), slider('sfx', T("Efek suara")), slider('voice', T("Narator"))),
     el('div', { class: 'set-group' }, el('h4', {}, T('Tampilan')),
       toggle('shake', T('Guncangan layar'), T('Layar bergetar saat meriam meletus dan serbuan menghantam.')),
+      el('label', { class: 'set-row' }, el('span', {}, T('Pertempuran')), look),
       el('label', { class: 'set-row' }, el('span', {}, T('Darah dan luka')), gore),
       el('p', { class: 'dim' }, T('Hanya mengubah tampilan pertempuran, bukan hasilnya. Penuh menampilkan anggota tubuh yang terputus di medan 3D.'))),
     el('div', { class: 'set-group' }, el('h4', {}, T("Suara narator")),

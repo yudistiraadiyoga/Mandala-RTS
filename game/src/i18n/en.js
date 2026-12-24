@@ -959,4 +959,8 @@ export const EN_DICT = {
   "Peta": "Map",
   "Daratan Asia 3D: pasukan bergerak bebas dengan Action Points.": "3D Asia: armies move freely with Action Points.",
   "Peta lukisan per provinsi, untuk komputer yang lebih lama.": "Painted province map, for older computers.",
+  "<b>Roda</b> dekat atau jauh · <b>WASD</b> atau tepi layar: geser<br><b>Q</b> / <b>E</b> atau tarik tombol tengah: putar kamera": "<b>Wheel</b> closer or farther · <b>WASD</b> or screen edges: move<br><b>Q</b> / <b>E</b> or drag the middle button: turn the camera",
+  "Pasukan berbaris": "The armies form up",
+  "Medan, kota, dan prajurit sedang disiapkan.": "Preparing the field, the city and the soldiers.",
+  "Pertempuran 3D tidak bisa dibuka di komputer ini. Laga memakai tampilan 2.5D.": "3D battles cannot run on this computer. The battle uses the 2.5D view.",
 };

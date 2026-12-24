@@ -152,8 +152,8 @@ fn aim(p: [f32; 3], d: [f32; 3]) -> [f32; MATRIX] {
 }
 
 impl Theatre {
-    /// Aturan melepas satu salvo dari unit `k` ke unit `on`, terbang `secs` detik.
-    pub(super) fn volley(&mut self, k: usize, on: i32, secs: f32) {
+    /// Aturan melepas satu salvo dari unit `k` ke unit `on`, terbang `secs` detik. `wall` = membidik tembok, bukan unit.
+    pub(super) fn volley(&mut self, k: usize, on: i32, secs: f32, wall: Option<(f32, f32)>) {
         if k >= self.troops.len() || on < 0 || on as usize >= self.troops.len() {
             return;
         }
@@ -181,7 +181,7 @@ impl Theatre {
                     continue;
                 }
                 for n in 0..3 {
-                    self.launch(shot, [b.x, b.y + 4.0, b.z], on as usize, secs, n as f32, t.kind as i16);
+                    self.launch(shot, [b.x, b.y + 4.0, b.z], on as usize, secs, n as f32, t.kind as i16, None);
                 }
             }
             return;
@@ -199,7 +199,7 @@ impl Theatre {
                 let (up, ahead) = if shot == Shot::Stone { (4.2, 0.6) } else { (1.0, 1.1) };
                 let from = [b.x + s * ahead + c * side, b.y + up, b.z + c * ahead - s * side];
                 let wait = if each > 1 { n as f32 * 0.8 } else { 0.0 };
-                self.launch(shot, from, on as usize, secs, wait, t.kind as i16);
+                self.launch(shot, from, on as usize, secs, wait, t.kind as i16, wall);
                 if n % 4 == 0 {
                     self.tell(Kind::Shot, i, from, b.yaw, 1.0, shot as u16, -1);
                 }
@@ -216,20 +216,30 @@ impl Theatre {
         let b = self.bodies[i];
         let up = if t.mounted() { 1.95 } else { 1.5 };
         let from = [b.x + sin(b.yaw) * 0.8, b.y + up, b.z + cos(b.yaw) * 0.8];
-        self.launch(shot, from, t.loose.0 as usize, t.loose.1, 0.0, t.kind as i16);
+        self.launch(shot, from, t.loose.0 as usize, t.loose.1, 0.0, t.kind as i16, None);
         if t.set == set::GUN && shot == Shot::Bullet {
             self.tell(Kind::Shot, i, from, b.yaw, 0.5, shot as u16, -1);
         }
     }
 
-    fn launch(&mut self, shot: Shot, from: [f32; 3], unit: usize, secs: f32, wait: f32, by: i16) {
+    #[allow(clippy::too_many_arguments)]
+    fn launch(
+        &mut self,
+        shot: Shot,
+        from: [f32; 3],
+        unit: usize,
+        secs: f32,
+        wait: f32,
+        by: i16,
+        wall: Option<(f32, f32)>,
+    ) {
         if self.missiles.list.len() >= FLYING {
             return;
         }
         let t = self.troops[unit];
         // Sasaran acak di unit itu; beberapa kali coba bila yang terpilih sudah gugur.
         let mut on = NONE;
-        for _ in 0..6 {
+        for _ in 0..if wall.is_some() { 0 } else { 6 } {
             let j = t.first + (self.rng.unit() as f32 * t.men as f32) as usize % t.men;
             if self.bodies[j].act < Act::Fly {
                 on = j as u32;
@@ -238,10 +248,21 @@ impl Theatre {
         }
         let wide = if shot.bursts() { 0.8 } else { 1.1 };
         let (sx, sz) = (self.rng.range(-wide, wide), self.rng.range(-wide, wide));
-        let shield = t.shield && shot.sticks() && self.rng.unit() < 0.4;
-        let (x, z) = if on == NONE { (t.x, t.z) } else { (self.bodies[on as usize].x, self.bodies[on as usize].z) };
+        let shield = on != NONE && t.shield && shot.sticks() && self.rng.unit() < 0.4;
+        let (x, z) = match wall {
+            Some(p) => p,
+            None if on == NONE => (t.x, t.z),
+            None => (self.bodies[on as usize].x, self.bodies[on as usize].z),
+        };
         let (x, z) = if shield { (x, z) } else { (x + sx, z + sz) };
-        let y = self.ground.height(x, z) + if shield { 1.15 } else { 0.0 };
+        let y = self.ground.height(x, z)
+            + if shield {
+                1.15
+            } else if wall.is_some() {
+                2.6
+            } else {
+                0.0
+            };
         let far = ((x - from[0]).powi(2) + (z - from[2]).powi(2)).sqrt();
         self.missiles.list.push(Missile {
             shot,
@@ -283,7 +304,13 @@ impl Theatre {
         }
         self.bodies[j].doom = 1;
         self.bodies[j].doom_by = -2; // menunggu pelurunya sendiri
-        let up = if self.unit(j).beast() { 2.0 } else if self.unit(j).mounted() { 1.7 } else { 1.25 };
+        let up = if self.unit(j).beast() {
+            2.0
+        } else if self.unit(j).mounted() {
+            1.7
+        } else {
+            1.25
+        };
         let b = self.bodies[j];
         let m = &mut self.missiles.list[best.0];
         m.kill = true;
@@ -325,7 +352,9 @@ impl Theatre {
             return;
         }
         if m.shot.bursts() {
-            self.troops[m.unit as usize].blast = (m.to[0], m.to[2], self.tick.max(1));
+            if m.on != NONE {
+                self.troops[m.unit as usize].blast = (m.to[0], m.to[2], self.tick.max(1));
+            }
             let i = if m.on == NONE { self.troops[m.unit as usize].first } else { m.on as usize };
             return self.tell(Kind::Burst, i, m.to, m.dir, 1.0, m.shot as u16, m.by);
         }

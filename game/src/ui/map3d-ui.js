@@ -27,6 +27,16 @@ export function loadMap3D() {
 const KEY = 'mandala.map'; export const mapChoice = () => { try { return localStorage.getItem(KEY) || '3d'; } catch { return '3d'; } };
 export const setMapChoice = v => { try { localStorage.setItem(KEY, v); } catch { /* tanpa penyimpanan */ } };
 
+// Tampilan pertempuran dipilih terpisah dari peta. Mengembalikan null bila pemain memilih 2.5D atau komputer ini tidak sanggup.
+export const battleChoice = () => { try { return localStorage.getItem('mandala.battle') || '3d'; } catch { return '3d'; } };
+export const setBattleChoice = v => { try { localStorage.setItem('mandala.battle', v); } catch { /* tanpa penyimpanan */ } };
+export async function openBattle3D(setup) {
+  if (battleChoice() !== '3d') return null;
+  const cover = el('div', { class: 'map-loading' }, el('div', {}, el('b', {}, T('Pasukan berbaris')), el('span', {}, T('Medan, kota, dan prajurit sedang disiapkan.')))); document.body.append(cover);
+  await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
+  try { if (!WebGL()) throw new Error('WebGL 2'); return await (await import('../battle3d/load.js')).loadBattle3D(setup); } catch (e) { console.warn('Pertempuran 3D tidak bisa dibuka:', e); toast(T('Pertempuran 3D tidak bisa dibuka di komputer ini. Laga memakai tampilan 2.5D.'), 'bad'); return null; } finally { cover.remove(); }
+}
+
 // Izin perang sebelum masuk ke tanah orang. true: boleh lanjut.
 async function openWay(ui, owner) {
   const s = ui.s; if (!owner || owner === ui.me || owner === 'rebels' || R.atWar(s, ui.me, owner) || R.canPass(s, ui.me, owner)) return true;

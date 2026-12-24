@@ -1,6 +1,6 @@
 // Medan laga dalam meter. Aturan memakai satuan dunia (2000 × 1400, y ke selatan); panggung 3D memakai meter dengan titik tengah medan di (0, 0).
 // Tidak ada Three.js di sini, jadi bisa dipakai tes Node.
-import { BW, BH, elevation, riverY } from '../battle/terrain.js';
+import { BW, BH, elevation, inMoat, riverY } from '../battle/terrain.js';
 import { LIFT } from '../battle/projection.js';
 
 export const UNIT = 6; // satuan dunia per meter
@@ -22,6 +22,7 @@ export function fieldGrid(T) {
         const k = Math.min(1, (1.5 - d) / 0.8); e = e * (1 - k) - k * k * (3 - 2 * k) * (RIVER.deep + (RIVER.ford - RIVER.deep) * Math.max(0, ford));
       }
     }
+    if (T.moat && inMoat(T, x, y)) { const m = T.moat, d = Math.min(x - m.x, y - m.y, m.x + m.w - x, m.y + m.h - y); e -= RIVER.deep * Math.min(1, Math.max(0, Math.min(d, m.width - d)) / 6); }
     h[j * cols + i] = e;
   }
   return { cols, rows, cell: STEP / UNIT, x0: mx(-EDGE), z0: mz(-EDGE), h };

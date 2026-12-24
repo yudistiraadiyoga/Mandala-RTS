@@ -7,6 +7,23 @@ import { blotch } from './surface.js';
 
 export const SKY = 0xb9c4c4;
 
+// Noda darah dari gore.js pada material tanah. Peta nodanya kasar, jadi tepinya dipertajam dengan pola acak; piksel tanpa noda
+// tidak membayar apa-apa. `more(shader)` untuk tambahan pemakai.
+export function bloody(material, blood, field, more) {
+  material.onBeforeCompile = s => {
+    s.uniforms.noda = blood.map; s.uniforms.kuat = blood.power; s.uniforms.bercakDarah = { value: blotch };
+    s.vertexShader = 'varying vec2 vTanah;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTanah = position.xz;');
+    more?.(s);
+    s.fragmentShader = 'uniform sampler2D noda, bercakDarah; uniform float kuat; varying vec2 vTanah;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      float genang = texture2D(noda, vec2(vTanah.x / ${field.w.toFixed(1)} + 0.5, 0.5 - vTanah.y / ${field.d.toFixed(1)})).r * kuat;
+      if (genang > 0.02) {
+        float pola = textureLod(bercakDarah, vTanah * 0.8, 0.0).r;
+        float basah = smoothstep(0.06, 0.16, genang - 0.26 * pola);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.115, 0.012, 0.007), vec3(0.045, 0.003, 0.002), smoothstep(0.35, 1.0, genang)), basah * 0.92);
+      }`);
+  };
+}
+
 export function createStage(canvas, { pixelRatio = 1, shadowSize = 1024 } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(pixelRatio);
@@ -26,19 +43,7 @@ export function createStage(canvas, { pixelRatio = 1, shadowSize = 1024 } = {}) 
   const c = new THREE.Color(), P = ground.geometry.attributes.position, col = new Float32Array(P.count * 3);
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); c.set('#6f7443').offsetHSL(0, 0, 0.05 * Math.sin(x * 0.09 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.11)); c.toArray(col, i * 3); }
   ground.geometry.setAttribute('color', new THREE.BufferAttribute(col, 3)); ground.receiveShadow = true;
-  // Noda darah dari gore.js. Peta nodanya kasar, jadi tepinya dipertajam dengan pola acak; piksel tanpa noda tidak membayar apa-apa.
-  const blood = { map: { value: null }, power: { value: 0 } };
-  ground.material.onBeforeCompile = s => {
-    s.uniforms.noda = blood.map; s.uniforms.kuat = blood.power; s.uniforms.bercakDarah = { value: blotch };
-    s.vertexShader = 'varying vec2 vTanah;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvTanah = position.xz;');
-    s.fragmentShader = 'uniform sampler2D noda, bercakDarah; uniform float kuat; varying vec2 vTanah;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float genang = texture2D(noda, vec2(vTanah.x / ${FIELD.w.toFixed(1)} + 0.5, 0.5 - vTanah.y / ${FIELD.d.toFixed(1)})).r * kuat;
-      if (genang > 0.02) {
-        float pola = textureLod(bercakDarah, vTanah * 0.8, 0.0).r;
-        float basah = smoothstep(0.06, 0.16, genang - 0.26 * pola);
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.115, 0.012, 0.007), vec3(0.045, 0.003, 0.002), smoothstep(0.35, 1.0, genang)), basah * 0.92);
-      }`);
-  };
+  const blood = { map: { value: null }, power: { value: 0 } }; bloody(ground.material, blood, FIELD);
   ground.renderOrder = 10; // setelah prajurit, supaya tanah yang tertutup tidak ikut diwarnai
   scene.add(ground);
 

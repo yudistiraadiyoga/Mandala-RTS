@@ -12,7 +12,7 @@ import { paintGround, buildStatics, GS } from './terrainart.js';
 import { lookOf, lookSheet, lookCell, frameOf, dirOf, DIRS } from './sprites.js';
 import { ENGINES, FLAME_BOX, flame } from './townart.js';
 import { Arch } from '../ui/arch25d.js';
-import { sprite, peekCell, peekSprite, cacheGen } from './sprite-cache.js';
+import { sprite, peekCell, peekSprite, cacheGen, resetSprites } from './sprite-cache.js';
 
 const TAU = Math.PI * 2;
 const FALL = 0.55;      // seconds a man takes to fall
@@ -28,6 +28,14 @@ export class Scene {
   constructor(view) {
     this.v = view; this.T = view.T; this.sim = view.sim;
     this.ground = new Ground(this.T);
+    this.art = this.old = 0; this.dying = []; this.parts = []; this.lastCorpse = 0; this.fadeT = 0;
+    this.wind = this.T.season === 'barat' ? 11 : -11; // the west monsoon blows eastward
+    this.byId = new Map(this.sim.units.map(u => [u.id, u]));
+    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.prepare();
+  }
+  // The picture itself. battle3d/scene3d.js replaces this with a WebGL scene and keeps the marks and banners drawn here.
+  prepare() {
     const p = paintGround(this.T, this.ground);
     this.canvas = p.canvas; this.mini = p.mini; this.gctx = p.canvas.getContext('2d');
     // half-size copy for the far view: cheaper to draw and free of shimmer
@@ -35,14 +43,11 @@ export class Scene {
     this.statics = buildStatics(this.T);
     for (const s of this.statics) { s.a = 1; s.gz = this.ground.h(s.x, s.y); }
     for (const s of this.statics) if (s.pic) s.first = { key: s.key, box: s.box, draw: s.draw };
-    this.art = this.old = 0;
     this.X = new Float32Array(MAXN); this.Y = new Float32Array(MAXN); this.A = new Float32Array(MAXN); this.B = new Uint16Array(MAXN);
     this.C = new Array(MAXN); this.order = new Uint16Array(MAXN); this.count = new Uint16Array(TR.BH + 130);
-    this.dying = []; this.parts = []; this.lastCorpse = 0; this.fadeT = 0;
-    this.wind = this.T.season === 'barat' ? 11 : -11; // the west monsoon blows eastward
-    this.byId = new Map(this.sim.units.map(u => [u.id, u]));
-    this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+  stepped() {} // after every simulation step
+  dispose() { resetSprites(); } // the atlas belongs to one battle
 
   // ---------- particles ----------
   add(p) { if (this.parts.length < 700) this.parts.push(p); }
@@ -212,6 +217,7 @@ export class Scene {
   }
 
   // ---------- marks painted on the ground ----------
+  ring(ctx, x, y, r, a = 1) { const [X, Y] = this.at(x, y), R = r * this.sc; ctx.ellipse(X, Y, R, R * K, 0, -Math.PI / 2, -Math.PI / 2 + TAU * a); }
   at(x, y) { return [x * this.sc + this.ox, this.ground.sy(x, y) * this.sc + this.oy]; }
   to(ctx, x, y, move) { const X = x * this.sc + this.ox, Y = this.ground.sy(x, y) * this.sc + this.oy; move ? ctx.moveTo(X, Y) : ctx.lineTo(X, Y); }
   way(ctx, x0, y0, x1, y1, move = true) { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 60)); if (move) this.to(ctx, x0, y0, true); for (let i = 1; i <= n; i++) this.to(ctx, x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n); }
@@ -238,7 +244,7 @@ export class Scene {
     if (v.marks) { const tn = performance.now(); v.marks = v.marks.filter(m => tn - m.t < 650); for (const m of v.marks) { const k = (tn - m.t) / 650, [X, Y] = this.at(m.x, m.y); ctx.strokeStyle = m.color; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2 * px; for (const r of [0, 0.35]) { const e = (8 + clamp(k - r, 0, 1) * 26) * px; ctx.beginPath(); ctx.ellipse(X, Y, e, e * K, 0, 0, TAU); ctx.stroke(); } ctx.globalAlpha = 1; } }
     const Q = S.siege;
     if (Q) { // the ring around the city centre fills while it is being taken, then while it is held
-      const q = Q.centre, p = Q.hold > 0 && q.own === 0 ? Q.hold / Q.limit : q.prog / q.need, [X, Y] = this.at(q.x, q.y), R = q.r * this.sc, ring = (a, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.beginPath(); ctx.ellipse(X, Y, R, R * K, 0, -Math.PI / 2, -Math.PI / 2 + TAU * a); ctx.stroke(); };
+      const q = Q.centre, p = Q.hold > 0 && q.own === 0 ? Q.hold / Q.limit : q.prog / q.need, ring = (a, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w * px; ctx.beginPath(); this.ring(ctx, q.x, q.y, q.r, a); ctx.stroke(); };
       ring(1, 3, 'rgba(20,16,10,0.4)'); ring(1, 1.4, rgba(shade(v.colors[q.own], 0.3), 0.8)); if (p > 0) ring(clamp(p, 0, 1), 4, rgba(v.colors[q.own === 0 && Q.hold > 0 && !q.prog ? 0 : 1 - q.own], 0.95));
       const aim = v.hoverPart; if (aim && !aim.down) { ctx.strokeStyle = 'rgba(255,110,70,0.9)'; ctx.lineWidth = 3.4 * px; ctx.beginPath(); if (aim.kind === 'tower') { const [x, y] = this.at(aim.x, aim.y); ctx.ellipse(x, y, 24 * this.sc, 24 * K * this.sc, 0, 0, TAU); } else this.way(ctx, aim.x0 + aim.nx * 14, aim.y0 + aim.ny * 16, aim.x1 + aim.nx * 14, aim.y1 + aim.ny * 16); ctx.stroke(); }
       ctx.strokeStyle = 'rgba(232,80,56,0.8)'; ctx.lineWidth = 2 * px; ctx.beginPath(); for (const u of sel) if (u.order?.part) this.way(ctx, u.rx, u.ry, u.order.part.x, u.order.part.y); ctx.stroke();

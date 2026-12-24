@@ -247,10 +247,7 @@ export class BattleSim {
   step() {
     if (this.over || this.phase !== 'battle') return;
     this.time += DT;
-    for (const u of this.units) {
-      u.px = u.x; u.py = u.y; u.pa = u.a;
-      for (const s of u.soldiers) if (s.alive) { s.px = s.x; s.py = s.y; }
-    }
+    for (const u of this.units) { u.px = u.x; u.py = u.y; u.pa = u.a; }
     for (const sd of this.sides) { sd.aiCtl?.update(DT); updateDoctrine(this, sd.index, DT); }
     autoModes(this, DT);
     this.contacts();
@@ -652,7 +649,7 @@ export class BattleSim {
       if (!u.climb && TR.isBlocked(this.T, nx, ny, own) && !TR.isBlocked(this.T, s.x, s.y, own) && Math.abs(tx - s.x) + Math.abs(ty - s.y) < 150) { // slide along walls and water; a man left far behind catches up
         if (!TR.isBlocked(this.T, nx, s.y, own)) { ny = s.y; s.vx += Math.sign(s.vx) * 6; } else if (!TR.isBlocked(this.T, s.x, ny, own)) { nx = s.x; s.vy += Math.sign(s.vy) * 6; } else { nx = s.x; ny = s.y; }
       }
-      s.x = nx; s.y = ny;
+      s.px = s.x; s.py = s.y; s.x = nx; s.y = ny;
       const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       const wantH = sp > 10 && !fighting ? Math.atan2(s.vy, s.vx) : out;
       s.h += clamp(angDiff(s.h, wantH), -5 * DT, 5 * DT);

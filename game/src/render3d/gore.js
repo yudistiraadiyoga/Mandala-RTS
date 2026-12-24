@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { dress } from './surface.js';
 import { pieceOf } from './kit.js';
 
-const PARRY = 0, BLOCK = 1, WOUND = 2, KILL = 3; // sama dengan `Kind` di crates/mandala-sim/src/combat/events.rs; 4 = tubuh jatuh
-const HEAD = 1, ARM = 2, HELMET = 4, SHIELD = 8, STUCK = 16; // `events::part`
+const PARRY = 0, BLOCK = 1, WOUND = 2, KILL = 3, FALL = 4; // sama dengan `Kind` di crates/mandala-sim/src/combat/events.rs; 5 ke atas: tembakan dan ledakan
+const HEAD = 1, ARM = 2, HELMET = 4, SHIELD = 8, STUCK = 1024; // `events::part`; 16..512 adalah panah tertancap, digambar oleh skin.js
 
 // parts: bagian yang boleh terlepas. stain: noda di badan. ground: noda di tanah. drops: tetes darah per luka penuh.
 // corpse: detik sebelum mayat menghilang (0 = tetap).
@@ -25,19 +25,19 @@ class Drops extends THREE.Mesh {
   constructor() {
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     const add = n => { const a = new THREE.InstancedBufferAttribute(new Float32Array(DROPS * 4), 4); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
-    const born = add('born'), move = add('move'); born.array.fill(-99);
+    const born = add('born'), move = add('move'), floor = new THREE.InstancedBufferAttribute(new Float32Array(DROPS), 1); floor.setUsage(THREE.DynamicDrawUsage); g.setAttribute('lantai', floor); born.array.fill(-99);
     super(g, new THREE.ShaderMaterial({
       uniforms: { now: { value: 0 } }, transparent: true, depthWrite: false,
       vertexShader: /* glsl */`
         attribute vec4 born; // tempat lahir, saat lahir
         attribute vec4 move; // kecepatan, lalu jenis + ukuran × 0,1
-        uniform float now; varying vec2 vQ; varying float vKind; varying float vAge;
+        attribute float lantai; uniform float now; varying vec2 vQ; varying float vKind; varying float vAge;
         void main() {
           float kind = floor(move.w), size = fract(move.w) * 10.0, life = kind < 0.5 ? 0.75 : kind < 1.5 ? 0.28 : 1.1, t = now - born.w;
           vQ = position.xy; vKind = kind; vAge = t / life;
           if (t < 0.0 || t > life) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
           float g = kind > 1.5 ? 0.6 : ${GRAVITY}; vec3 slow = kind > 1.5 ? move.xyz * (1.0 - 0.5 * vAge) : move.xyz;
-          vec3 p = born.xyz + slow * t; p.y -= 0.5 * g * t * t; if (p.y < 0.03) { p.y = 0.03; if (kind < 0.5) size *= 0.6; }
+          vec3 p = born.xyz + slow * t; p.y -= 0.5 * g * t * t; if (p.y < lantai + 0.03) { p.y = lantai + 0.03; if (kind < 0.5) size *= 0.6; }
           vec4 c = viewMatrix * vec4(p, 1.0); vec3 v = move.xyz; v.y -= g * t; vec2 along = (viewMatrix * vec4(v, 0.0)).xy; float speed = length(along);
           along = speed > 0.01 ? along / speed : vec2(0.0, 1.0);
           float longer = kind > 1.5 ? 1.0 + 2.5 * vAge : 1.0, streak = kind > 1.5 ? longer : longer + min(speed * (kind < 0.5 ? 0.8 : 0.9), 4.0);
@@ -53,11 +53,11 @@ class Drops extends THREE.Mesh {
           else gl_FragColor = vec4(0.42, 0.36, 0.26, 0.34 * (1.0 - d) * (1.0 - vAge));
           #include <colorspace_fragment>
         }` }), );
-    this.frustumCulled = false; this.renderOrder = 20; this.born = born; this.move = move; this.at = 0; this.last = -9;
+    this.frustumCulled = false; this.renderOrder = 20; this.born = born; this.move = move; this.floor = floor; this.height = () => 0; this.at = 0; this.last = -9;
   }
   add1(kind, x, y, z, vx, vy, vz, size, now) {
     const o = this.at * 4; this.born.array.set([x, y, z, now], o); this.move.array.set([vx, vy, vz, kind + Math.min(size, 9) * 0.1], o);
-    for (const a of [this.born, this.move]) { a.addUpdateRange(o, 4); a.needsUpdate = true; }
+    this.floor.array[this.at] = this.height(x, z); for (const [a, w] of [[this.born, 4], [this.move, 4], [this.floor, 1]]) { a.addUpdateRange(this.at * w, w); a.needsUpdate = true; }
     this.at = (this.at + 1) % DROPS; this.last = now;
   }
   tick(now) { this.material.uniforms.now.value = now; this.visible = now - this.last < 1.2; }
@@ -66,10 +66,10 @@ class Drops extends THREE.Mesh {
 // ---------- noda tanah ----------
 // Setiap noda dicap sekali ke satu tekstur, jadi jumlahnya boleh tak terbatas dengan biaya tetap: satu pembacaan tekstur di shader tanah.
 class Ground {
-  constructor(renderer) {
+  constructor(renderer, field) {
     this.renderer = renderer;
-    this.target = new THREE.WebGLRenderTarget(FIELD.px, FIELD.px * FIELD.d / FIELD.w, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
-    this.camera = new THREE.OrthographicCamera(-FIELD.w / 2, FIELD.w / 2, FIELD.d / 2, -FIELD.d / 2, 0, 10); this.camera.position.y = 5; this.camera.rotation.x = -Math.PI / 2; this.camera.updateMatrixWorld();
+    this.target = new THREE.WebGLRenderTarget(field.px, field.px * field.d / field.w, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
+    this.camera = new THREE.OrthographicCamera(-field.w / 2, field.w / 2, field.d / 2, -field.d / 2, 0, 10); this.camera.position.y = 5; this.camera.rotation.x = -Math.PI / 2; this.camera.updateMatrixWorld();
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
       vertexShader: 'varying vec2 vQ; varying float vA; void main() { vQ = position.xz; vA = instanceColor.r; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.0); }',
@@ -113,12 +113,13 @@ class Pieces extends THREE.InstancedMesh {
     this.look.setXYZ(k, e.side, e.variant, 0); this.anim.setXYZW(k, 0, 0, 0, this.bit & (HEAD | ARM) ? 0.55 : 0.3); this.look.needsUpdate = this.anim.needsUpdate = true; this.put(k);
   }
   put(k) { const o = this.list[k]; this.setMatrixAt(k, M.compose(o.p, o.q, S.setScalar(o.size))); this.instanceMatrix.needsUpdate = true; }
-  tick(dt, onHit) {
+  tick(dt, onHit, height) {
     for (let k = 0; k < this.count; k++) {
       const o = this.list[k]; if (!o.moving) continue;
       o.v.y -= GRAVITY * dt; o.p.addScaledVector(o.v, dt); const w = o.spin.length(); if (w > 0.01) o.q.premultiply(Q.setFromAxisAngle(A.copy(o.spin).divideScalar(w), w * dt));
-      if (o.p.y < this.low) {
-        o.p.y = this.low; if (o.v.y < -1.2) onHit(this, o); o.v.y = Math.abs(o.v.y) * 0.32; o.v.x *= 0.6; o.v.z *= 0.6; o.spin.multiplyScalar(0.55);
+      const floor = height(o.p.x, o.p.z) + this.low;
+      if (o.p.y < floor) {
+        o.p.y = floor; if (o.v.y < -1.2) onHit(this, o); o.v.y = Math.abs(o.v.y) * 0.32; o.v.x *= 0.6; o.v.z *= 0.6; o.spin.multiplyScalar(0.55);
         if (o.v.lengthSq() < 0.12) o.moving = false;
       }
       this.put(k);
@@ -131,10 +132,11 @@ const M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion
 export class Gore extends THREE.Group {
   // kinds: hasil loadKinds(). ground: uniform { map, power } milik shader tanah (stage.js).
   // lag: gambar tertinggal satu langkah dari simulasi (interpolasi), jadi kejadian ditahan selama itu supaya pas dengan senjatanya.
-  constructor(renderer, kinds, ground, lag = 0.05) {
-    super(); this.lag = lag; this.waiting = [];
+  // height(x, z) = tinggi tanah. field = luas peta noda.
+  constructor(renderer, kinds, ground, { lag = 0.05, height = () => 0, field = FIELD } = {}) {
+    super(); this.lag = lag; this.height = height; this.waiting = [];
     this.uniforms = { parts: { value: 0 }, stain: { value: 0 } }; this.groundUniforms = ground;
-    this.drops = new Drops(); this.ground = new Ground(renderer); ground.map.value = this.ground.target.texture;
+    this.drops = new Drops(); this.drops.height = height; this.ground = new Ground(renderer, field); ground.map.value = this.ground.target.texture;
     this.kinds = kinds; this.pieces = []; this.loose = new Map(); // benda lepas dibuat saat pertama kali dibutuhkan: `${jenis}/${bit}`
     this.pools = []; this.now = 0; this.heard = []; this.add(this.drops); this.setLevel('sedang');
   }
@@ -150,7 +152,7 @@ export class Gore extends THREE.Group {
     this.now += dt; this.heard.length = 0;
     for (const e of events) this.waiting.push({ ...e, due: this.now + this.lag - 0.008 });
     let k = 0; for (const e of this.waiting) if (e.due <= this.now + 1e-6) this.react(e); else this.waiting[k++] = e; this.waiting.length = k;
-    for (const p of this.pieces) if (p.visible) p.tick(dt, (piece, o) => { if (piece.bit & (HEAD | ARM)) this.ground.stamp(o.p.x, o.p.z, 0, 0.28, 0.28, 0.5); });
+    for (const p of this.pieces) if (p.visible) p.tick(dt, (piece, o) => { if (piece.bit & (HEAD | ARM)) this.ground.stamp(o.p.x, o.p.z, 0, 0.28, 0.28, 0.5); }, this.height);
     // Genangan melebar pelan di bawah mayat.
     let n = 0; for (const p of this.pools) { p.t += dt; if (p.t > p.next) { p.next += 0.5; const r = p.size * Math.sqrt(p.t / 6); this.ground.stamp(p.x + rand(-0.12, 0.12), p.z + rand(-0.12, 0.12), rand(0, 6), r, r * rand(0.7, 1), 0.075); } if (p.t < 6) this.pools[n++] = p; } this.pools.length = n;
     this.ground.draw(); this.drops.tick(this.now);
@@ -173,19 +175,20 @@ export class Gore extends THREE.Group {
       if (kill) this.breakOff(e, sx, sz);
       return;
     }
-    // tubuh menyentuh tanah
-    many(3, () => D.add1(2, e.x, 0.08, e.z, rand(-0.7, 0.7), rand(0.1, 0.5), rand(-0.7, 0.7), 0.2, now));
+    if (e.kind !== FALL) return; // tembakan, ledakan, dan injakan digambar oleh pemakai lewat `heard`
+    const base = this.height(e.x, e.z);
+    many(3, () => D.add1(2, e.x, base + 0.08, e.z, rand(-0.7, 0.7), rand(0.1, 0.5), rand(-0.7, 0.7), 0.2, now));
     if (L.ground && this.pools.length < POOLS) this.pools.push({ x: e.x, z: e.z, t: 0, next: 0.3, size: (this.level === 'penuh' ? 0.85 : 0.5) * (0.7 + 0.5 * e.strength) });
     if (e.parts & L.parts & STUCK) { // tombak lawan berdiri miring dari badan korban
       const tip = 1.2, tilt = 0.35 + 0.3 * e.variant, q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI - tilt, e.dir + e.variant * 6, 0, 'YXZ')), up = new THREE.Vector3(0, 1, 0).applyQuaternion(q);
-      this.throwOne(STUCK, e.byKind ?? 1 - e.side, e, new THREE.Vector3(e.x, -0.06, e.z).addScaledVector(up, -tip), new THREE.Vector3(), new THREE.Vector3(), q, true);
+      this.throwOne(STUCK, e.byKind ?? 1 - e.side, e, new THREE.Vector3(e.x, base - 0.06, e.z).addScaledVector(up, -tip), new THREE.Vector3(), new THREE.Vector3(), q, true);
     }
   }
   breakOff(e, sx, sz) {
-    const facing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.yaw), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw);
+    const facing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), e.yaw), fx = Math.sin(e.yaw), fz = Math.cos(e.yaw), base = this.height(e.x, e.z);
     for (const [bit, y, side, front, v, up, w] of [[HEAD, 1.62, 0, 0, 1.5, 2.9, 9], [ARM, 1.1, -0.28, 0.2, 1.8, 1.8, 8], [HELMET, 1.68, 0, 0, 1.3, 2.4, 10], [SHIELD, 1.1, 0.25, 0.3, 1.1, 1.3, 5]]) {
       if (!(e.parts & this.rules.parts & bit)) continue;
-      const p = new THREE.Vector3(e.x + fx * front + fz * side + sx * 0.14, y, e.z + fz * front - fx * side + sz * 0.14);
+      const p = new THREE.Vector3(e.x + fx * front + fz * side + sx * 0.14, base + y, e.z + fz * front - fx * side + sz * 0.14);
       this.throwOne(bit, e.ofKind ?? e.side, e, p, new THREE.Vector3(sx * v + rand(-0.6, 0.6), up * rand(0.8, 1.15), sz * v + rand(-0.6, 0.6)), new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(w), facing.clone());
     }
   }

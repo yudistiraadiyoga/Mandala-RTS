@@ -95,11 +95,11 @@ export async function loadKinds(kinds) {
   });
 }
 
-// Benda lepas dibuat saat pertama kali dibutuhkan. Bit sama dengan `events::part`: 1 kepala (berikut helm), 2 lengan, 4 helm, 8 perisai, 16 senjata.
+// Benda lepas dibuat saat pertama kali dibutuhkan. Bit sama dengan `events::part`: 1 kepala (berikut helm), 2 lengan, 4 helm, 8 perisai, 1024 senjata.
 export function pieceOf(kind, bit) {
   if (!kind.pieces.has(bit)) {
     const g = kind.lods[0], R = g.attributes.rupa, T = g.attributes.tulang, part = v => Math.round(R.getX ? R.getY(v) : 0);
-    kind.pieces.set(bit, !kind.look.head ? null : cutOut(g, { 1: v => part(v) === 1 || part(v) === 3, 2: v => part(v) === 2, 4: v => part(v) === 3, 8: v => part(v) === 4, 16: v => T.getX(v) === WEAPON }[bit]));
+    kind.pieces.set(bit, !kind.look.head ? null : cutOut(g, { 1: v => part(v) === 1 || part(v) === 3, 2: v => part(v) === 2, 4: v => part(v) === 3, 8: v => part(v) === 4, 1024: v => T.getX(v) === WEAPON }[bit]));
   }
   return kind.pieces.get(bit);
 }

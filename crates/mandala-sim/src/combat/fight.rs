@@ -91,8 +91,17 @@ impl Battle {
             x = self.old_x[j] + sin(angle) * GAP * s;
             z = self.old_z[j] + cos(angle) * GAP * s;
         }
-        self.duels[id as usize] =
-            Duel { men: [a as u32, b as u32, NONE], state: State::Approach, t: 0, x, z, angle, hand: 1.0, chase, gap: GAP };
+        self.duels[id as usize] = Duel {
+            men: [a as u32, b as u32, NONE],
+            state: State::Approach,
+            t: 0,
+            x,
+            z,
+            angle,
+            hand: 1.0,
+            chase,
+            gap: GAP,
+        };
         for m in [a, b] {
             self.enlist(m, id);
         }

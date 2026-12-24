@@ -19,7 +19,14 @@ impl Ground {
     }
 
     pub fn flat(half_width: f32, half_depth: f32) -> Self {
-        Ground { cols: 2, rows: 2, cell: half_width.max(half_depth) * 2.0, x0: -half_width, z0: -half_depth, h: vec![0.0; 4] }
+        Ground {
+            cols: 2,
+            rows: 2,
+            cell: half_width.max(half_depth) * 2.0,
+            x0: -half_width,
+            z0: -half_depth,
+            h: vec![0.0; 4],
+        }
     }
 
     pub fn half(&self) -> (f32, f32) {

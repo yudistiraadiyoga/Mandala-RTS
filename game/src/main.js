@@ -13,7 +13,7 @@ import { FACTIONS } from './data/factions.js';
 import { el } from './core/util.js';
 import { audio } from './audio.js';
 import { openSettings } from './ui/settings.js';
-import { loadMap3D, mapChoice, setMapChoice } from './ui/map3d-ui.js';
+import { loadMap3D, mapChoice, openBattle3D, setMapChoice } from './ui/map3d-ui.js';
 import { ready, leave } from './core/geo.js';
 document.title = T('MANDALA: Perang Kerajaan Asia'); document.documentElement.lang = LANG;
 
@@ -78,12 +78,13 @@ class App {
     } catch (e) { console.error(e); alertBox(T("Gagal memuat"), T("File simpanan rusak atau tidak cocok: ") + e.message); }
   }
   // Run a real-time battle on top of the campaign; resolves with the battle result.
-  runBattle(setup) {
+  async runBattle(setup) {
+    const kit = await openBattle3D(setup);
     return new Promise(resolve => {
       const camp = this.campaign?.wrap;
       if (camp) camp.style.display = 'none';
       const host = el('div', { class: 'battle-host' }); this.root.append(host);
-      const view = new BattleView(host, setup, {
+      const view = new (kit?.View || BattleView)(host, setup, {
         title: setup.title, settings: () => openSettings({ inBattle: true }),
         confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), buttons: [{ text: T("Batal"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
         onEnd: async (res, info) => {
@@ -98,15 +99,15 @@ class App {
           this.battle = null;
           resolve(res);
         },
-      });
+      }, kit);
       this.battle = view;
     });
   }
   async runCustomBattle(setup) {
-    this.menu?.destroy(); this.menu = null;
+    const kit = await openBattle3D(setup); this.menu?.destroy(); this.menu = null;
     const host = el('div', { class: 'battle-host' }); this.root.append(host);
     await new Promise(resolve => {
-      const view = new BattleView(host, setup, {
+      const view = new (kit?.View || BattleView)(host, setup, {
         title: setup.title, settings: () => openSettings({ inBattle: true }),
         confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), buttons: [{ text: T("Batal"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
         onEnd: async (res, info) => {
@@ -114,7 +115,7 @@ class App {
           audio.stopVoice();
           view.destroy(); host.remove(); resolve();
         },
-      });
+      }, kit);
       this.battle = view;
     });
     this.battle = null;

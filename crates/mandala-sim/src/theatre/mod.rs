@@ -57,7 +57,8 @@ pub mod flag {
     pub const CHARGE: u8 = 2;
     pub const WAVER: u8 = 4;
 }
-/// Kabar dari aturan: [0, prajurit, sebab (`cause`), unit penyebab atau -1] atau [1, unit penembak, unit sasaran, detik terbang].
+/// Kabar dari aturan: [0, prajurit, sebab (`cause`), unit penyebab atau -1], [1, unit penembak, unit sasaran, detik terbang],
+/// atau [2 + unit penembak, x, z, detik terbang] untuk tembakan ke tembok.
 pub const CUE: usize = 4;
 pub const CUES: usize = 2048;
 pub mod cause {
@@ -203,6 +204,9 @@ impl Troop {
     }
 }
 
+/// Sisi petak `zone`; tidak boleh lebih kecil dari jangkauan mencari lawan (SEEK + 1,5 untuk yang berkuda).
+const ZONE: f32 = 6.0;
+
 pub struct Theatre {
     pub tick: u32,
     pub(crate) rng: Rng,
@@ -222,6 +226,9 @@ pub struct Theatre {
     live_x: Vec<f32>,
     live_z: Vec<f32>,
     grid: Grid,
+    /// Petak 6 m: bit 1 dan 2 menyala bila ada prajurit pihak 0 dan 1. Yang jauh dari musuh tidak perlu mencari lawan.
+    zone: Vec<u8>,
+    zone_cols: usize,
     falling: Vec<u32>,
     pub missiles: Missiles,
     pub events: Events,
@@ -324,6 +331,7 @@ impl Theatre {
         }
         let units = troops.len();
         let (half_w, half_d) = ground.half();
+        let zone_cols = (half_w * 2.0 / ZONE) as usize + 3;
         Ok(Theatre {
             tick: 0,
             rng,
@@ -341,6 +349,8 @@ impl Theatre {
             live_x: Vec::with_capacity(n),
             live_z: Vec::with_capacity(n),
             grid: Grid::new(half_w, half_d, 1.6, n),
+            zone: vec![0; zone_cols * ((half_d * 2.0 / ZONE) as usize + 3)],
+            zone_cols,
             falling: Vec::with_capacity(n),
             missiles: Missiles::new(),
             events: Events::default(),
@@ -381,8 +391,13 @@ impl Theatre {
         }
         self.read_units();
         for c in 0..cues.min(CUES) {
-            let q = [self.cue_in[c * CUE], self.cue_in[c * CUE + 1], self.cue_in[c * CUE + 2], self.cue_in[c * CUE + 3]];
-            if q[0] < 0.5 { self.doom(q[1] as usize, q[2] as u8, q[3] as i32) } else { self.volley(q[1] as usize, q[2] as i32, q[3]) }
+            let q =
+                [self.cue_in[c * CUE], self.cue_in[c * CUE + 1], self.cue_in[c * CUE + 2], self.cue_in[c * CUE + 3]];
+            match q[0] as usize {
+                0 => self.doom(q[1] as usize, q[2] as u8, q[3] as i32),
+                1 => self.volley(q[1] as usize, q[2] as i32, q[3], None),
+                k => self.volley(k - 2, k as i32 - 2, q[3], Some((q[1], q[2]))),
+            }
         }
         self.live.clear();
         self.live_x.clear();
@@ -397,6 +412,7 @@ impl Theatre {
         }
         if self.troops.iter().any(|t| t.foe >= 0) {
             self.grid.rebuild(&self.live_x, &self.live_z);
+            self.mark_zones();
             self.match_foes();
         }
         self.step_duels();
@@ -503,7 +519,7 @@ impl Theatre {
                 let k = (step / far).min(1.0);
                 (x, z) = (x + dx * k, z + dz * k);
             }
-            if t.foe >= 0 && !t.beast() {
+            if t.foe >= 0 && !t.beast() && (b.act == Act::Duel || self.tense(b.x, b.z, t.side)) {
                 let (px, pz) = self.push(i, &t);
                 let soft = if b.act == Act::Duel { 0.5 } else { 1.6 };
                 (x, z) = (x + px * soft * DT, z + pz * soft * DT);
@@ -530,6 +546,28 @@ impl Theatre {
     }
 
     /// Saling menjauh dengan tetangga yang terlalu rapat.
+    fn zone_of(&self, x: f32, z: f32) -> usize {
+        let (half_w, half_d) = self.ground.half();
+        let rows = self.zone.len() / self.zone_cols;
+        let c = (((x + half_w) / ZONE).max(0.0) as usize).min(self.zone_cols - 3);
+        let r = (((z + half_d) / ZONE).max(0.0) as usize).min(rows - 3);
+        (r + 1) * self.zone_cols + c + 1
+    }
+
+    fn mark_zones(&mut self) {
+        self.zone.fill(0);
+        for k in 0..self.live.len() {
+            let c = self.zone_of(self.live_x[k], self.live_z[k]);
+            self.zone[c] |= 1 << self.unit(self.live[k] as usize).side;
+        }
+    }
+
+    /// Mungkin ada musuh dalam jarak `ZONE`.
+    fn tense(&self, x: f32, z: f32, side: u8) -> bool {
+        let (c, w) = (self.zone_of(x, z), self.zone_cols);
+        [c - w, c, c + w].iter().any(|&m| self.zone[m - 1..=m + 1].iter().any(|v| v & (2 >> side) != 0))
+    }
+
     fn push(&self, i: usize, t: &Troop) -> (f32, f32) {
         let (b, r) = (&self.bodies[i], t.radius());
         let (mut px, mut pz) = (0.0f32, 0.0f32);
@@ -610,8 +648,7 @@ impl Theatre {
         }
         let (release, len) = t.volley();
         let at = (release * f32::from(len)) as i16;
-        if b.solo_len == 0 && t.target >= 0 && t.reload <= f32::from(at) * DT && (b.pace < 0.5 || t.mounted())
-        {
+        if b.solo_len == 0 && t.target >= 0 && t.reload <= f32::from(at) * DT && (b.pace < 0.5 || t.mounted()) {
             self.play(i, Clip::Attack, len, -((b.variant * 7.0) as i16));
         }
         let b = self.bodies[i];
@@ -646,7 +683,11 @@ impl Theatre {
             (Clip::Parry, Face::Panic, (b.pace / run).max(0.8))
         } else if b.pace > fast {
             let charge = t.mounted() && (t.flags & flag::CHARGE != 0 || (ranged && t.set == set::HORSE_BOW));
-            (if charge { Clip::Parry } else { Clip::Run }, if b.act == Act::Flee { Face::Panic } else { Face::Shout }, b.pace / run)
+            (
+                if charge { Clip::Parry } else { Clip::Run },
+                if b.act == Act::Flee { Face::Panic } else { Face::Shout },
+                b.pace / run,
+            )
         } else if b.pace > 0.35 {
             (Clip::Walk, calm, b.pace / walk)
         } else if ranged && t.guns == 0 && !t.mounted() {
@@ -698,7 +739,15 @@ impl Theatre {
     fn thud(&mut self, i: usize) {
         let b = self.bodies[i];
         let away = if b.clip == Clip::DieFront { 0.8 } else { -0.8 };
-        self.tell(Kind::Fall, i, [b.x + sin(b.yaw) * away, b.y + 0.05, b.z + cos(b.yaw) * away], b.yaw, 0.6 + 0.4 * b.variant, b.lost, -1);
+        self.tell(
+            Kind::Fall,
+            i,
+            [b.x + sin(b.yaw) * away, b.y + 0.05, b.z + cos(b.yaw) * away],
+            b.yaw,
+            0.6 + 0.4 * b.variant,
+            b.lost,
+            -1,
+        );
     }
 
     #[allow(clippy::too_many_arguments)]

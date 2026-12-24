@@ -54,7 +54,7 @@ export class TheatreBridge {
       U.set([state, foe, index(u.rangedTarget), u.reload, (u.panicT > 0 ? AMOK : 0) | (rush ? RUSH : 0) | (u.morale < MORALE.waver ? WAVER : 0), c ? mx(c.x) : 0, c ? mz(c.y) : 0, c?.nx || 0, c?.ny || 0, c ? WALL_HIGH : 0], k * this.UNIT);
     });
     let n = 0; const cue = (...v) => { if (n < this.CUES) this.cueIn.set(v, n++ * this.CUE); };
-    for (; this.heard < S.events.length; this.heard++) { const e = S.events[this.heard]; if (e.t === 'volley') cue(1, e.by - 1, e.on - 1, e.flight); }
+    for (; this.heard < S.events.length; this.heard++) { const e = S.events[this.heard]; if (e.t !== 'volley' || !e.by) continue; if (e.wall) cue(2 + e.by - 1, mx(e.wall[0]), mz(e.wall[1]), e.flight); else cue(1, e.by - 1, e.on - 1, e.flight); }
     for (; this.corpse < S.corpses.length; this.corpse++) { const c = S.corpses[this.corpse]; cue(0, this.first[c.unit - 1] + c.k, this.cause(c), c.by - 1); }
     this.sim.step(n, placed);
   }

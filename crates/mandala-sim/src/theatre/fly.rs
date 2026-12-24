@@ -77,11 +77,8 @@ impl Theatre {
         }
         let (clip, p) = (b.clip, (b.phase + 1.0 / if b.landed { 10.0 } else { 22.0 }).min(LAST));
         b.set_pose(clip, Face::Dead, p, 0.0);
-        let still = b.landed
-            && b.v[1] == 0.0
-            && b.v[0].abs() + b.v[2].abs() < 0.12
-            && b.spin.abs() < 0.1
-            && b.phase >= LAST;
+        let still =
+            b.landed && b.v[1] == 0.0 && b.v[0].abs() + b.v[2].abs() < 0.12 && b.spin.abs() < 0.1 && b.phase >= LAST;
         if still {
             b.act = Act::Dead;
             b.tumble = 0.0;

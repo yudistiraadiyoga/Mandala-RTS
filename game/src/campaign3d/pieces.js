@@ -22,11 +22,12 @@ export async function loadPieces() {
 
 const HEAD_V = `
 attribute vec4 rupa; attribute vec4 corak; uniform float waktu;
-varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis; varying float vTim;
+varying float vNasib; varying vec3 vDunia; varying vec3 vArah; varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis; varying float vTim;
 `;
 const BODY_V = `
 float kode = floor(rupa.a * 255.0 + 0.5); vLapis = floor(kode / 40.0) - 1.0; vTim = (kode - (vLapis + 1.0) * 40.0) / 32.0;
-float jalan = step(63.5, corak.a); vRupa = rupa; vCorak = vec4(corak.rgb, corak.a - jalan * 64.0); vUv2 = uv;
+float nasib = floor(corak.a / 128.0 + 0.001), baris = corak.a - nasib * 128.0, jalan = step(63.5, baris); vNasib = nasib; vRupa = rupa; vCorak = vec4(corak.rgb, baris - jalan * 64.0);
+vDunia = (instanceMatrix * vec4(position, 1.0)).xyz; vArah = mat3(instanceMatrix) * normal; vUv2 = uv;
 vec3 transformed = position;
 if (jalan > 0.0) { // langkah kaki dan ayunan badan
   float kaki = max(0.0, 0.85 - position.y), l = waktu * 11.0 + sign(position.x) * 1.5708 + step(0.0, position.z) * 3.14159; transformed.z += sin(l) * kaki * 0.42; transformed.y += abs(sin(waktu * 11.0)) * 0.05 + max(0.0, cos(l)) * kaki * 0.10;
@@ -37,8 +38,8 @@ if (vLapis == 1.0) { // kain panji
 }
 `;
 const HEAD_F = `
-uniform sampler2D wajah; uniform float waktu, salju, basah;
-varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis; varying float vTim;
+uniform sampler2D wajah, pola; uniform float waktu, salju, basah, rinci;
+varying float vNasib; varying vec3 vDunia; varying vec3 vArah; varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis; varying float vTim;
 `;
 const COLOR_F = `
 float lapis = floor(vLapis + 0.5); vec3 w;
@@ -46,6 +47,21 @@ if (lapis < 0.0) { float baris = floor(vCorak.a + 0.01); w = texture2D(wajah, ve
 else {
   vec3 tim = pow(vCorak.rgb, vec3(2.2)); w = pow(vRupa.rgb, vec3(2.2)); w = mix(w, w * tim, clamp(vTim, 0.0, 1.0));
 }
+// Dari dekat (medan laga): serat dan retak dari pola yang diproyeksikan dari tiga arah, daun berlubang, benda hangus, dan pohon tembus pandang.
+if (rinci > 0.0) {
+  vec3 a = abs(vArah); vec2 p = a.y > a.x && a.y > a.z ? vDunia.xz : a.x > a.z ? vDunia.zy : vDunia.xy; float daun = lapis == 0.0 && rinci > 1.5 ? vTim : 0.0;
+  float halus = daun > 0.5 ? 0.5 * (texture2D(pola, p * 1.3).r + texture2D(pola, p.yx * 2.9 + 0.2).r) : texture2D(pola, p * 0.55).r, kasar = texture2D(pola, p * 0.11 + 0.37).r; w *= 0.62 + 0.52 * halus + 0.34 * kasar;
+  if (vUv2.x > 0.75 && rinci > 1.5) { vec2 u = vUv2 - 1.5; float r = dot(u, u) * 4.0, pucuk = texture2D(pola, vUv2 * 0.85 + vCorak.rg).r; if (pucuk < 0.30 + 0.62 * r * r) discard; w *= 0.62 + 0.6 * pucuk; }
+  else if (daun > 0.5) { w *= 0.55 + 0.45 * smoothstep(0.3, 0.6, halus); if (halus < 0.36) discard; }
+  if (rinci > 1.5) { float dekat = distance(vDunia, cameraPosition); if (dekat < 9.0) { vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > (dekat - 5.0) / 4.0) discard; } } // ranting di depan kamera tidak menutupi layar
+  if (rinci < 1.5) {
+    float abu = dot(w, vec3(0.3, 0.59, 0.11)); w = mix(vec3(abu), w, 0.72) * 0.86; // warna peta dibuat cerah untuk dilihat dari langit; di tanah lebih kusam
+    bool atap = a.y > 0.25 && a.y < 0.97; float lajur = abs(fract(vDunia.y * (atap ? 4.2 : 1.6)) - 0.5); if (a.y < 0.97) w *= 1.0 - (atap ? 0.34 : 0.22) * smoothstep(atap ? 0.30 : 0.42, 0.49, lajur);
+    if (atap) { float genting = abs(fract((a.x > a.z ? vDunia.z : vDunia.x) * 3.1) - 0.5); w *= 0.88 + 0.2 * genting; }
+  }
+}
+if (mod(vNasib, 2.0) > 0.5) w = mix(vec3(0.018, 0.015, 0.013), w, 0.08);
+if (vNasib > 1.5) { vec2 k = mod(floor(gl_FragCoord.xy), 2.0); if (k.x + k.y != 1.0 || mod(floor(gl_FragCoord.y / 2.0), 2.0) > 0.5 && k.x > 0.5) discard; }
 diffuseColor.rgb = w;
 `;
 const LIGHT_F = `
@@ -56,7 +72,7 @@ if (tinta > 0.0) { float k = dot(outgoingLight, vec3(0.3, 0.59, 0.11)); outgoing
 
 export class Stock extends THREE.Group {
   constructor({ shapes, face }, uniforms, { shadow = true } = {}) {
-    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, ...uniforms };
+    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, ...uniforms };
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U); s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V);
@@ -65,7 +81,7 @@ export class Stock extends THREE.Group {
     this.matrixAutoUpdate = false;
   }
   begin() { for (const k in this.sets) this.sets[k].count = 0; }
-  // Menaruh satu benda. `turn` putaran radian, `s` skala, `sy` skala tinggi, `sz` skala panjang, `face` baris wajah + 0,5 bila digambar sebagai tinta.
+  // Menaruh satu benda. Untuk medan laga, `face` + 128 = hangus dan + 256 = tembus pandang. `turn` putaran radian, `s` skala, `sy` skala tinggi, `sz` skala panjang, `face` baris wajah + 0,5 bila digambar sebagai tinta.
   put(name, x, y, z, turn, s, color, face = 0, sy = s, sz = s) {
     let m = this.sets[name];
     if (!m || m.count >= m.room) m = this.grow(name, m);

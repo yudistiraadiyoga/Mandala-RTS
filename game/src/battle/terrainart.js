@@ -24,8 +24,13 @@ const canvas = (w, h) => { const c = document.createElement('canvas'); c.width =
 
 // Returns the projected ground (origin of the world at pixel (0, PAD·GS)) and a small flat copy for the minimap.
 export function paintGround(T, ground) {
-  const flat = canvas(BW * GS, Math.round(BH * K * GS)), g = flat.getContext('2d', { willReadFrequently: true });
-  g.setTransform(GS, 0, 0, GS * K, 0, 0);
+  const { flat, g } = paintFlat(T, GS, K), mini = canvas(220, 154); mini.getContext('2d').drawImage(flat, 0, 0, 220, 154);
+  return { canvas: lift(flat, g, ground), mini };
+}
+// The picture before it is raised. `plain`: for the 3D ground, which brings its own light, water and grass.
+export function paintFlat(T, gs, k, plain = false) {
+  const flat = canvas(BW * gs, Math.round(BH * k * gs)), g = flat.getContext('2d', { willReadFrequently: !plain });
+  g.setTransform(gs, 0, 0, gs * k, 0, 0);
   const rng = makeRng(T.seed + 99), [base, dark, light] = (PALETTE[T.type] || PALETTE.dataran)[T.season === 'barat' ? 0 : 1];
   const sand = T.type === 'gurun', dry = sand || T.type === 'stepa';
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -37,15 +42,14 @@ export function paintGround(T, ground) {
     g.strokeStyle = hex(rng() < 0.5 ? light : dark, 0.05 + rng() * 0.07); g.lineWidth = 4 + rng() * 9;
     g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5, y + Math.sin(a) * l * 0.5 - 4, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
   }
-  relief(g, T);
+  if (!plain) relief(g, T);
   if (sand) dunes(g, rng, dark, light);
   for (const m of T.marsh) T.type === 'sawah' ? paddy(g, m, rng) : pool(g, m, rng);
-  if (T.river) river(g, T, rng);
+  if (T.river) plain ? bed(g, T, rng) : river(g, T, rng);
   for (const f of T.forests) for (const b of f) { const s = g.createRadialGradient(b.x, b.y, b.r * 0.3, b.x, b.y, b.r); s.addColorStop(0, 'rgba(38,52,20,0.4)'); s.addColorStop(1, 'rgba(38,52,20,0)'); g.fillStyle = s; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 7); g.fill(); }
   if (T.town) paintTown(g, T, archStyle(T.culture, T.religion), rng);
-  tufts(g, T, rng, dark, light, sand, dry);
-  const mini = canvas(220, 154); mini.getContext('2d').drawImage(flat, 0, 0, 220, 154);
-  return { canvas: lift(flat, g, ground), mini };
+  if (!plain) tufts(g, T, rng, dark, light, sand, dry);
+  return { flat, g, tones: [base, dark, light] };
 }
 
 function mottle(g, rng, dark, light) {
@@ -106,6 +110,12 @@ function pool(g, m, rng) {
   const blob = (k, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI * 2, r = k * (0.9 + 0.12 * Math.sin(a * 3 + m.x)); const x = cx + Math.cos(a) * m.w / 2 * r, y = cy + Math.sin(a) * m.h / 2 * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.fill(); };
   blob(1.12, 'rgba(74,84,46,0.55)'); blob(1, '#5f7d62'); blob(0.82, '#6d9082'); blob(0.45, 'rgba(180,206,196,0.35)');
   g.lineWidth = 1.4; for (let i = 0; i < m.w * m.h / 260; i++) { const a = rng() * 6.283, r = Math.sqrt(rng()), x = cx + Math.cos(a) * r * m.w / 2, y = cy + Math.sin(a) * r * m.h / 2; g.strokeStyle = rng() < 0.5 ? '#4d6b34' : '#92a052'; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rng() - 0.5) * 3, y - 7 - rng() * 6); g.stroke(); }
+}
+// Sand, gravel and mud of the river bed, under the water of the 3D view.
+function bed(g, T, rng) {
+  const p = T.river.pts, w = T.river.w; g.lineJoin = 'round';
+  for (const [lw, c] of [[w * 1.75, 'rgba(120,112,70,0.45)'], [w * 1.45, '#b8a673'], [w * 1.1, '#8d8058'], [w * 0.7, '#6b6a4c']]) { g.strokeStyle = c; g.lineWidth = lw; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.stroke(); }
+  for (let i = 0; i < 1500; i++) { const x = rng() * BW, y = riverY(T, x) + (rng() - 0.5) * w * 1.4; g.fillStyle = rng() < 0.5 ? 'rgba(74,70,58,0.55)' : 'rgba(178,170,146,0.55)'; g.beginPath(); g.ellipse(x, y, 1 + rng() * 2.4, 0.8 + rng() * 1.8, 0, 0, 7); g.fill(); }
 }
 function river(g, T, rng) {
   const p = T.river.pts, w = T.river.w, run = (off, col, lw) => { g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y + off) : g.moveTo(x, y + off)); g.stroke(); };

@@ -35,7 +35,11 @@ impl Cast for Theatre {
         let size = if gun { 1.0 } else { 0.95 + b.variant * 0.1 };
         let (s, c) = (sin(yaw), cos(yaw));
         // Orang berdiri tegak di lereng; kuda, gajah, meriam, dan mayat mengikuti kemiringan tanah.
-        let up = if gun || b.act == Act::Dead || t.mounted() || t.beast() { self.ground.normal(at.x, at.z) } else { [0.0, 1.0, 0.0] };
+        let up = if gun || b.act == Act::Dead || t.mounted() || t.beast() {
+            self.ground.normal(at.x, at.z)
+        } else {
+            [0.0, 1.0, 0.0]
+        };
         let dot = s * up[0] + c * up[2];
         let (mut fx, mut fy, mut fz) = (s - up[0] * dot, -up[1] * dot, c - up[2] * dot);
         let l = (fx * fx + fy * fy + fz * fz).sqrt().max(1e-6);

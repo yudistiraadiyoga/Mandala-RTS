@@ -39,8 +39,8 @@ const BLOOD = `
   }`;
 const FLAT_BLOOD = '\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.085, 0.004, 0.003), min(vDarah, 1.0) * 0.3);';
 
-export const LAYERS = 14, SIZE = 256;
-const METAL = [0, 0, 0, 0.25, 0.85, 0, 0, 0.95, 0, 0.7, 0.15, 0, 0, 0.1];
+export const LAYERS = 15, SIZE = 256;
+const METAL = [0, 0, 0, 0.25, 0.85, 0, 0, 0.95, 0, 0.7, 0.15, 0, 0, 0.1, 0.05];
 
 // Baca berkas WebP berisi gambar persegi bertumpuk, kembalikan { data: RGBA semua lapis, size: ukuran satu lapis }.
 // `size` = ukuran baku; berkas dari Blender bermutu tinggi (MANDALA_MUTU=2) dua kali lebih besar. `to` = ukuran lapis hasil, bila harus sama dengan tekstur lain.

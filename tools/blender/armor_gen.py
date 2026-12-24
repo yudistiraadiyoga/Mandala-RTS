@@ -82,7 +82,8 @@ def legs_skin(m, lod, seg, top=.5):
         skin(m, n0)
 
 
-def foot(m, k, lod, bare):
+def foot(m, k, lod, bare, sandal=None):
+    sandal = not bare if sandal is None else sandal
     s = 1 if k == 'L' else -1
     j, b, n0 = rig.J[f'foot_{k}'], f'foot_{k}', len(m.parts)
     x = j[0]
@@ -92,7 +93,7 @@ def foot(m, k, lod, bare):
     if lod == 1:
         rows = [rows[i] for i in (1, 3, 5)]
     path = np.array([(x + s * .010 * max(z, 0) / .15, y, z) for z, _, _, y in rows])
-    kw = dict(layer=PLAIN) if bare else dict(layer=CLOTH, color=(.80, .76, .66))
+    kw = dict(layer=PLAIN) if bare else dict(layer=CLOTH, color=(.93, .91, .85))  # tabi putih
     m.tube(path, [r[1:3] for r in rows], by(lod, 8, 4), axes=(X, np.array([0, 1., 0])), bones=b, cap=(lod == 0, lod == 0), **kw)
     if bare:
         skin(m, n0)
@@ -102,7 +103,7 @@ def foot(m, k, lod, bare):
                 q = x + s * (-.027 + .0135 * i)
                 m.tube([(q, .016, .150 - .004 * i), (q, .013, .188 - .007 * i)], [(.0085, .0095), (.006, .006)], 4, axes=(X, np.array([0, 1., 0])), bones=b, cap=(False, True))
                 skin(m, m0)
-    else:
+    if sandal:
         m.box((x, .007, .055), (.092, .014, .255), b, LEATHER, color=(.62, .50, .30))  # waraji
         if lod == 0:
             for z, h, tilt in ((.095, .046, .3), (.030, .072, -.2)):
@@ -168,7 +169,7 @@ def bhayangkara(lod, face, expr='focus', head=True, hat='jamang', weapons=True):
             pts, cols = [], []
             for y, rx, rz, k in by(lod, [(1.12, .144, .112, .55), (1.135, .150, .118, .7), (1.22, .160, .122, .92), (1.31, .173, .137, 1.), (1.375, .178, .128, .82), (1.405, .172, .112, .62), (1.412, .166, .106, .58)], [(1.12, .150, .118, .6), (1.28, .172, .134, 1.), (1.41, .172, .110, .6)]):
                 pts.append(np.stack([rx * np.sin(a * k + back), y + .018 * (np.abs(a) / 1.12) ** 2 * (y > 1.3), rz * np.cos(a * k + back)], 1))
-            m.grid(pts, (4, 3), flip=True, layer=GOLD, color=(.74, .50, .22), bones=lambda q: two('hips', 'chest', smooth((q[1] - 1.0) / .14)))
+            m.grid(pts, (4, 3), flip=True, layer=GOLD, color=(.90, .68, .30), bones=lambda q: two('hips', 'chest', smooth((q[1] - 1.0) / .14)))
             if lod == 0:
                 for e in (0, -1):
                     rope(m, np.array(pts)[:, e], .006, 'chest', layer=GOLD, color=GOLDC)
@@ -176,13 +177,13 @@ def bhayangkara(lod, face, expr='focus', head=True, hat='jamang', weapons=True):
                 c = pts[3][7] + [0, 0, .004 if not back else -.004]
                 m.lathe([(.040, 0), (.034, .006), (.022, .008), (.016, .015), (0, .018)], 14, c, 'chest', GOLD, R=rot('x', np.pi / 2 if not back else -np.pi / 2), color=GOLDC)
         for k, s in (('L', 1), ('R', -1)):  # tali bahu
-            m.tube([(s * .092, 1.385, .118), (s * .098, 1.446, .050), (s * .100, 1.455, -.015), (s * .098, 1.440, -.070), (s * .092, 1.385, -.112)][:: by(lod, 1, 2)], [(.020, .006)] * by(lod, 5, 3), by(lod, 6, 4), bones='chest', layer=LEATHER, color=(.50, .16, .10))
+            m.tube([(s * .092, 1.385, .118), (s * .098, 1.446, .050), (s * .100, 1.455, -.015), (s * .098, 1.440, -.070), (s * .092, 1.385, -.112)][:: by(lod, 1, 2)], [(.020, .006)] * by(lod, 5, 3), by(lod, 6, 4), bones='chest', layer=LEATHER, color=(.42, .20, .11))
         if lod == 0:
             rope(m, [(.078 * np.sin(t), 1.452 - .048 * np.cos(t) ** 2 * (np.cos(t) > 0) , -.008 + .112 * np.cos(t) if np.cos(t) > 0 else -.008 + .068 * np.cos(t)) for t in np.linspace(0, 2 * np.pi, 19)], .009, 'chest', 5, layer=GOLD, color=GOLDC, uv_scale=(1, 12))
     # kain batik, sampur warna faksi, dan ikat pinggang
     kain = [(1.03, .142, .110), (.96, .160, .126), (.84, .182, .150), (.70, .196, .168), (.56, .204, .178), (.52, .206, .180)]
     kain = by(lod, kain, [kain[i] for i in (0, 2, 4)], [kain[0], kain[4]])[::-1]
-    p = rings(m, kain, by(lod, 20, 9, 5), hang(1.03, .5, .85), layer=BATIK, color=(.62, .42, .26), team=by(lod, .25, .3, .5), uv_scale=(9, 5), ao=by(lod, np.linspace(.85, .9, len(kain)), .92, .92))
+    p = rings(m, kain, by(lod, 20, 9, 5), hang(1.03, .5, .85), layer=BATIK, color=(1, .92, .78), team=by(lod, .04, .08, .30), uv_scale=(5, 2.4), ao=by(lod, np.linspace(.85, .9, len(kain)), .92, .92))
     if lod == 0:
         q = p['pos']
         a, d = np.arctan2(q[:, 0], q[:, 2]), smooth((.98 - q[:, 1]) / .4)
@@ -275,7 +276,7 @@ def samurai(lod, face, expr='focus', head=True, hat='kabuto', weapons=True):
     if lod < 2:
         for s in (1, -1):
             m.tube([(s * .090, 1.375, .132), (s * .100, 1.450, .060), (s * .104, 1.462, -.010), (s * .100, 1.446, -.070), (s * .092, 1.370, -.128)][:: by(lod, 1, 2)], [(.026, .009)] * by(lod, 5, 3), by(lod, 6, 4), bones='chest', layer=LEATHER, color=(.18, .11, .08))
-        rings(m, [(.995, .160, .130), (1.012, .166, .136), (1.040, .164, .134), (1.055, .156, .126)][:: by(lod, 1, 3)], seg, 'hips', layer=CLOTH, color=(.90, .86, .74), uv_scale=(6, 1))  # obi
+        rings(m, [(.995, .160, .130), (1.012, .166, .136), (1.040, .164, .134), (1.055, .156, .126)][:: by(lod, 1, 3)], seg, 'hips', layer=CLOTH, color=(.95, .93, .88), uv_scale=(6, 1))  # obi
     # kusazuri: rok lamelar berpanel
     skirt = [(1.01, .152, .122), (.93, .176, .148), (.82, .204, .178), (.70, .226, .200)]
     if lod == 0:
@@ -284,14 +285,15 @@ def samurai(lod, face, expr='focus', head=True, hat='kabuto', weapons=True):
             a = (i + np.linspace(.04, .96, 4)) * 2 * np.pi / n + np.pi / n
             pts = np.array([np.stack([rx * np.sin(a), np.full(4, y), rz * np.cos(a)], 1) for y, rx, rz in skirt])
             m.grid(pts, (1.6, 4), layer=LAMELLAR, color=(1, 1, 1), team=.9, bones=hang(1.0, .7, .55), ao=[.7, .9, 1, .95])
-            rope(m, pts[-1], .006, hang(1.0, .7, .55), 4, layer=CLOTH, color=(.66, .14, .10))
+            for u, r, c in ((1., .0065, (.72, .12, .09)), (.86, .0045, (.92, .90, .84)), (.74, .0045, (.72, .12, .09))):  # tali bawah merah dan putih
+                rope(m, (pts[-1] * u + pts[-2] * (1 - u)) * [1.006, 1, 1.006], r, hang(1.0, .7, .55), 3, layer=CLOTH, color=c)
     else:
         rings(m, [skirt[0], skirt[3]][::-1] if lod == 2 else [skirt[0], skirt[2], skirt[3]][::-1], by(lod, 0, 9, 5), hang(1.0, .7, .55), layer=LAMELLAR, team=.9, uv_scale=(10, 4))
     # lengan: kote berantai di atas kain
     for k in 'LR':
         s = 1 if k == 'L' else -1
         prof = [(-.10, .040, .050), (.0, .064, .070), (.25, .070, .074), (.60, .064, .070), (.95, .056, .060), (1.10, .056, .058), (1.40, .050, .052), (1.75, .038, .040), (1.98, .030, .034)]
-        limb(m, k, ('arm', 'fore', 'hand'), by(lod, prof, [prof[i] for i in (0, 2, 4, 6, 8)], [prof[i] for i in (1, 8)]), by(lod, 10, 6, 3), layer=CLOTH, color=(.30, .32, .42), team=.25, uv_scale=(3, 5))
+        limb(m, k, ('arm', 'fore', 'hand'), by(lod, prof, [prof[i] for i in (0, 2, 4, 6, 8)], [prof[i] for i in (1, 8)]), by(lod, 10, 6, 3), layer=CLOTH, color=(.20, .25, .40), team=.22, uv_scale=(3, 5))
         if lod < 2:
             fist(m, k, lod)
         if lod == 0:
@@ -313,16 +315,30 @@ def samurai(lod, face, expr='focus', head=True, hat='kabuto', weapons=True):
         if lod == 0:
             m.grid(np.array(rows) - [s * .006, 0, 0], (3, 5), flip=s < 0, layer=LEATHER, color=LEATHERC, bones=f'sode_{k}')
             m.tube(rows[0], [(.012, .008)] * 7, 5, bones=f'sode_{k}', layer=IRON, color=(.16, .15, .16), cap=(True, True))
-            rope(m, rows[-1], .007, f'sode_{k}', 4, layer=CLOTH, color=(.66, .14, .10))
+            for u, r, c in ((1., .007, (.72, .12, .09)), (.70, .0045, (.92, .90, .84)), (.45, .0045, (.72, .12, .09))):
+                rope(m, rows[-1] * u + rows[-2] * (1 - u) + [s * .003, 0, 0], r, f'sode_{k}', 3, layer=CLOTH, color=c)
     # hakama dan pelindung tulang kering
     for k in 'LR':
         prof = [(.05, .090, .098), (.40, .102, .108), (.75, .098, .104), (.98, .088, .094), (1.10, .070, .078), (1.18, .052, .058)]
-        limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 5)], [prof[2], (2.0, .045, .05)]), by(lod, 12, 6, 3), layer=CLOTH, color=(.34, .36, .46), team=.35, uv_scale=(4, 5), ao=by(lod, [.5, .7, .9, .95, .8, .7], .85, .85))
+        limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 5)], [prof[2], (2.0, .045, .05)]), by(lod, 12, 6, 3), layer=CLOTH, color=(.19, .23, .38), team=.26, uv_scale=(4, 5), ao=by(lod, [.5, .7, .9, .95, .8, .7], .85, .85))
         if lod < 2:
             prof = [(1.10, .056, .064), (1.16, .060, .070), (1.35, .057, .070), (1.65, .046, .055), (1.92, .040, .047), (1.98, .038, .044)]
             limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 5)]), by(lod, 10, 6), layer=IRON, color=(.17, .16, .17), uv_scale=(2, 3))
         foot(m, k, lod, False)
-    # tachi di pinggul kiri
+    if lod == 0:  # agemaki: simpul merah di punggung
+        c, red = np.array([0, 1.335, -.152]), dict(bones='chest', layer=CLOTH, color=(.74, .11, .08))
+        for s in (1, -1):
+            m.tube([c, c + [s * .034, .020, -.006], c + [s * .062, .002, -.006], c + [s * .034, -.016, -.006], c], [(.007, .007)] * 5, 5, **red)
+            m.tube([c, c + [s * .012, -.060, -.004], c + [s * .018, -.120, .004]], [(.006, .006), (.006, .006), (.012, .012)], 5, cap=(False, True), **red)
+    sword(m, lod)
+    headgear(m, hat, lod)
+    if weapons:
+        naginata(m, lod)
+    return m
+
+
+def sword(m, lod):
+    """Tachi di pinggul kiri."""
     if lod < 2:
         t = np.linspace(-1, 1, by(lod, 9, 3))
         path = np.stack([np.full(t.size, .205) + .02 * t, .955 + .10 * t - .05 * t * t + .02, -.12 + .40 * t], 1) + [0, 0, -.10]
@@ -331,10 +347,6 @@ def samurai(lod, face, expr='focus', head=True, hat='kabuto', weapons=True):
         m.tube([path[-1], path[-1] + d * .22], [(.014, .019)] * 2, by(lod, 8, 4), bones='hips', layer=LAMELLAR, color=(.75, .70, .60), cap=(False, True), uv_scale=(1, 2))
         if lod == 0:
             m.tube([path[-1] - d * .004, path[-1] + d * .004], [(.036, .040)] * 2, 14, bones='hips', layer=GOLD, color=GOLDC, cap=(True, True))
-    headgear(m, hat, lod)
-    if weapons:
-        naginata(m, lod)
-    return m
 
 
 def naginata(m, lod):
@@ -364,15 +376,21 @@ def dome(m, lod, rows, bone='head', flat=1.0, **kw):
 
 def headgear(m, kind, lod):
     E = rig.EYE
-    if kind in ('jamang', 'ikat'):  # ikat kepala, rambut digelung, jamang emas untuk pengawal
+    if kind in ('jamang', 'ikat', 'destar', 'hachimaki'):  # ikat kepala, rambut digelung, jamang emas untuk pengawal. Selain `ikat`, rambutnya terbuka di atas ikatan
         tilt = lambda h, k=.018: (lambda a: h - k * np.cos(a) * 0 + .010 * np.cos(a * 2))
         rows = [(tilt(.036), .087, .095, .104), (tilt(.050), .090, .098, .107), (tilt(.078), .086, .092, .104), (.104, .068, .070, .086), (.122, .040, .040, .052), (.129, .0, .0, .0)]
         rows = rows if lod == 0 else [rows[i] for i in by(lod, (), (0, 2, 5), (0, 5))]
-        dome(m, lod, rows, layer=CLOTH, team=.95, color=(.95, .92, .88), uv_scale=(5, 2), ao=by(lod, [.75, 1, 1, .95, 1, 1], 1., 1.))
+        cloth = dict(layer=CLOTH, team=.95, color=(.95, .92, .88)) if kind != 'hachimaki' else dict(layer=CLOTH, color=(.94, .92, .86))
+        if kind == 'ikat' or lod == 2:
+            dome(m, lod, rows, uv_scale=(5, 2), ao=by(lod, [.75, 1, 1, .95, 1, 1], 1., 1.), **cloth)
+        else:
+            dome(m, lod, [(tilt(.036), .087, .095, .104), (tilt(.052), .092, .100, .109), (tilt(.070), .088, .095, .106)][:: by(lod, 1, 2)], uv_scale=(5, 1), **cloth)
+            dome(m, lod, [(tilt(.062), .084, .090, .102), (.092, .076, .080, .094), (.114, .052, .053, .066), (.126, 0, 0, 0)][:: by(lod, 1, 3)] if lod == 0 else [(tilt(.062), .084, .090, .102), (.100, .068, .071, .086), (.126, 0, 0, 0)], uv_scale=(6, 2), layer=HAIR, color=(.07, .055, .05))
         if lod < 2:
-            m.lathe([(.0, -.034), (.026, -.026), (.036, -.004), (.030, .020), (.012, .034), (0, .036)][:: by(lod, 1, 5)] if lod == 0 else [(.012, -.03), (.036, 0), (0, .036)], by(lod, 12, 5), E + [0, .080, -.126], 'head', HAIR, R=rot('x', -.5), color=(.07, .055, .05))
+            top = [0, .134, -.052] if kind == 'hachimaki' else [0, .080, -.126]  # sanggul kecil di puncak, atau gelung di belakang
+            m.lathe([(.0, -.034), (.026, -.026), (.036, -.004), (.030, .020), (.012, .034), (0, .036)][:: by(lod, 1, 5)] if lod == 0 else [(.012, -.03), (.036, 0), (0, .036)], by(lod, 12, 5), E + top, 'head', HAIR, R=rot('x', -.5), color=(.07, .055, .05))
             for s in (1, -1) if lod == 0 else ():  # ujung ikatan
-                m.tube([E + [s * .012, .046, -.112], E + [s * .045, .040, -.128], E + [s * .070, .004, -.128]], [(.012, .005), (.018, .004), (.010, .003)], by(lod, 5, 3), bones='head', layer=CLOTH, team=.95)
+                m.tube([E + [s * .012, .046, -.112], E + [s * .045, .040, -.128], E + [s * .070, .004, -.128]], [(.012, .005), (.018, .004), (.010, .003)], by(lod, 5, 3), bones='head', **cloth)
         if kind == 'jamang' and lod < 2:
             a = np.linspace(-1.75, 1.75, by(lod, 21, 7))
             peak = lambda t: .014 + .030 * np.exp(-(t / .28) ** 2) + .012 * np.abs(np.cos(t * 5)) * (np.abs(t) > .3)
@@ -423,8 +441,8 @@ def headgear(m, kind, lod):
             rope(m, [E + v for v in ([.088, .010, .012], [.078, -.050, .030], [.050, -.104, .052], [.018, -.128, .070], [-.018, -.128, .070], [-.050, -.104, .052], [-.078, -.050, .030], [-.088, .010, .012])], .0055, 'head', 5, layer=CLOTH, color=(.70, .13, .09))
         if lod < 2:  # kuwagata
             for s in (1, -1):
-                path = [E + v for v in ([s * .012, .062, .108], [s * .040, .082, .114], [s * .068, .125, .116], [s * .080, .175, .112], [s * .070, .215, .106])]
-                m.tube(path[:: by(lod, 1, 2)], [(.007, .003), (.012, .003), (.016, .003), (.013, .003), (.003, .002)][:: by(lod, 1, 2)], by(lod, 6, 3), axes=None, bones='head', layer=GOLD, color=GOLDC, cap=(True, True))
+                path = [E + v for v in ([s * .012, .062, .108], [s * .042, .084, .116], [s * .070, .130, .120], [s * .088, .185, .118], [s * .104, .238, .112])]
+                m.tube(path[:: by(lod, 1, 2)], [(.008, .003), (.014, .003), (.019, .003), (.021, .003), (.017, .002)][:: by(lod, 1, 2)], by(lod, 6, 3), axes=None, bones='head', layer=GOLD, color=GOLDC, cap=(True, True))
             m.lathe([(.022, 0), (.018, .006), (0, .009)], by(lod, 12, 5), E + [0, .064, .102], 'head', GOLD, R=rot('x', np.pi / 2), color=GOLDC)
     elif kind == 'eboshi':  # topi resmi istana
         rows = [(.046, .088, .096, .104), (.070, .090, .097, .106), (.110, .076, .078, .098), (.150, .058, .052, .092), (.185, .040, .026, .086), (.196, .020, .004, .070), (.196, .0, .0, -.030)]

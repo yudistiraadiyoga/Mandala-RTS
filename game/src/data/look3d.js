@@ -10,12 +10,13 @@ export const regionOf = d => FACE_OF[d.region] || FACE[d.culture] || 'nusantara'
 
 // [tingkat 1, tingkat 2, tingkat 3]
 const HATS = {
-  nusantara: ['ikat', 'ikat', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_ming'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
-  jepang: ['caping_besi', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'bulu', 'helm_mongol'],
+  nusantara: ['destar', 'destar', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_ming'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
+  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'bulu', 'helm_mongol'],
 };
 const HAT_OF = { kalimantan: 'enggang', maluku: 'burung', filipina: 'ikat', daiviet: 'caping', cnbarat: 'ikat', champa: 'ikat', oirat: 'bulu', tibet: 'bulu_raja', ryukyu: 'ikat', malabar: 'ikat', turkestan: 'khud_serban', transoxiana: 'khud_serban', himalaya: 'bulu', rajputana: 'serban_faksi' };
 const GENERAL_HAT = { nusantara: 'makuta', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'serban_raja', persia: 'khud_emas', stepa: 'bulu_raja' };
 const BODY_OF = { kalimantan: 'dayak', maluku: 'dayak', semenanjung: 'pesisir', sulawesi: 'pesisir', filipina: 'pesisir' };
+const TAMENG = ['anyaman', 'anyaman', 'bundar']; // perisai Jawa menurut tingkat: anyaman rotan, lalu bundar merah berbenjol emas milik pengawal
 const RIDERS = { nusantara: 'nusantara', tenggara: 'tenggara', india: 'india', persia: 'india' }; // awak gajah
 const RIDER_FACE = { nusantara: 'nusantara', tenggara: 'tenggara', india: 'asia_selatan' };
 
@@ -49,7 +50,7 @@ function manOf(d, crew = false) {
   const body = monk ? (d.region === 'tibet' ? 'biksu_tibet' : 'biksu') : (t > 1 || BODY_OF[d.region] === 'dayak') && BODY_OF[d.region] || `${c}_${t}`;
   const hat = monk ? (c === 'jepang' ? 'kerudung' : 'gundul') : gen ? GENERAL_HAT[c] : !crew && HAT_OF[d.region] || (c === 'jepang' && d.id === 'reg_jpw_wako' ? 'ikat' : HATS[c][t - 1]);
   const [arms, set, shieldable] = crew ? ['galahpelantak', 'awak'] : armsOf(d), parts = [`badan_${body}`, `topi_${hat}`, `senjata_${arms === 'krabi1' ? 'dao' : arms}`];
-  if (!crew && shieldable && d.shield) parts.push(`perisai_${d.shieldType}`);
+  if (!crew && shieldable && d.shield) parts.push(`perisai_${d.shieldType === 'tameng' ? TAMENG[t - 1] : d.shieldType}`);
   if (gen) parts.push('tambahan_jubahpanglima'); else if (c === 'jepang' && t >= 2 && !monk && !crew) parts.push('tambahan_sashimono');
   if (!crew && d.mount === 'horse') parts.push('hewan_kuda', d.cls === 'hcav' || gen ? 'pelana_berat' : 'pelana_ringan');
   return { parts, set, region: regionOf(d), head: true, arrows: !!parts.find(p => p.startsWith('perisai_')) };

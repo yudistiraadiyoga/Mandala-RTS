@@ -4,9 +4,9 @@ import os
 import numpy as np
 
 SKIN = -1.0  # kulit: warnanya dari tekstur wajah
-PLAIN, CLOTH, BATIK, LAMELLAR, IRON, LEATHER, WOOD, GOLD, HAIR, MAIL, STUD, FUR, HIDE, SILK = range(14)
+PLAIN, CLOTH, BATIK, LAMELLAR, IRON, LEATHER, WOOD, GOLD, HAIR, MAIL, STUD, FUR, HIDE, SILK, SHELL = range(15)
 SIZE = 256 * int(os.environ.get('MANDALA_MUTU', 1))  # mutu 2 = tekstur dua kali lebih tajam, dibaca permainan apa adanya
-METAL = [0, 0, 0, .25, .85, 0, 0, .95, 0, .7, .15, 0, 0, .1]  # sama dengan METAL di game/src/render3d/surface.js
+METAL = [0, 0, 0, .25, .85, 0, 0, .95, 0, .7, .15, 0, 0, .1, .05]  # sama dengan METAL di game/src/render3d/surface.js
 
 
 def tile_noise(n, cells, rng, stretch=(1, 1)):
@@ -53,7 +53,7 @@ def build():
             petal = np.maximum(petal, np.clip((1 - ((a - .34) / .27) ** 2 - (b / .15) ** 2) * 4, 0, 1))
     seedv = np.clip((.0045 - uu ** 2 - vv ** 2) * 900, 0, 1) + np.clip((.0030 - (np.abs(uu) - .5) ** 2 - (np.abs(vv) - .5) ** 2) * 900, 0, 1)
     k = np.clip(petal + seedv, 0, 1)[..., None]
-    add(weave * .3 + big * .8, (np.array([.42, .30, .24]) * (1 - k) + np.array([1.0, .92, .74]) * k) * (.92 + .08 * weave[..., None]), .85)
+    add(weave * .3 + big * .8, (np.array([.30, .17, .11]) * (1 - k) + np.array([1.0, .92, .74]) * k) * (.92 + .08 * weave[..., None]), .85)
     # lamelar: bilah kecil bertumpuk, tali ikat di atasnya
     row = v * 6
     ru, rv = (u * 12 + .5 * (np.floor(row) % 2)) % 1, row % 1
@@ -94,6 +94,14 @@ def build():
     an, rr = np.arctan2(dv, du), np.hypot(du, dv)
     bloom = smoothstep((.24 + .09 * np.cos(an * 6) - rr) / .05) * (1 - smoothstep((.07 - rr) / .03) * .6)
     add(weave * .25 + bloom * .9, (.70 + .05 * weave) * (1 - bloom) + 1.0 * bloom, .52 - .14 * bloom)
+
+    # sisik kerang: keping bundar berlubang, dijahit berbaris di atas kulit
+    su, sv = (u * 4 + .5 * (np.floor(v * 4) % 2)) % 1 - .5, (v * 4) % 1 - .5
+    far = np.hypot(su, sv * 1.04)
+    shell = smoothstep((.47 - far) / .06)
+    hole = np.exp(-((np.hypot(su, sv + .22) / .055) ** 2))
+    tone = (.80 + .20 * np.cos(far * 5)) * (.90 + .20 * (big - .5) + .08 * mid)
+    add(shell * 2.4 * (1 - far * .9) - hole * 1.2, (np.array([.30, .19, .11]) * (1 - shell[..., None]) + np.array([1.0, .93, .78]) * (shell * tone)[..., None]) * (1 - .65 * hole[..., None]), .78 - .40 * shell)
 
     det = []
     for h, r in zip(H, R):

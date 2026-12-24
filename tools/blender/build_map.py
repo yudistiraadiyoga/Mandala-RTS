@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import numpy as np
 
-import build_soldiers as bs
+import common as bs
 import face_gen as fg
 import map_gen
 import mini_gen as mg
@@ -40,7 +40,7 @@ for name, mesh in parts.items():
     bs.make_object(name, m)
 bs.log(len(parts), 'bentuk,', total, 'segitiga')
 path = os.path.join(out, 'peta.glb')
-bs.export(path, False)
+bs.export(path)
 if len(bs.read_glb(path)['meshes']) != len(parts):
     raise SystemExit('peta.glb: jumlah bentuk salah')
 strip = []

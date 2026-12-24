@@ -18,7 +18,7 @@ import glb
 import kit_gen as kit
 import poses
 import rig
-from build_soldiers import FACE_PX, FACES, check_open_face, head_at, log, mean_face, reset, save_strip
+from common import FACE_PX, FACES, check_open_face, head_at, log, mean_face, reset, save_strip
 from meshkit import Mesh
 from textures import PLAIN
 

@@ -242,7 +242,7 @@ impl Theatre {
         }
         let mut troops = Vec::new();
         let (mut men, mut guns) = (0, 0);
-        for u in setup.chunks_exact(UNIT_SETUP) {
+        for u in setup.as_chunks::<UNIT_SETUP>().0 {
             let t = Troop {
                 first: men,
                 men: u[0] as usize,
@@ -428,7 +428,7 @@ impl Theatre {
         self.step_dooms();
         self.step_missiles();
         self.step_falling();
-        for (s, p) in self.seen.iter_mut().zip(self.man_in.chunks_exact(MAN_IN)) {
+        for (s, p) in self.seen.iter_mut().zip(self.man_in.as_chunks::<MAN_IN>().0) {
             *s = [p[0], p[1]];
         }
         self.tick += 1;

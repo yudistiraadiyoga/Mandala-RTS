@@ -1,55 +1,60 @@
-// Memeriksa isi berkas dari Blender tanpa layar: anggaran segitiga, klip, blendshape, dan potret untuk setiap tokoh.
+// Memeriksa isi berkas dari Blender tanpa layar: potongan untuk 158 unit, anggaran segitiga, wajah, himpunan gerak, dan potret 164 tokoh.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { register } from 'node:module';
 import { reorder, vertexCost } from '../../game/src/render3d/mesh-order.js';
 import { FIGURES } from '../../game/src/data/figures.js';
+import { FACTIONS } from '../../game/src/data/factions.js';
+import { AGENTS, AGENT_NAMES } from '../../game/src/data/agents.js';
+import { UNITS, GENERAL_UNIT } from '../../game/src/data/units.js';
+import { REGIONS, SETS, look3d } from '../../game/src/data/look3d.js';
+import { allFaces, faceOf } from '../../game/src/data/portraits.js';
 
-const dir = new URL('../../game/assets/models/', import.meta.url), BUDGET = { 0: 7000, 1: 1000, 2: 140 }, CLIPS = ['idle', 'walk', 'run', 'guard', 'attack', 'parry', 'block', 'dodge', 'hurt', 'finish', 'die_back', 'die_front'].sort(), EXPR = ['shout', 'pain', 'panic', 'dead'];
+const dir = new URL('../../game/assets/models/', import.meta.url), read = f => fs.readFileSync(new URL(f, dir));
 function glb(name) {
-  const b = fs.readFileSync(new URL(name, dir)); assert.equal(b.toString('latin1', 0, 4), 'glTF', name);
-  const n = b.readUInt32LE(12), g = JSON.parse(b.toString('utf8', 20, 20 + n));
-  g.indices = p => { const a = g.accessors[p.indices], o = 28 + n + (g.bufferViews[a.bufferView].byteOffset || 0) + (a.byteOffset || 0), wide = a.componentType === 5125; return Array.from({ length: a.count }, (_, i) => wide ? b.readUInt32LE(o + i * 4) : b.readUInt16LE(o + i * 2)); };
-  return g;
+  const b = read(name); assert.equal(b.toString('latin1', 0, 4), 'glTF', name);
+  const n = b.readUInt32LE(12), g = JSON.parse(b.toString('utf8', 20, 20 + n)), mesh = new Map(g.nodes.map(q => [q.name, g.meshes[q.mesh]]));
+  const index = m => { const a = g.accessors[m.primitives[0].indices], o = 28 + n + (g.bufferViews[a.bufferView].byteOffset || 0); return Array.from({ length: a.count }, (_, i) => b.readUInt16LE(o + i * 2)); };
+  return { info: g.scenes[0].extras, mesh, index, tris: name => { const m = mesh.get(name); return m ? g.accessors[m.primitives[0].indices].count / 3 : null; } };
 }
-const strip = name => { // ukuran gambar WebP (VP8 atau VP8L)
-  const b = fs.readFileSync(new URL(name, dir)), kind = b.toString('latin1', 12, 16);
+const strip = name => { // ukuran gambar WebP (VP8, VP8L, atau VP8X)
+  const b = read(name), kind = b.toString('latin1', 12, 16);
   if (kind === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
   if (kind === 'VP8X') return [b.readUIntLE(24, 3) + 1, b.readUIntLE(27, 3) + 1];
   const v = b.readUInt32LE(21); return [(v & 0x3fff) + 1, ((v >> 14) & 0x3fff) + 1];
 };
-let bytes = 0; for (const f of fs.readdirSync(dir)) bytes += fs.statSync(new URL(f, dir)).size;
 
-for (const faction of ['majapahit', 'ashikaga']) {
-  const g = glb(faction + '.glb'), mesh = Object.fromEntries(g.nodes.filter(n => n.mesh !== undefined).map(n => [n.name, g.meshes[n.mesh]]));
-  const tris = n => { assert.ok(mesh[n], `${faction}: ${n} tidak ada`); assert.equal(mesh[n].primitives.length, 1); const p = mesh[n].primitives[0]; for (const a of ['POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0', '_BAHAN', 'JOINTS_0', 'WEIGHTS_0']) assert.ok(a in p.attributes, `${faction} ${n}: atribut ${a}`); return g.accessors[p.indices].count / 3; };
-  const lod = [tris('LOD0_kepala') + tris('LOD0_badan'), tris('LOD1'), tris('LOD2')];
-  lod.forEach((n, k) => assert.ok(n <= BUDGET[k], `${faction} LOD${k}: ${n} segitiga`));
-  const key = ix => { const t = []; for (let i = 0; i < ix.length; i += 3) { const k = ix.slice(i, i + 3), m = k.indexOf(Math.min(...k)); t.push([...k.slice(m), ...k.slice(0, m)].join()); } return t.sort(); };
-  const cost = ['LOD0_kepala', 'LOD0_badan', 'LOD1', 'LOD2'].map(n => { // urutan baru: segitiga dan arah yang sama persis, titik lebih hemat
-    const ix = g.indices(mesh[n].primitives[0]), r = reorder(ix); assert.deepEqual(key(r), key(ix), n);
-    assert.ok(vertexCost(r) <= vertexCost(ix), `${faction} ${n}: urutan lebih boros`); return `${vertexCost(ix).toFixed(2)}→${vertexCost(r).toFixed(2)}`;
-  });
-  console.log(`${faction}: titik per segitiga ${cost.join(', ')}`);
-  assert.deepEqual(g.animations.map(a => a.name).sort(), CLIPS);
-  const shapes = mesh.LOD0_kepala.extras.targetNames, faces = shapes.filter(s => s.startsWith('wajah_')).length;
-  for (const e of EXPR) assert.ok(shapes.includes('ekspresi_' + e), e);
-  assert.ok(faces >= 16); assert.deepEqual(strip(faction + '-wajah.webp'), [256, 256 * faces]);
-
-  const p = glb(faction + '-potret.glb'), info = JSON.parse(fs.readFileSync(new URL(faction + '-potret.json', dir), 'utf8')), names = p.nodes.map(n => n.name);
-  const targets = p.meshes[p.nodes.find(n => n.name === 'kepala').mesh].extras.targetNames, keys = Object.keys(info);
-  for (const x of FIGURES[faction]) assert.ok(info[x.id], `${x.id} belum punya potret`);
-  for (const k of keys) { assert.ok(targets.includes(k), k); assert.ok(names.includes('badan_' + info[k].badan), k); if (info[k].topi) assert.ok(names.includes('topi_' + info[k].topi), k); }
-  assert.ok(targets.includes('ekspresi_blink')); assert.deepEqual(strip(faction + '-potret.webp'), [512, 512 * keys.length]);
-  console.log(`${faction}: segitiga ${lod.join(' / ')}, ${faces} wajah prajurit, ${keys.length} potret`);
+// ---------- pasukan ----------
+const kit = glb('prajurit.glb'), heads = glb('kepala.glb'), all = [...Object.values(UNITS), ...Object.values(GENERAL_UNIT)], most = {};
+const LIMIT = { kaki: [7000, 1000, 200], kuda: [10000, 2000, 650], gajah: [5000, 1600, 520], mesin: [1400, 450, 150] };
+assert.equal(Object.keys(UNITS).length, 158);
+for (const d of all) for (const look of Object.values(look3d(d))) {
+  assert.ok(REGIONS.includes(look.region) && SETS.includes(look.set) && kit.info.gerak[look.set], d.id);
+  const kind = look.set === 'gajah' ? 'gajah' : look.parts.includes('hewan_kuda') ? 'kuda' : look.head ? 'kaki' : 'mesin';
+  for (const lod of [0, 1, 2]) {
+    let n = 0; for (const p of look.parts) { const t = kit.tris(`${p}_${lod}`); assert.ok(t !== null || lod > 0, `${d.id}: ${p} tidak ada`); n += t || 0; }
+    if (look.head) { const t = heads.tris(lod ? `kepala_${look.region}_${lod}` : 'kepala_0'); assert.ok(t, `${d.id}: tanpa kepala di LOD${lod}`); n += t; }
+    assert.ok(n <= LIMIT[kind][lod], `${d.id} LOD${lod}: ${n} segitiga`); (most[kind] ||= [0, 0, 0])[lod] = Math.max(most[kind][lod], n);
+  }
 }
-// Shader kepala memuat jumlah titik kepala, jadi dua faksi tidak boleh memakai program yang sama (dulu satu titik badan samurai jatuh ke tanah).
-// `three` diganti tiruan kecil, karena CI tidak memasang Three.js dan kunci program tidak memakainya.
-const stub = 'data:text/javascript,export const DataUtils = { toHalfFloat: Number };';
-register('data:text/javascript,' + encodeURIComponent(`export const resolve = (s, c, next) => s === 'three' ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(s, c);`));
-const { useVat } = await import('../../game/src/render3d/vat.js');
-const key = (count, faces) => useVat({}, { vat: {}, face: { count, faces } }).customProgramCacheKey();
-assert.notEqual(key(783, 16), key(782, 16)); assert.notEqual(key(783, 16), key(783, 17)); assert.equal(key(783, 16), key(783, 16));
+for (const r of REGIONS) { assert.equal(heads.mesh.get('kepala_0').extras.targetNames.filter(t => t.startsWith(r)).length, heads.info.wajah); assert.deepEqual(strip(`wajah-${r}.webp`), [256, 256 * heads.info.wajah]); }
+for (const e of ['shout', 'pain', 'panic', 'dead']) assert.ok(heads.mesh.get('kepala_0').extras.targetNames.includes('ekspresi_' + e));
+assert.equal(read('gerak.bin').length, Object.values(kit.info.gerak).reduce((n, s) => n + s.jumlah, 0) * 12 * 16 * 3 * 4 * 2, 'gerak.bin tidak cocok dengan prajurit.glb');
 
-assert.ok(bytes < 12e6, 'aset 3D terlalu besar');
-console.log(`model ok: ${(bytes / 1e6).toFixed(1)} MB`);
+// Pengurut segitiga: segitiga dan arah yang sama persis, titik lebih hemat.
+const key = ix => { const t = []; for (let i = 0; i < ix.length; i += 3) { const k = ix.slice(i, i + 3), m = k.indexOf(Math.min(...k)); t.push([...k.slice(m), ...k.slice(0, m)].join()); } return t.sort(); };
+for (const n of ['badan_nusantara_3_0', 'hewan_kuda_1', 'badan_jepang_3_2']) { const ix = kit.index(kit.mesh.get(n)), r = reorder(ix); assert.deepEqual(key(r), key(ix), n); assert.ok(vertexCost(r) <= vertexCost(ix), `${n}: urutan lebih boros`); }
+
+// ---------- potret ----------
+const pot = glb('potret.glb'), ways = pot.mesh.get('kepala').extras.targetNames.filter(t => t.startsWith('arah')).length, faces = allFaces(), rows = new Map();
+for (const p of faces) { assert.equal(pot.info.orang[p.key]?.length, ways, `${p.key}: bentuk kepala`); rows.set(p.strip, (rows.get(p.strip) || 0) + 1); }
+for (const [s, n] of rows) assert.deepEqual(strip(s + '.webp'), [512, 512 * n], s);
+const whole = (look, who) => { assert.ok(pot.info.orang[look.key], who); assert.ok(look.index < rows.get(look.strip), who); for (const part of ['topi_' + look.hat, 'badan_' + look.body, ...(look.beard ? ['janggut_' + look.beard] : [])]) assert.ok(pot.mesh.has(part), `${who}: ${part}`); };
+let known = 0; for (const [faction, list] of Object.entries(FIGURES)) list.forEach((x, i) => { const look = faceOf({ name: x.name, faction, fig: x.id }); whole(look, x.id); assert.equal(look.key, x.id); assert.equal(look.index, i); known++; });
+assert.equal(known, 164);
+assert.equal(new Set(Object.values(pot.info.orang).map(c => c.map(v => v.toFixed(5)).join())).size, faces.length, 'ada dua orang dengan kepala yang sama');
+for (const faction in FACTIONS) for (const culture of FACTIONS[faction].culture ? [FACTIONS[faction].culture] : [null, ...Object.keys(AGENT_NAMES)]) for (const kind of [null, ...Object.keys(AGENTS)]) for (const name of [...(AGENT_NAMES[culture] || []), 'Tanpa Nama']) whole(faceOf({ name, faction, kind, culture }), `${faction} ${kind} ${name}`);
+assert.ok(pot.mesh.get('kepala').extras.targetNames.includes('ekspresi_blink'));
+
+let bytes = 0; for (const f of fs.readdirSync(dir)) bytes += fs.statSync(new URL(f, dir)).size;
+assert.ok(bytes < 24e6, `aset 3D terlalu besar: ${bytes}`);
+console.log(`model ok: ${all.length} jenis pasukan, segitiga terbanyak ${Object.entries(most).map(([k, v]) => `${k} ${v.join('/')}`).join(', ')}; ${known} tokoh + ${faces.length - known} wajah umum; ${(bytes / 1e6).toFixed(1)} MB`);

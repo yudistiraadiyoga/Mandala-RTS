@@ -13,7 +13,7 @@ const KIT = ['prajurit', 'kepala', 'gerak', 'wajah'], FACES = ['potret', 'lukisa
 if (bad) { console.error(`Tidak dikenal: ${bad}. Pilihan: ${all.join(', ')}`); process.exit(1); }
 const list = path.join(os.tmpdir(), 'mandala-wajah.json'); fs.writeFileSync(list, JSON.stringify(allFaces())); // siapa saja yang dilukis, dari game/src/data/portraits.js
 for (const name of want.length ? want : all) {
-  const r = spawnSync(blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python', `tools/blender/${name === 'peta' ? 'build_map' : KIT.includes(name) ? 'build_kit' : FACES.includes(name) ? 'build_faces' : 'build_soldiers'}.py`, '--', ...(name === 'peta' ? [] : [name]), 'game/assets/models', ...(FACES.includes(name) ? [list] : [])], { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(blender, ['--background', '--factory-startup', '--python-exit-code', '1', '--python', `tools/blender/${name === 'peta' ? 'build_map' : KIT.includes(name) ? 'build_kit' : FACES.includes(name) ? 'build_faces' : 'common'}.py`, '--', ...(name === 'peta' ? [] : [name]), 'game/assets/models', ...(FACES.includes(name) ? [list] : [])], { cwd: root, encoding: 'utf8' });
   if (r.error) { console.error(`Blender tidak bisa dijalankan (${blender}): ${r.error.message}`); process.exit(1); }
   console.log(r.stdout.split('\n').filter(l => l.startsWith('[')).join('\n'));
   if (r.status) { console.error(r.stdout.slice(-2000) + r.stderr); process.exit(r.status); }

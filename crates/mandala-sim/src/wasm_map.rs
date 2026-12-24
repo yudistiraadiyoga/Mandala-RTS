@@ -124,6 +124,7 @@ impl MapHandle {
 
     // ---------- gerak ----------
     /// `flags`: 1 musim Barat, 2 agen, 4 langkah stepa, 8 kebal lumpur, 16 kebal salju. `zones`: x, y, jari-jari per penjagaan.
+    /// `goal`: kosong, atau [x, y] tempat pencarian boleh berhenti.
     #[allow(clippy::too_many_arguments)]
     pub fn explore(
         &mut self,
@@ -135,6 +136,7 @@ impl MapHandle {
         gate: &[u8],
         road: &[f32],
         zones: &[f32],
+        goal: &[f32],
     ) -> Result<(), String> {
         let n = self.world.lands.len();
         if gate.len() != n || road.len() != n {
@@ -144,7 +146,15 @@ impl MapHandle {
         let mover =
             Mover { x, y, budget, west: on(1), agent: on(2), stride: on(4), sea, mud_proof: on(8), snow_proof: on(16) };
         let zones: Vec<Zone> = zones.chunks_exact(3).map(|z| Zone { x: z[0], y: z[1], r: z[2] }).collect();
-        self.paths.explore(&self.world.cells, &self.costs, &mover, gate, road, &zones);
+        self.paths.explore(
+            &self.world.cells,
+            &self.costs,
+            &mover,
+            gate,
+            road,
+            &zones,
+            goal.first_chunk().map(|g: &[f32; 2]| (g[0], g[1])),
+        );
         Ok(())
     }
     pub fn cost_at(&self, x: f32, y: f32) -> f32 {

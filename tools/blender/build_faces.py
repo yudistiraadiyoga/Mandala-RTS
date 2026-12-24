@@ -20,7 +20,7 @@ import poses
 import rig
 from armor_gen import rope
 from build_kit import bake
-from build_soldiers import check_open_face, head_at, log, mean_face, reset, save_strip
+from common import check_open_face, head_at, log, mean_face, reset, save_strip
 from kit_gen import GOLDC, WHITE, cap, disc, rings, turban
 from meshkit import Mesh, smooth
 from textures import BATIK, CLOTH, GOLD, HAIR, PLAIN, SILK

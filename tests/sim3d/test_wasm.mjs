@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const read = p => fs.readFileSync(new URL('../../' + p, import.meta.url));
-const { loadSim, SimBridge } = await import('../../game/src/render3d/bridge.js');
+const { loadSim, readEvents, SimBridge } = await import('../../game/src/render3d/bridge.js');
 const memory = await loadSim(read('game/wasm/mandala_sim_bg.wasm'));
 
 // 1. WebAssembly dan kode asli (cargo test) memberi hasil yang sama sampai bit terakhir
@@ -29,7 +29,7 @@ const t = b.sim.tick(); b.frame(10, cam, eye); assert.equal(b.sim.tick() - t, 4)
 
 // 4. Tingkat gore hanya tampilan: waktu mayat menghilang dan antrean kejadian yang tidak dibaca tidak mengubah laga
 {
-  const runs = [0, 6].map(secs => { const s = new SimBridge(memory, { seed: 9, units: 6 }); s.sim.set_corpse_secs(secs); let n = 0; for (let i = 0; i < 1600; i++) { s.sim.step(1); s.sim.write_frame(1); if (secs) { s.readEvents(); n += s.events.length; } } const r = [s.sim.hash(), n, s.sim.alive()]; s.dispose(); return r; });
+  const runs = [0, 6].map(secs => { const s = new SimBridge(memory, { seed: 9, units: 6 }); s.sim.set_corpse_secs(secs); let n = 0; for (let i = 0; i < 1600; i++) { s.sim.step(1); s.sim.write_frame(1); if (secs) { readEvents(s); n += s.events.length; } } const r = [s.sim.hash(), n, s.sim.alive()]; s.dispose(); return r; });
   assert.equal(runs[0][0], runs[1][0]); assert.ok(runs[1][1] > 100 && runs[1][2][1] < 600, 'laga harus menghasilkan kejadian dan korban');
 }
 assert.throws(() => new SimBridge(memory, { units: 0 }), /di luar batas/);

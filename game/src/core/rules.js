@@ -81,11 +81,11 @@ export function factionResources(s, f) {
 export function ownRes(s, f) { const out = new Set(); for (const p of ownedProvinces(s, f)) if (PROV[p].res) out.add(PROV[p].res); return out; }
 
 // ---------- Mandala ----------
+const FROM = {}; // jarak dari tiap ibu kota: petanya tidak berubah, jadi cukup dihitung sekali
 export function mandalaDistances(s, f) {
-  const c = C(s); const k = 'md:' + f;
-  if (c[k]) return c[k];
-  const cap = s.factions[f].capital; const d = {};
-  if (!cap) return (c[k] = d);
+  const cap = s.factions[f].capital; if (!cap) return {};
+  if (FROM[cap]) return FROM[cap];
+  const d = {};
   // Dijkstra with land cost 1, sea cost 2
   d[cap] = 0; const q = [[0, cap]];
   while (q.length) {
@@ -94,7 +94,7 @@ export function mandalaDistances(s, f) {
     for (const n of NB[p]) if (d[n] === undefined || dd + 1 < d[n]) { d[n] = dd + 1; q.push([dd + 1, n]); }
     for (const n of SEA[p]) if (d[n] === undefined || dd + 2 < d[n]) { d[n] = dd + 2; q.push([dd + 2, n]); }
   }
-  return (c[k] = d);
+  return (FROM[cap] = d);
 }
 export const RING_NAMES = [T("Inti"), T("Tengah"), T("Luar")];
 export function mandalaRing(s, f, pid) {
@@ -127,7 +127,7 @@ export function provinceOrder(s, pid) {
   const b = P.buildings;
   add(BUILDINGS.pemerintahan.name, b.pemerintahan || 0);
   if (b.ibadah && !idleNode(s, pid, 'ibadah')) add(BUILDINGS.ibadah.name, BUILDINGS.ibadah.order[b.ibadah - 1]);
-  if (Object.values(s.armies).some(a => a.prov === pid && a.faction === f)) add('Pasukan berjaga', 2);
+  if (cached(s, 'guarded', () => new Set(Object.values(s.armies).map(a => a.faction + '|' + a.prov))).has(f + '|' + pid)) add('Pasukan berjaga', 2);
   if (F.culture) add(P.culture === F.culture ? T("Budaya sama") : T("Budaya berbeda"), P.culture === F.culture ? 2 : -3);
   if (F.religion) add(P.religion === F.religion ? T("Kepercayaan sama") : T("Kepercayaan berbeda"), P.religion === F.religion ? 1 : -2);
   const tax = s.factions[f]?.tax;

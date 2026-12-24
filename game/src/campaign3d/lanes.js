@@ -11,7 +11,7 @@ export class Lanes {
     const pairs = MAP.sea.filter(([a, b]) => !PROV[a].wild && !PROV[b].wild).map(([a, b]) => [a, b, Math.hypot(PROV[a].ax - PROV[b].ax, PROV[a].ay - PROV[b].ay)]).filter(p => p[2] > 90).sort((a, b) => b[2] - a[2]), used = {};
     for (const [a, b] of pairs) {
       if (this.routes.length >= COUNT) break; if ((used[a] || 0) > 1 || (used[b] || 0) > 1) continue;
-      map.explore(PROV[a].ax, PROV[a].ay, MOVE.far, 0.5, 2, open, road, new Float32Array()); const t = map.trail(PROV[b].ax, PROV[b].ay, 10), run = []; let best = [];
+      map.explore(PROV[a].ax, PROV[a].ay, MOVE.far, 0.5, 2, open, road, new Float32Array(), new Float32Array([PROV[b].ax, PROV[b].ay])); const t = map.trail(PROV[b].ax, PROV[b].ay, 10), run = []; let best = [];
       for (let i = 0; i < t.length; i += 3) { if (map.at_sea(t[i], t[i + 1])) { run.push([t[i], t[i + 1]]); if (run.length > best.length) best = [...run]; } else run.length = 0; }
       if (best.length < 14) continue; used[a] = (used[a] || 0) + 1; used[b] = (used[b] || 0) + 1; const pts = best.slice(2, -2); let len = 0; const at = pts.map((p, i) => { if (i) len += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return len; });
       // Haluskan belokan grid.

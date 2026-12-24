@@ -40,7 +40,7 @@ const TEACHER = { islam: 'serban_putih', theravada: 'gundul', mahayana: 'gundul'
 
 export const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const roll = (id, k) => (hash(id + ':' + k) % 1000) / 1000;
-const placeOf = faction => { const F = FACTIONS[faction]; return { culture: DRESS_OF[faction] || F.culture, region: FACE_OF[faction] || FACE[F.culture], islam: F.religion === 'islam', religion: F.religion }; };
+const placeOf = (faction, home) => { const F = FACTIONS[faction], real = F.culture || home || 'nusantara'; return { real, culture: DRESS_OF[faction] || real, region: FACE_OF[faction] || FACE[real], islam: F.religion === 'islam', religion: F.religion }; };
 const robe = ({ culture, islam }) => culture === 'nusantara' && islam ? 'istana_melayu' : `istana_${culture}`;
 const crown = ({ culture, islam }) => islam && culture === 'nusantara' ? 'tengkolok' : islam && culture === 'india' ? 'serban_raja' : culture === 'india' && !islam ? RULER.india : RULER[culture];
 const hairy = { islam: [1, .8], india: [1, .3], tiongkok: [.7, .6], korea: [.7, .5], jepang: [.6, .3], stepa: [.8, .35], persia: [1, .7], nusantara: [.8, .25], tenggara: [.5, .1] };
@@ -67,10 +67,11 @@ function common(culture, i) {
 export function allFaces() { return [...Object.entries(FIGURES).flatMap(([f, l]) => l.map(x => figure(f, x))), ...Object.keys(FACE).flatMap(c => Array.from({ length: MEN + LADIES }, (_, i) => common(c, i)))]; }
 
 const byId = new Map(); for (const [f, l] of Object.entries(FIGURES)) l.forEach((x, index) => byId.set(x.id, () => ({ ...figure(f, x), index })));
+// `culture` hanya perlu untuk pemberontak, yang kerajaannya tidak punya budaya sendiri.
 // Rupa siapa pun di layar: { key, strip, index, hat, body, beard }; `index` = urutan wajahnya di berkas strip. `kind` = jenis agen, atau kosong untuk panglima.
-export function faceOf({ name, faction, fig = null, kind = null }) {
+export function faceOf({ name, faction, fig = null, kind = null, culture: home = null }) {
   if (fig && byId.has(fig)) return byId.get(fig)();
-  const place = placeOf(faction), { culture } = place, real = FACTIONS[faction].culture, woman = WOMEN.has(name), h = hash(name), index = woman ? MEN + h % LADIES : h % MEN, look = common(real, index), out = { ...look, index, beard: beardShape(look.face, culture) };
+  const place = placeOf(faction, home), { culture, real } = place, woman = WOMEN.has(name), h = hash(name), index = woman ? MEN + h % LADIES : h % MEN, look = common(real, index), out = { ...look, index, beard: beardShape(look.face, culture) };
   if (woman) return { ...out, hat: WOMAN[culture], body: GOWN[culture] };
   if (!kind) return { ...out, hat: GENERAL[culture], body: `zirah_${culture}` };
   if (kind === 'pemuka') { const hat = TEACHER[place.religion] || COURTIER[culture]; return { ...out, hat, body: hat === 'gundul' ? 'rahib' : robe(place) }; }

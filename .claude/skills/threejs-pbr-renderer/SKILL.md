@@ -16,7 +16,7 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 ## File Kunci Proyek
 
 - `game/src/render3d/bridge.js`: memori simulasi. `game/src/render3d/crowd.js`: kelas `Crowd`, prajurit instanced.
-- `game/src/render3d/vat.js`: `bakeVat()`, `useVat()`. `game/src/render3d/stage.js`: `createStage()`, matahari, tanah, kabut.
+- `game/src/render3d/kit.js`: merakit potongan. `game/src/render3d/skin.js`: gerak bertulang di GPU. `game/src/battle3d/`: medan, kota, dan kamera pertempuran. `game/src/render3d/stage.js`: `createStage()`, matahari, tanah, kabut.
 - `game/src/render3d/main.js`: kamera, parameter alamat, HUD. `game/src/render3d/bench.js`: tiga adegan ukur.
 - `tools/bench-3d.mjs`: menjalankan tolok ukur di Chrome dan GPU asli.
 - `scripts/vendor-three.mjs`: berkas Three.js yang dikirim ke pemain.
@@ -27,7 +27,7 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 - GPU acuan adalah AMD FirePro M4150 1 GB dan Intel HD 5500. Biaya terbesarnya mewarnai piksel: material PBR penuh pada bidang seluas layar memakan 7–8 ms.
 - Pembuangan dan pemilihan LOD dilakukan Rust. `frustumCulled` pada mesh prajurit harus `false`.
 - PBR penuh hanya untuk potret. LOD0 memakai kilap ringan yang mengikuti kekasaran dan logam bahan; LOD1, LOD2, dan tanah memakai pencahayaan difus. Tanah digambar terakhir (`renderOrder`).
-- Material bayangan (`customDepthMaterial`) juga harus membaca VAT. Bila lupa, bayangan prajurit diam.
+- Material bayangan (`customDepthMaterial`) juga harus membaca tekstur gerak. Bila lupa, bayangan prajurit diam.
 - Tidak ada bundler. Modul tambahan dari `three/addons` harus ditambahkan ke `scripts/vendor-three.mjs` dan import map di `game/3d.html`.
 - Three.js dikunci ke satu versi di `package.json`. API-nya berubah antarversi; baca panduan migrasi sebelum menaikkan.
 

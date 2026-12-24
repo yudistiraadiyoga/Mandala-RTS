@@ -4,6 +4,7 @@ use super::*;
 use crate::render_buf::{Cast, LodLimits, RenderBuf};
 
 /// [prajurit, pihak, himpunan, perisai, mata senjata, peluru, meriam]
+#[allow(clippy::too_many_arguments)] // urutannya sama dengan baris yang dibuat
 fn row(
     men: usize,
     side: usize,

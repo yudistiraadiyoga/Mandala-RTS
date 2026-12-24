@@ -325,22 +325,23 @@ async function aiMilitary(s, f, rng, hooks) {
     if (R.siegeOf(s, army.prov)?.by === f && G.inCity(s, army, army.prov) && await aiSiege(s, f, army, boldness, hooks)) continue;
     const full = army.units.reduce((t, u) => t + UNITS[u.t].men, 0);
     const cur = army.units.reduce((t, u) => t + u.men, 0);
-    const view = s.geo ? G.survey(s, army) : null, reach = view ? view.cities : M.reachable(s, army);
     const P = s.provinces[army.prov];
-    // weak army: go home to replenish
-    if (cur < full * 0.45 && wars.length) {
-      if (P.owner !== f) {
-        const home = Object.keys(reach).filter(p => s.provinces[p].owner === f && !reach[p].hostile && !R.siegeOf(s, p)).sort((a, b) => reach[b].left - reach[a].left)[0];
-        if (home) M.moveArmyTo(s, army, home); else if (view) homeward(s, army);
-      } else if (view && !army.at) homeward(s, army);
-      continue;
-    }
     if (!wars.length) {
-      if (view && !army.at) homeward(s, army);
+      if (s.geo && !army.at) homeward(s, army);
       else if (P.owner !== f && !R.friendly(s, f, P.owner)) {
         const path = graphPath(s, f, army.prov, p => s.provinces[p].owner === f);
         if (path) await advanceAlong(s, army, path, hooks, power, boldness);
       }
+      continue;
+    }
+    // looking around costs time, so only armies at war do it
+    const view = s.geo ? G.survey(s, army) : null, reach = view ? view.cities : M.reachable(s, army);
+    // weak army: go home to replenish
+    if (cur < full * 0.45) {
+      if (P.owner !== f) {
+        const home = Object.keys(reach).filter(p => s.provinces[p].owner === f && !reach[p].hostile && !R.siegeOf(s, p)).sort((a, b) => reach[b].left - reach[a].left)[0];
+        if (home) M.moveArmyTo(s, army, home); else if (view) homeward(s, army);
+      } else if (view && !army.at) homeward(s, army);
       continue;
     }
     // 1) defend threatened own provinces nearby

@@ -621,7 +621,7 @@ export class CampaignUI {
     const G = GENERAL_UNIT[R.armyCulture(a)];
     const stars = Math.floor(a.general.stars || 0);
     p.append(el('div', { class: 'ap-head', style: { '--c': F.color } },
-      portrait({ name: a.general.name, faction: a.faction, fig: a.general.fig }, { size: 64 }),
+      portrait({ name: a.general.name, faction: a.faction, fig: a.general.fig, culture: R.armyCulture(a) }, { size: 64 }),
       el('span', { class: 'gname' }, a.general.name), stars ? el('span', { class: 'stars', title: T('{0} bintang', stars), html: uiIcon('star', 14).repeat(Math.min(5, stars)) }) : null,
       figOfArmy(a) ? el('span', { class: 'fig-badge', title: L(figOfArmy(a).bio) || '' }, T('Tokoh sejarah')) : null,
       el('span', { class: 'meta' }, T("{0}, {1}/{2} unit, {3} prajurit", F.name, a.units.length, R.MAX_UNITS, fmt(total))),

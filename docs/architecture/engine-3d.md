@@ -10,17 +10,20 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | --- | --- |
 | `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
 | `crates/mandala-sim/src/combat/` | `duel` (jam dan keadaan duel), `fight` (pasangan, dadu, akibat), `army` (unit, taktik, kabur), `formulas`, `morale`, `events` (kejadian gore), `setup` (angka dari JavaScript) |
+| `crates/mandala-sim/src/theatre/` | Panggung pertempuran resmi: `fight` (memasangkan duel), `fly` (tubuh terlempar), `missiles` (panah, peluru, bola meriam), `cast` (menulis array gambar) |
 | `crates/mandala-sim/src/campaign_sim/` | `terrain` dan `noise` (daratan), `movement` (AP, Zone of Control), `roads`, `sites`, `fog`, `textures`, `rules` (populasi, pengepungan, diplomasi, politik). Pintunya `wasm_map.rs` |
 | `game/src/campaign3d/` | `engine.js` (memuat Rust), `view3d.js` (pengganti `MapView`), `land.js` dan `ground.js` (daratan), `trees.js`, `town.js`, `pieces.js` (miniatur), `air.js`, `lanes.js` |
-| `game/src/render3d/` | `bridge.js` (memori WASM), `soldier.js` (memuat `.glb`), `vat.js`, `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `pacer.js` (penjaga kelancaran), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
+| `game/src/render3d/` | `bridge.js` dan `theatre.js` (memori WASM), `kit.js` (merakit pasukan), `skin.js` (gerak di GPU), `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `pacer.js` (penjaga kelancaran), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
+| `game/src/battle3d/` | Pertempuran dari kampanye: `load.js`, `scene3d.js`, `view3d.js` (kamera dan perintah), `land.js`, `grass.js`, `things.js` (pohon, rumah, tembok, alat kepung), `puffs.js` (asap, debu, api) |
+| `game/src/data/look3d.js`, `portraits.js` | Resep bentuk 158 unit dan rupa 164 tokoh. Dibaca game, tes, dan Blender |
 | `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
-| `tools/blender/` | `face_gen.py` (wajah), `armor_gen.py` (badan, zirah, senjata), `rig.py` (tulang, gerak), `textures.py`, `figures3d.py` (tokoh), `build_soldiers.py` (ekspor) |
+| `tools/blender/` | `build_kit.py` (pasukan), `build_faces.py` (potret), `build_map.py` (peta), `common.py`; `face_gen.py`, `armor_gen.py`, `kit_gen.py` (bentuk), `rig.py`, `poses.py` (gerak), `textures.py`, `glb.py` (penulis `.glb` ringkas) |
 | `tests/sim3d/` | Tes hasil WebAssembly dan jembatan di Node |
 | `game/wasm/`, `game/vendor/` | Hasil build, tidak masuk Git |
 
 ## Kontrak data per frame
 
-`SimBridge.frame()` menulis kamera ke memori WASM, menjalankan langkah simulasi yang tertunda, lalu memanggil `write_frame`. Rust membuang prajurit di luar pandangan, membagi sisanya ke enam kelompok (jenis model × 3 LOD), dan menulis array rapat. `InstancedMesh` memakai view ke array itu, jadi tidak ada salinan di CPU. Pengiriman ke GPU tetap terjadi, hanya sepanjang jumlah yang terlihat.
+`SimBridge.frame()` menulis kamera ke memori WASM, menjalankan langkah simulasi yang tertunda, lalu memanggil `write_frame`. Rust membuang prajurit di luar pandangan, membagi sisanya ke kelompok (jenis model × 3 LOD), dan menulis array rapat. `InstancedMesh` memakai view ke array itu, jadi tidak ada salinan di CPU. Pengiriman ke GPU tetap terjadi, hanya sepanjang jumlah yang terlihat.
 
 | Array | Isi per prajurit |
 | --- | --- |
@@ -35,14 +38,25 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 - Mayat tetap ditulis di array yang sama dengan prajurit hidup, dengan LOD yang lebih cepat turun.
 - Prajurit di luar pandangan juga tidak membuat bayangan. Batas buangnya dilonggarkan 1,4 m.
 
-## Laga
+## Laga uji
+
+Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan aturan versi Rust. Pertempuran di dalam game memakai panggung di bagian berikutnya.
 
 - **Angka unit berasal dari JavaScript.** `game/src/battle/setup3d.js` mengirim angka unit, taktik, moral, dan kelelahan dari `game/src/data/` ke Rust, jadi tidak ada tabel kedua. `npm run setup:3d` menulis contohnya untuk tes Rust.
 - **Rumus dibandingkan otomatis.** `test_combat3d.mjs` menghitung 6.000 contoh acak rumus dan moral di Rust dan JavaScript, lalu membandingkan lama laga, pemenang, dan sisa pasukan pada lima pasangan unit.
 - **Duel:** hasil pukulan dilempar dulu, baru geraknya dipilih. Kedua prajurit berdiri 2,1 m dan memakai jam yang sama; senjata menyentuh sasaran pada fase 0,41. Angka itu ada di `duel.rs` dan `rig.py`, dan skrip Blender berhenti bila ujung senjata meleset lebih dari 7 cm.
 - **Gore hanya tampilan.** Sidik jari laga sama pada tingkat Off, Sedang, dan Penuh. Noda tanah dicap ke satu tekstur 2048×1024, jadi biayanya tetap berapa pun jumlahnya. Tetes darah dan benda lepas memakai cincin berukuran tetap.
 - **Mencoba laga:** `3d.html?units=20&men=100,100&taktik=supit,samurai&gore=penuh&laju=0.25`. Taktik Majapahit: `supit`, `garuda`, `tulughma`; Ashikaga: `samurai`, `tulughma`.
-- **Belum ada di 3D:** panglima, kavaleri, pemanah, gajah, dan meriam (Slice 5). Karena itu bonus Tulughma dan bonus penuh Garuda belum bisa tercapai; gerak barisannya sudah.
+
+## Pertempuran di dalam game
+
+- **Aturan resmi tetap `battle/sim.js`.** Panggung Rust menerima letak dan keadaan tiap prajurit 20 kali per detik, lalu mengatur cara semuanya terlihat: duel berpasangan, panah terbang dan tertancap, tubuh terlempar, dan mayat. Hasil laga sama dengan atau tanpa gambar 3D, dan jumlah yang masih berdiri di gambar sama dengan aturan di setiap langkah (`test_theatre.mjs`).
+- **Jenis pasukan dirakit saat laga dibuka.** `kit.js` hanya membangun jenis yang ikut bertempur, dari badan, kepala, topi, perisai, senjata, dan tunggangan.
+- **17 himpunan gerak × 12 klip** ada di satu tekstur 3×4 per tulang (`gerak.bin`, 1,5 MB), jadi unit baru tidak menambah memori gerak.
+- **Pilihan pemain:** Pengaturan, "Pertempuran" 3D atau 2.5D. Bila WebGL2 gagal, game kembali ke 2.5D.
+- **Mencoba:** `3d.html?laga=dataran` atau `?laga=kota`, dengan `&unit=17&a=nusantara&b=tiongkok&seed=5`. Mengukur: `node tools/bench-3d.mjs --laga dataran`.
+- **Uji beban:** `npm run stress -- majapahit 300` menjalankan AI lawan AI di peta kontinu, memeriksa keadaan kampanye setiap giliran, memainkan sebagian pertempuran di panggung, dan memastikan simpanan di tengah jalan berakhir di dunia yang sama.
+- **Belum ada:** pertempuran laut. Tubuh yang jatuh memakai klip gerak; hanya yang terlempar kuda, gajah, atau meriam yang dihitung fisikanya.
 
 ## Peta kampanye
 
@@ -53,20 +67,25 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 - **Mengukur:** `node tools/bench-3d.mjs --peta`. Hasil 2026-12-24 di FirePro M4150, 1902×984: keenam sudut uji 59,7–60,1 FPS, GPU 5,4–8,1 ms.
 - **Tes antarmuka:** `python tests/ui/ui_peta3d.py`.
 
-## Model prajurit
+## Model
 
-`npm run build:models` menjalankan Blender tanpa layar. Tiap faksi menghasilkan dua `.glb`:
+`npm run build:models` menjalankan Blender tanpa layar. Satu nama atau lebih membangun sebagian saja: `npm run build:models -- potret lukisan`.
 
-| Berkas | Isi |
-| --- | --- |
-| `<faksi>.glb` | Rig 18 tulang, 12 klip 16 frame (`idle`, `walk`, `run`, `guard`, `attack`, `parry`, `block`, `dodge`, `hurt`, `finish`, `die_back`, `die_front`; urutannya sama dengan `Clip` di Rust), mesh `LOD0_kepala`, `LOD0_badan`, `LOD1`, `LOD2` |
-| `<faksi>-potret.glb` | Kepala lebih halus, jubah, zirah, dan penutup kepala untuk potret |
+| Nama | Berkas | Isi |
+| --- | --- | --- |
+| `bahan` | `bahan-*.webp` | Tekstur bahan bersama |
+| `prajurit` | `prajurit.glb` | Badan, topi, perisai, senjata, kuda, gajah, dan mesin perang delapan budaya, masing-masing tiga LOD |
+| `kepala`, `wajah` | `kepala.glb`, `wajah-<kawasan>.webp` | 16 wajah untuk tiap dari enam kawasan, dengan empat ekspresi |
+| `gerak` | `gerak.bin` | Matriks tulang semua himpunan gerak |
+| `potret` | `potret.glb` | Kepala halus 164 tokoh dan 88 wajah umum, topi istana, jubah, zirah, dan janggut |
+| `lukisan` | `potret-<kerajaan>.webp`, `potret-umum-<budaya>.webp` | Lukisan wajah 512 px |
+| `peta` | `peta.glb`, `peta-wajah.webp` | Bangunan, kapal, pohon, dan miniatur kampanye |
 
-- **Wajah:** `LOD0_kepala` memuat 16 blendshape wajah dan empat ekspresi. Prajurit memilih wajahnya dari `look.y`. Tekstur wajahnya satu lapis per orang.
-- **VAT dibuat saat memuat,** dari rig di `.glb`, bukan disimpan sebagai berkas. Berkasnya lebih kecil, dan urutan titik boleh berubah saat ekspor. Kepala LOD0 tidak masuk VAT: titiknya dibaca dari tekstur wajah, lalu digerakkan matriks tulang kepala.
+- **Wajah prajurit:** `kepala_0` memuat semua wajah sebagai blendshape. Prajurit memilih wajahnya dari `look.y`; tekstur wajahnya satu lapis per orang. Titik kepala dibaca dari tekstur wajah, lalu digerakkan tulang kepala.
+- **Potret:** 252 bentuk kepala disimpan sebagai campuran 39 arah, dengan selisih paling besar 0,5 mm. Semua potret memakai satu renderer kecil dan 28 tempat lukisan yang dipakai bergantian.
 - **`_BAHAN`:** satu angka per titik. Bagian bulat adalah lapis bahan (-1 = kulit), pecahannya bobot warna faksi × 0,9.
-- **Pemeriksaan otomatis:** skrip Blender berhenti bila segitiga melebihi anggaran, atau bila helm menutup mata, hidung, atau mulut dari depan atau dari 45 derajat. `test_models.mjs` memeriksa hasilnya tanpa Blender.
-- **Melihat model:** `3d.html?jajar=8`, dengan `klip=0..11`, `fase=0..1`, `lod=0..2`, `darah=0..1`, `lepas=` (bit bagian), dan `putar=` (radian). Tiap baris memakai ekspresi berbeda.
+- **Pemeriksaan otomatis:** skrip Blender berhenti bila segitiga melebihi anggaran, atau bila helm menutup mata, hidung, atau mulut dari depan atau dari 45 derajat. `test_models.mjs` memeriksa hasilnya tanpa Blender, termasuk potongan untuk semua 158 unit dan rupa semua tokoh.
+- **Melihat model:** `3d.html?jajar=8` (dengan `klip=0..11`, `fase=0..1`, `lod=0..2`, `darah=0..1`, `lepas=`, `putar=`), `3d.html?unit=jpn,nus&lebar=8` untuk satu orang per unit, dan `3d.html?potret=semua`.
 
 Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi tetap 0,05 detik; tampilan menginterpolasi di antaranya.
 
@@ -75,9 +94,9 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 | Hal | Batas |
 | --- | --- |
 | Segitiga per frame, termasuk bayangan | 1,5 juta |
-| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 7.000 segitiga |
-| LOD1 (di bawah 55 m) | 500 prajurit, 1.000 segitiga |
-| LOD2 | sisanya, 140 segitiga |
+| LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 7.000 segitiga; penunggang kuda 10.000 |
+| LOD1 (di bawah 55 m) | 500 prajurit, 1.000 segitiga; penunggang kuda 2.000 |
+| LOD2 | sisanya, 200 segitiga; penunggang kuda 650 |
 | Waktu GPU | 12 ms, supaya tersisa ruang saat laptop panas |
 | Panggilan gambar prajurit | 1 per LOD per jenis model, ditambah bayangan |
 | Simulasi per langkah + tulis frame | 6 ms |
@@ -95,7 +114,7 @@ Yang terbukti paling berpengaruh di GPU acuan:
 - `scene.environment` tidak dipakai di medan perang: material Lambert pada tanah dan LOD jauh ikut menghitungnya.
 - Bayangan membaca dua contoh per piksel, bukan lima bawaan Three.js.
 - Bayangan memakai model satu LOD lebih sederhana.
-- LOD2 dan bayangan membaca satu frame VAT, tanpa penghalusan.
+- LOD2 dan bayangan membaca satu frame gerak, tanpa penghalusan.
 
 Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23). Diukur tepat setelah Slice 1, saat Blender dari proyek lain juga berjalan:
 

@@ -466,6 +466,3 @@ def robe(culture, hat, female=False):
             limb(m, k, ('arm', 'fore', 'hand'), [(.30, .058, .061), (.38, .064, .067), (.48, .056, .059)], 14, layer=GOLD, color=GOLDC, uv_scale=(4, .5))
     headgear(m, hat, 0)
     return m
-
-
-MODELS = {'majapahit': dict(region='nusantara', culture='nusantara', body=bhayangkara, pose=rig.spear_shield, blade=(1.45, 1.56)), 'ashikaga': dict(region='asia_timur', culture='jepang', body=samurai, pose=rig.polearm, blade=(1.10, 1.55))}

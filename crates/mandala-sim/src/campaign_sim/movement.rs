@@ -3,8 +3,6 @@
 
 use super::terrain::{CELL, Terrain};
 use super::{Land, NO_PROV};
-use std::cmp::Reverse;
-use std::collections::BinaryHeap;
 
 pub const STEP: f32 = CELL * 2.0;
 pub const UNIT: f32 = 16.0;
@@ -102,7 +100,8 @@ pub struct Paths {
     from: Vec<u32>,
     zone: Vec<u64>,
     touched: Vec<u32>,
-    heap: BinaryHeap<Reverse<(u32, u32)>>,
+    /// Antrean per biaya: petak yang biayanya `d` ada di `queue[d]`.
+    queue: Vec<Vec<u32>>,
     zones: Vec<Zone>,
     start: u32,
     sx: f32,
@@ -249,7 +248,7 @@ impl Paths {
             from: vec![NONE; n],
             zone: vec![0; n],
             touched: Vec::with_capacity(40_000),
-            heap: BinaryHeap::with_capacity(8_000),
+            queue: vec![],
             zones: vec![],
             start: 0,
             sx: 0.0,
@@ -258,15 +257,24 @@ impl Paths {
     }
 
     /// Hitung biaya ke semua petak yang terjangkau. `gate` per provinsi: 0 tertutup, 1 boleh lewat, 2 musuh.
-    /// `road` per provinsi: pengali biaya di jalan.
-    pub fn explore(&mut self, c: &Cells, k: &Costs, m: &Mover, gate: &[u8], road: &[f32], zones: &[Zone]) {
+    /// `road` per provinsi: pengali biaya di jalan. `goal`: berhenti begitu titik ini tercapai; jejaknya sudah pasti.
+    #[allow(clippy::too_many_arguments)]
+    pub fn explore(
+        &mut self,
+        c: &Cells,
+        k: &Costs,
+        m: &Mover,
+        gate: &[u8],
+        road: &[f32],
+        zones: &[Zone],
+        goal: Option<(f32, f32)>,
+    ) {
         for &i in &self.touched {
             self.cost[i as usize] = NONE;
             self.from[i as usize] = NONE;
             self.zone[i as usize] = 0;
         }
         self.touched.clear();
-        self.heap.clear();
         self.zones.clear();
         (self.sx, self.sy) = (m.x, m.y);
         let far = m.budget / (k.per_unit * k.sea.min(0.4) * 0.5);
@@ -298,8 +306,13 @@ impl Paths {
         self.start = start as u32;
         self.cost[start] = 0;
         self.touched.push(start as u32);
-        self.heap.push(Reverse((0, start as u32)));
         let budget = (m.budget * UNIT) as u32;
+        let goal = goal.map(|(x, y)| c.index(x, y));
+        self.queue.iter_mut().for_each(Vec::clear);
+        if self.queue.len() <= budget as usize {
+            self.queue.resize_with(budget as usize + 1, Vec::new);
+        }
+        self.queue[0].push(start as u32);
         // Yang sudah berdiri di negeri tertutup (izin lewatnya dicabut) boleh berjalan keluar.
         let home = c.prov[start];
         let open = |i: usize| m.agent || c.prov[i] == NO_PROV || gate[c.prov[i] as usize] != 0 || c.prov[i] == home;
@@ -332,10 +345,27 @@ impl Paths {
             }
             v
         };
-        while let Some(Reverse((d, i))) = self.heap.pop() {
+        // Setiap langkah berbiaya paling sedikit 1, jadi isi `queue[d]` sudah lengkap saat gilirannya tiba.
+        let mut line: Vec<u32> = vec![];
+        let mut d = 0;
+        loop {
+            let Some(i) = line.pop() else {
+                while d <= budget && self.queue[d as usize].is_empty() {
+                    d += 1;
+                }
+                if d > budget {
+                    break;
+                }
+                core::mem::swap(&mut line, &mut self.queue[d as usize]);
+                line.sort_unstable_by(|a, b| b.cmp(a)); // nomor petak terkecil lebih dulu, supaya yang seri selalu sama
+                continue;
+            };
             let i = i as usize;
             if d > self.cost[i] {
                 continue;
+            }
+            if goal == Some(i) {
+                break;
             }
             // Di dalam penjagaan musuh orang hanya bisa mendekat ke penjaganya (untuk menyerang), tidak bisa lewat.
             let mut held = 0u64;
@@ -352,9 +382,12 @@ impl Paths {
             }
             let dry = c.is(i, bit::LAND);
             let here = factor(i);
-            let (cost, from, touched, heap, posts) =
-                (&mut self.cost, &mut self.from, &mut self.touched, &mut self.heap, &self.zones);
+            let (cost, from, touched, queue, posts) =
+                (&mut self.cost, &mut self.from, &mut self.touched, &mut self.queue, &self.zones);
             c.around(i, |j, straight| {
+                if cost[j] <= d + 1 {
+                    return; // langkah termurah pun tidak bisa memperbaikinya
+                }
                 let wet = c.is(j, bit::LAND);
                 if !(if wet { c.walkable(j) } else { c.sailable(j) }) || !open(j) {
                     return;
@@ -405,7 +438,7 @@ impl Paths {
                     }
                     cost[j] = nd;
                     from[j] = i as u32;
-                    heap.push(Reverse((nd, j as u32)));
+                    queue[nd as usize].push(j as u32);
                 }
             });
         }
@@ -513,7 +546,7 @@ mod tests {
     }
     fn cost(c: &Cells, m: &Mover, gate: u8, zones: &[Zone], col: usize, row: usize) -> f32 {
         let mut p = Paths::new(c);
-        p.explore(c, &K, m, &[gate], &[1.0], zones);
+        p.explore(c, &K, m, &[gate], &[1.0], zones, None);
         let (x, y) = at(col, row);
         p.cost_at(c, x, y)
     }
@@ -543,6 +576,21 @@ mod tests {
         assert!(around < 0.0 || around > straight * 1.5, "{around}");
     }
 
+    /// Berhenti di tujuan menghemat waktu, tetapi jejaknya harus sama persis dengan pencarian penuh.
+    #[test]
+    fn berhenti_di_tujuan_tidak_mengubah_jejak() {
+        let c = field();
+        let m = walker(10, 10, 500.0);
+        let (mut whole, mut short) = (Paths::new(&c), Paths::new(&c));
+        whole.explore(&c, &K, &m, &[1], &[1.0], &[], None);
+        for to in [(30, 10), (3, 2), (35, 18), (12, 11)] {
+            let i = c.index(at(to.0, to.1).0, at(to.0, to.1).1);
+            short.explore(&c, &K, &m, &[1], &[1.0], &[], Some(at(to.0, to.1)));
+            assert!(whole.trail(&c, i).len() > 1);
+            assert_eq!(whole.trail(&c, i), short.trail(&c, i));
+        }
+    }
+
     #[test]
     fn laut_angin_dan_negeri_tertutup() {
         let c = field();
@@ -559,9 +607,9 @@ mod tests {
         let mut p = Paths::new(&two);
         let m = walker(10, 5, 200.0);
         let (x, y) = at(15, 5);
-        p.explore(&two, &K, &m, &[1, 0], &[1.0, 1.0], &[]);
+        p.explore(&two, &K, &m, &[1, 0], &[1.0, 1.0], &[], None);
         assert_eq!(p.cost_at(&two, x, y), -1.0);
-        p.explore(&two, &K, &m, &[1, 2], &[1.0, 1.0], &[]);
+        p.explore(&two, &K, &m, &[1, 2], &[1.0, 1.0], &[], None);
         assert_eq!(p.cost_at(&two, x, y), 25.0);
         let near = p.nearest(&two, x, y, 1.0).unwrap();
         let trail = p.trail(&two, near);

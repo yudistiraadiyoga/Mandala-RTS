@@ -74,11 +74,11 @@ export const zones = (s, f) => R.cached(s, 'zoc:' + f, () => {
   for (const p of PROV_IDS) { const o = s.provinces[p].owner; if (R.atWar(s, f, o) && R.garrisonUnits(s, p).length) out.push({ x: PROV[p].ax, y: PROV[p].ay, r: ZOC.city, city: p, faction: o }); }
   return out;
 });
-export function explore(s, u, budget, agent = false) {
+export function explore(s, u, budget, agent = false, until = NO_ZONES) {
   const f = u.faction, cul = FACTIONS[f]?.culture, horse = agent ? 0 : u.units.filter(x => UNITS[x.t]?.mount === 'horse').length / Math.max(1, u.units.length);
   const flags = (s.turn % 2 ? 1 : 0) | (agent ? 2 : 0) | (R.fmod(f, 'steppeStride') && horse >= 0.6 ? 4 : 0) | (MOVE.mudProof.includes(cul) ? 8 : 0) | (MOVE.snowProof.includes(cul) ? 16 : 0);
   const sea = agent ? 1 : 3 / (1 + R.seaRange(s, f, u.prov, u)) * (f !== 'rebels' && R.hasTech(s, f, 'armada') ? MOVE.armada : 1);
-  engine.explore(u.x, u.y, budget, sea, flags, gates(s, f), roads(s), agent ? NO_ZONES : R.cached(s, 'zocf:' + f, () => Float32Array.from(zones(s, f).flatMap(z => [z.x, z.y, z.r]))));
+  engine.explore(u.x, u.y, budget, sea, flags, gates(s, f), roads(s), agent ? NO_ZONES : R.cached(s, 'zocf:' + f, () => Float32Array.from(zones(s, f).flatMap(z => [z.x, z.y, z.r]))), until);
 }
 const NO_ZONES = new Float32Array();
 const shutIn = (s, a) => { const sg = a.at && R.siegeOf(s, a.at); return sg && sg.by !== a.faction && R.atWar(s, a.faction, sg.by); };
@@ -102,8 +102,8 @@ export function advance(s, a, goal, agent = false) {
   const to = goal.city ? { x: PROV[goal.city].ax, y: PROV[goal.city].ay } : foe || node || goal, o = goal.city && s.provinces[goal.city].owner;
   const fight = !agent && (foe || goal.city && (R.atWar(s, f, o) && o !== f || Object.values(s.armies).some(e => inCity(s, e, goal.city) && R.atWar(s, f, e.faction))));
   const slack = fight || node ? 7 : goal.city ? 4 : 6;
-  explore(s, a, ap, agent); let t = engine.trail(to.x, to.y, slack);
-  if (!t.length) { explore(s, a, MOVE.far, agent); t = engine.trail(to.x, to.y, slack); }
+  const spot = new Float32Array([to.x, to.y]); explore(s, a, ap, agent, spot); let t = engine.trail(to.x, to.y, slack);
+  if (!t.length) { explore(s, a, MOVE.far, agent, spot); t = engine.trail(to.x, to.y, slack); }
   if (!t.length) return { error: T("Tidak bisa ke sana") };
   const stop = fight ? (goal.city ? ZOC.city_reach + 2 : 8) : 0, path = []; let cost = 0, contact = false;
   for (let i = 0; i < t.length; i += 3) {
@@ -152,7 +152,8 @@ const eyes = (s, f) => R.cached(s, 'eyexy:' + f, () => {
 });
 export const sights = eyes;
 export function seesPoint(s, f, x, y, share = 1) { for (const [ex, ey, r] of eyes(s, f)) if ((ex - x) ** 2 + (ey - y) ** 2 < (r * share) ** 2) return true; return false; }
-export const knows = (s, f, p) => R.friendly(s, f, s.provinces[p].owner) || seesPoint(s, f, PROV[p].ax, PROV[p].ay) || [...Object.values(s.armies), ...Object.values(s.agents || {})].some(u => u.faction === f && u.prov === p);
+const stood = (s, f) => R.cached(s, 'stood:' + f, () => new Set([...Object.values(s.armies), ...Object.values(s.agents || {})].filter(u => u.faction === f).map(u => u.prov)));
+export const knows = (s, f, p) => R.friendly(s, f, s.provinces[p].owner) || stood(s, f).has(p) || seesPoint(s, f, PROV[p].ax, PROV[p].ay);
 // Kenangan pemain: provinsi dan tempat yang pernah dilihat tetap terbuka di peta, walau sekarang tidak terpantau.
 export function remember(s) {
   const K = s.known ||= { prov: {}, at: {} }, f = s.player; for (const p of PROV_IDS) if (!K.prov[p] && knows(s, f, p)) K.prov[p] = 1;

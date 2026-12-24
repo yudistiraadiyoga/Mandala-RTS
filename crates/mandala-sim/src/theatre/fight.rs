@@ -350,8 +350,7 @@ impl Theatre {
     fn nearest(&self, unit: usize, x: f32, z: f32, max: f32, ok: impl Fn(&Body) -> bool) -> Option<usize> {
         let t = &self.troops[unit];
         let mut best = (usize::MAX, max * max);
-        for i in t.first..t.first + t.men {
-            let b = &self.bodies[i];
+        for (i, b) in self.bodies.iter().enumerate().skip(t.first).take(t.men) {
             let d = (b.x - x).powi(2) + (b.z - z).powi(2);
             if b.act < Act::Fly && d < best.1 && ok(b) {
                 best = (i, d);

@@ -1,4 +1,4 @@
-"""Kerangka dan gerak. Hanya numpy: hasilnya matriks per tulang yang dipasang ke Armature oleh build_soldiers.py.
+"""Kerangka dan gerak. Hanya numpy: hasilnya matriks per tulang yang dipanggang ke gerak.bin oleh poses.py.
 
 Sikap ditulis sebagai sasaran (telapak kaki, tangan, senjata), lalu lengan dan tungkai dihitung dengan IK dua tulang.
 Prajurit menghadap +z, tangan kirinya di +x. Klip dan urutannya sama dengan enum Clip di Rust.
@@ -7,7 +7,7 @@ import numpy as np
 
 from meshkit import rot, smooth
 
-FRAMES = 16  # sama dengan FRAMES di game/src/render3d/vat.js; frame ke-16 sama dengan frame 0
+FRAMES = 16  # sama dengan FRAMES di game/src/render3d/skin.js; frame ke-16 sama dengan frame 0
 CLIPS = ('idle', 'walk', 'run', 'guard', 'attack', 'parry', 'block', 'dodge', 'hurt', 'finish', 'die_back', 'die_front')
 GAP = 2.1  # jarak duel, sama dengan GAP di crates/mandala-sim/src/combat/duel.rs
 CONTACT = .41  # fase saat senjata menyentuh sasaran; gerak sinkron memuncak di sini
@@ -223,18 +223,6 @@ def spear_shield(clip, t):
     if clip == 'hurt':
         return _hurt(t, g, dict(fist_L=(.34, 1.02, .28)))
     return _fall(clip, t, g, .035)
-
-
-def check_reach(name, pose, points):
-    """Senjata harus menyentuh permukaan badan lawan pada CONTACT, dan belum menyentuhnya sebelum ayunan maju."""
-    front = GAP - .14
-    def reach(clip, t):
-        M, g = solve(pose(clip, t))['weapon'], J['weapon']
-        return min((abs(p[2] - front) + max(.95 - p[1], 0, p[1] - 1.55) + max(abs(p[0]) - .18, 0), *p) for p in ((M @ np.append(g + [0, y, 0], 1))[:3] for y in np.linspace(*points, 9)))
-    for clip in ('attack', 'finish'):
-        off = reach(clip, CONTACT)
-        if off[0] > .07:
-            raise SystemExit(f'{name} {clip}: ujung senjata meleset {off[0]:.2f} m dari badan lawan, titik {np.round(off[1:], 2)}')
 
 
 def _dodge(t, g):

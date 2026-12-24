@@ -18,7 +18,8 @@ export class BattleView3D extends BattleView {
   }
   helpText() { return super.helpText().replace(/<br><b>[^<]*<\/b> zoom.*?<br>/, () => `<br>${T('<b>Roda</b> dekat atau jauh · <b>WASD</b> atau tepi layar: geser<br><b>Q</b> / <b>E</b> atau tarik tombol tengah: putar kamera')}<br>`); }
   build() { super.build(); this.wrap.prepend(this.scene.gl); this.cam.z = this.camT.z = this.zoomOf(70); }
-  resize() { super.resize(); this.scene.resize(this.W, this.H, this.dpr); }
+  // Kanvas 2D hanya menangkap tetikus: isinya digambar oleh Pen di kanvas WebGL.
+  resize() { super.resize(); this.canvas.width = this.canvas.height = 1; this.canvas.style.opacity = 0; this.scene.resize(this.W, this.H, this.dpr); }
 
   // ---------- kamera ----------
   zoomOf(d) { return this.H / (2 * HALF * UNIT * d); }

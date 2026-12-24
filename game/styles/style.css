@@ -338,7 +338,7 @@ kbd { font-family: var(--sans); font-size: 11px; padding: 0 4px; border-radius: 
 .bt-mid { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 260px; }
 .bt-title { font-family: var(--display); font-size: 15px; color: var(--prada-hi); }
 .bt-balance { width: 100%; height: 8px; border-radius: 4px; background: var(--b); position: relative; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
-.bt-balance i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 50%); background: var(--a); border-right: 2px solid #fff4dc; transition: width .6s ease; }
+.bt-balance i { position: absolute; left: 0; top: 0; bottom: 0; width: var(--p, 50%); background: var(--a); border-right: 2px solid #fff4dc; }
 .bt-sub { font-size: 12.5px; color: var(--lontar-dim); }
 .bhud-time { position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 4px; padding: 5px 6px 5px 12px; z-index: 3; background: var(--weave), var(--panel); border-radius: var(--r); box-shadow: var(--edge); }
 .bhud-time .clock { font-variant-numeric: tabular-nums; font-size: 17px; width: 50px; color: var(--prada-hi); }
@@ -351,11 +351,11 @@ kbd { font-family: var(--sans); font-size: 11px; padding: 0 4px; border-radius: 
 .ucard .nm { font-size: 10.5px; text-align: center; line-height: 1.05; height: 22px; overflow: hidden; margin-top: 1px; }
 .ucard .men { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ucard .mor { width: 100%; height: 4px; background: rgba(0,0,0,.5); border-radius: 2px; overflow: hidden; margin-top: auto; }
-.ucard .mor i { display: block; height: 100%; background: #79c86a; transition: width .3s; }
+.ucard .mor i { display: block; height: 100%; background: #79c86a; } /* no transition: it would repaint every panel on every frame of the battle */
 .ucard.sel { border-color: var(--prada-hi); box-shadow: 0 0 0 2px rgba(241,213,149,.7); background: linear-gradient(180deg, #3d4f86, #222e52); }
 .ucard.fight { box-shadow: inset 0 0 0 2px rgba(232,147,63,.9); }
 .ucard.sel.fight { box-shadow: 0 0 0 2px rgba(241,213,149,.7), inset 0 0 0 2px rgba(232,147,63,.9); }
-.ucard.rout { background: linear-gradient(180deg, #6a2418, #3a120c); animation: blink 1s infinite; }
+.ucard.rout { background: linear-gradient(180deg, #6a2418, #3a120c); animation: blink 1s steps(1) infinite; }
 @keyframes blink { 50% { border-color: #ff6a50; } }
 .ucard.dead { opacity: .28; filter: grayscale(1); }
 .bhud-orders { position: absolute; left: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 3px; z-index: 3; padding: 6px; background: rgba(14,20,38,.75); border-radius: var(--r); box-shadow: var(--edge); }

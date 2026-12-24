@@ -116,6 +116,7 @@ Yang terbukti paling berpengaruh di GPU acuan:
 - Bayangan memakai model satu LOD lebih sederhana.
 - LOD2 dan bayangan membaca satu frame gerak, tanpa penghalusan.
 - Hutan lebat pernah memakan 28 dari 43 ms: 230 pohon dengan 120 lembar daun yang saling menembus, dan lembar berlubang tidak bisa menutup yang di belakangnya. Sekarang tiap tajuk punya **inti padat** yang digambar lebih dulu, daunnya 72 lembar, pohon diurutkan dari yang terdekat, dan pohon yang sedang tembus pandang memakai bentuk jarang (`*_tipis`). Sisanya sekitar 5 ms. Mengisi kedalaman lebih dulu justru memperlambat, karena lubang daun harus dihitung dua kali.
+- Panel HTML di atas medan laga hanya ditulis bila nilainya berubah (`put` di `battle/view.js`), dan tidak boleh memakai `transition` pada `width`. 17 bilah moral yang terus bergeser dulu membuat Chrome menata dan melukis ulang semua panel di setiap frame, sekitar separuh beban CPU proses kartu grafis.
 - Noda darah dicap ke tekstur tanah setiap 12 frame. Berpindah tekstur tujuan membuat kartu grafis menunggu 5 sampai 20 ms, berapa pun jumlah nodanya.
 
 Hasil Slice 2 dengan Bhayangkara dan samurai (FirePro M4150, Chrome 159, 1902×984, 4.000 prajurit, 2026-12-23). Diukur tepat setelah Slice 1, saat Blender dari proyek lain juga berjalan:

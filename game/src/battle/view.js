@@ -16,6 +16,9 @@ import { Scene, quant } from './scene.js';
 import { partName, siegeTask } from './siege.js';
 import { GEAR, STAGES } from '../data/siege.js';
 
+// Writes to the page only when the value has changed. The panels sit on top of the battle, so every needless write
+// makes the browser lay them out and paint them again.
+const put = (e, k, v) => { const was = e.shown ||= {}; if (was[k] === v) return; was[k] = v; if (k in e) e[k] = v; else e.style.setProperty(k, v); };
 const MORALE_STATE = u => u.state === 'routing' ? T("Kabur") : u.state === 'shattered' ? T("Bubar") : u.state === 'gone' ? (u.escaped ? T("Lolos") : T("Hancur")) : u.panicT > 0 ? T("Mengamuk") : u.morale < MORALE.waver ? T("Goyah") : u.engaged.length ? T("Bertempur") : T("Siap");
 export const battleOf = setup => new BattleSim({ T: TR.generateTerrain(setup.terrainOpts), seed: setup.seed, sides: setup.sides, siege: setup.siege, timeLimit: setup.timeLimit });
 export class BattleView {
@@ -178,8 +181,8 @@ export class BattleView {
   cmdMode(k) { const s = this.selected().filter(u => canMode(u, k)); const v = !s.every(u => u[k]); s.forEach(u => this.sim.orderMode(u, k, v)); this.updateForms(); }
   updateForms() {
     const s = this.selected();
-    for (const b of this.formBtns) { const k = b.dataset.k, can = s.filter(u => canForm(u, k)); b.disabled = !can.length; b.classList.toggle('on', can.length > 0 && can.every(u => u.form === k)); }
-    for (const b of this.modeBtns) { const k = b.dataset.k, can = s.filter(u => canMode(u, k)); b.disabled = !can.length; b.classList.toggle('on', can.length > 0 && can.every(u => u[k])); }
+    for (const b of this.formBtns) { const k = b.dataset.k, can = s.filter(u => canForm(u, k)); put(b, 'disabled', !can.length); b.classList.toggle('on', can.length > 0 && can.every(u => u.form === k)); }
+    for (const b of this.modeBtns) { const k = b.dataset.k, can = s.filter(u => canMode(u, k)); put(b, 'disabled', !can.length); b.classList.toggle('on', can.length > 0 && can.every(u => u[k])); }
   }
   cmdWidth(f) { for (const u of this.selected()) { this.sim.setFiles(u, u.files * f); if (this.sim.phase === 'deploy') this.sim.snapSoldiers(u); } }
   askRetreat() {
@@ -464,24 +467,24 @@ export class BattleView {
   updateHud() {
     const S = this.sim;
     const m = Math.floor(S.time / 60), s = Math.floor(S.time % 60);
-    this.timeEl.textContent = `${m}:${String(s).padStart(2, '0')}`;
+    put(this.timeEl, 'textContent', `${m}:${String(s).padStart(2, '0')}`);
     const me = S.stats(this.player), en = S.stats(1 - this.player);
-    this.numMe.textContent = fmt(me.men); this.numEn.textContent = fmt(en.men);
+    put(this.numMe, 'textContent', fmt(me.men)); put(this.numEn, 'textContent', fmt(en.men));
     const pw = side => S.units.filter(u => u.side === side && u.state === 'ready').reduce((t, u) => t + u.men * (0.5 + clamp(u.morale / 60, 0, 1) * 0.5), 0);
     const a = pw(this.player), b = pw(1 - this.player);
-    this.balEl.style.setProperty('--p', (a + b ? a / (a + b) * 100 : 50).toFixed(1) + '%');
+    put(this.balEl, '--p', Math.round(a + b ? a / (a + b) * 100 : 50) + '%');
     for (const [u, card] of this.cardEls) {
       card.classList.toggle('sel', u.selected);
       card.classList.toggle('rout', u.state === 'routing' || u.state === 'shattered');
       card.classList.toggle('dead', u.state === 'gone');
       card.classList.toggle('fight', u.engaged.length > 0 && u.state === 'ready');
-      card.querySelector('.men').textContent = u.mount === 'ele' ? T("{0} gajah", u.men) : u.men;
+      put(card.querySelector('.men'), 'textContent', String(u.mount === 'ele' ? T("{0} gajah", u.men) : u.men));
       const mf = u.state === 'ready' ? clamp(u.morale / 60, 0.05, 1) : 0;
-      const bar = card.querySelector('.mor i'); bar.style.width = (mf * 100) + '%'; bar.style.background = mf > 0.5 ? '#79c86a' : mf > 0.25 ? '#e8c04a' : '#e0702a';
-      card.title = `${u.name}: ${MORALE_STATE(u)}${u.def.range ? T(", amunisi {0}", u.ammo) : ''}${u.isGen ? '\n' + genTraitLines(u).join('\n') : ''}`;
+      const bar = card.querySelector('.mor i'); put(bar, 'width', Math.ceil(mf * 25) * 4 + '%'); put(bar, 'background', mf > 0.5 ? '#79c86a' : mf > 0.25 ? '#e8c04a' : '#e0702a');
+      put(card, 'title', `${u.name}: ${MORALE_STATE(u)}${u.def.range ? T(", amunisi {0}", u.ammo) : ''}${u.isGen ? '\n' + genTraitLines(u).join('\n') : ''}`);
     }
     const recent = S.messages.slice(-5);
-    this.msgs.innerHTML = recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(1 - (S.time - m.t) / 30, 0.2, 1), m.text)).join('');
+    put(this.msgs, 'innerHTML', recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(Math.round(10 - (S.time - m.t) / 3) / 10, 0.2, 1), m.text)).join(''));
     this.updateForms(); this.updateDoctrine(); this.updateSiegeBox();
     this.drawMinimap();
   }
@@ -499,7 +502,7 @@ export class BattleView {
   updateDoctrine() {
     const sd = this.sim.sides[this.player], D = DOCTRINES[sd.doctrine]; if (!this.docEl) this.wrap.append(this.docEl = el('div', { class: 'bhud-doc hidden' }));
     this.docEl.classList.toggle('hidden', !D || this.sim.phase !== 'battle'); if (!D || !sd.docNeeds) return;
-    this.docEl.innerHTML = `<b>${L(D.name)}</b> <span class="num">${Math.round((sd.docPower || 0) * 100)}%</span><div class="tip-bar"><i style="width:${(sd.docPower || 0) * 100}%"></i></div>${D.needs.map((n, i) => `<div class="doc-need${sd.docNeeds[i] ? ' ok' : ''}">${L(DOCTRINE_NEEDS[n])}</div>`).join('')}`;
+    put(this.docEl, 'innerHTML', `<b>${L(D.name)}</b> <span class="num">${Math.round((sd.docPower || 0) * 100)}%</span><div class="tip-bar"><i style="width:${Math.round((sd.docPower || 0) * 100)}%"></i></div>${D.needs.map((n, i) => `<div class="doc-need${sd.docNeeds[i] ? ' ok' : ''}">${L(DOCTRINE_NEEDS[n])}</div>`).join('')}`);
   }
   drawMinimap() {
     const g = this.mini.getContext('2d'), W = 220, H = 154, sx = W / TR.BW, sy = H / TR.BH;

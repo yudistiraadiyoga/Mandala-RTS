@@ -8,7 +8,8 @@ use crate::combat::duel::{CONTACT, Duel, NONE, Outcome, State};
 use crate::combat::events::{Event, Events, Kind};
 use crate::combat::setup::Setup;
 use crate::grid::Grid;
-use crate::math::{atan2, cos, sin, turn_toward};
+use crate::math::{angle_diff, atan2, cos, sin, turn_toward};
+use crate::render_buf::{Cast, KindSize, Place};
 use crate::rng::Rng;
 
 /// Satu langkah simulasi, sama dengan `DT` di game/src/battle/sim.js.
@@ -20,13 +21,13 @@ pub(crate) const WALK: f32 = 1.6;
 pub(crate) const RUN: f32 = 3.3;
 const PERSONAL: f32 = 0.75;
 const TURN: f32 = 6.0; // radian per detik
-const STRIDE: f32 = 1.5; // panjang satu putaran langkah kaki, meter
-const RUN_STRIDE: f32 = 2.3;
+pub(crate) const STRIDE: f32 = 1.5; // panjang satu putaran langkah kaki, meter
+pub(crate) const RUN_STRIDE: f32 = 2.3;
 /// Lama tubuh jatuh sampai diam, dan saat ia menyentuh tanah, dalam langkah simulasi.
-const FALL_TICKS: u32 = 26;
-const FALL_HIT: u32 = 17;
+pub(crate) const FALL_TICKS: u32 = 26;
+pub(crate) const FALL_HIT: u32 = 17;
 /// Klip sekali jalan berhenti di frame terakhirnya (frame ke-16 menyambung ke awal klip).
-const LAST: f32 = 15.0 / 16.0;
+pub(crate) const LAST: f32 = 15.0 / 16.0;
 
 /// Animasi yang dipilih tampilan. Nilainya adalah nomor klip di tekstur animasi (VAT).
 #[repr(u8)]
@@ -98,7 +99,9 @@ pub struct Battle {
     /// Noda darah 0..1.
     pub blood: Vec<f32>,
     /// Bagian tubuh dan perlengkapan yang terlepas (`events::part`). Hanya untuk tampilan.
-    pub lost: Vec<u8>,
+    pub lost: Vec<u16>,
+    /// Detik sebelum mayat menghilang ke tanah (gore Off). Nol = tetap selamanya. Hanya untuk tampilan.
+    pub corpse_secs: f32,
     pub side: Vec<u8>,
     /// Angka acak tetap 0..1 per prajurit, untuk variasi wajah, tinggi, dan warna di tampilan.
     pub variant: Vec<f32>,
@@ -148,6 +151,7 @@ impl Battle {
             face: vec![Face::Focus; n],
             blood: vec![0.0; n],
             lost: vec![0; n],
+            corpse_secs: 0.0,
             side: Vec::with_capacity(n),
             variant: Vec::with_capacity(n),
             man: vec![Man::Rank; n],
@@ -435,6 +439,8 @@ impl Battle {
                     variant: self.variant[i],
                     parts: self.lost[i],
                     yaw: self.yaw[i],
+                    of: i16::from(self.side[i]),
+                    by: i16::from(1 - self.side[i]),
                 });
             }
             if t >= FALL_TICKS {
@@ -481,6 +487,62 @@ impl Battle {
             _ => None,
         }
     }
+}
+
+impl Battle {
+    /// Satu jenis pasukan per pihak.
+    pub fn kinds(&self) -> Vec<KindSize> {
+        (0..2u8).map(|s| KindSize::foot(self.side.iter().filter(|&&k| k == s).count())).collect()
+    }
+
+    /// 0 = mayat masih utuh di atas tanah, 1 = sudah hilang.
+    fn sunk(&self, i: usize) -> f32 {
+        sunk(self.tick - self.fell[i], self.corpse_secs)
+    }
+}
+
+pub(crate) fn sunk(ticks: u32, corpse_secs: f32) -> f32 {
+    if corpse_secs <= 0.0 { 0.0 } else { ((ticks as f32 * DT - corpse_secs) / 2.0).clamp(0.0, 1.0) }
+}
+
+impl Cast for Battle {
+    fn len(&self) -> usize {
+        self.x.len()
+    }
+
+    fn kind(&self, i: usize) -> usize {
+        self.side[i] as usize
+    }
+
+    fn place(&self, i: usize, alpha: f32) -> Option<Place> {
+        let dead = self.man[i] == Man::Dead;
+        let sunk = if dead { self.sunk(i) } else { 0.0 };
+        if self.man[i] == Man::Gone || sunk >= 1.0 {
+            return None;
+        }
+        Some(Place {
+            x: self.old_x[i] + (self.x[i] - self.old_x[i]) * alpha,
+            y: -0.45 * sunk,
+            z: self.old_z[i] + (self.z[i] - self.old_z[i]) * alpha,
+            dead,
+        })
+    }
+
+    fn write(&self, i: usize, alpha: f32, at: Place, m: &mut [f32], anim: &mut [f32], look: &mut [f32]) {
+        let yaw = self.old_yaw[i] + angle_diff(self.old_yaw[i], self.yaw[i]) * alpha;
+        let size = 0.95 + self.variant[i] * 0.1;
+        let (s, c) = (sin(yaw) * size, cos(yaw) * size);
+        m.copy_from_slice(&[c, 0.0, -s, 0.0, 0.0, size, 0.0, 0.0, s, 0.0, c, 0.0, at.x, at.y, at.z, 1.0]);
+        let phase = shown_phase(self.clip[i], self.phase[i], self.rate[i], alpha);
+        anim.copy_from_slice(&[self.clip[i] as u8 as f32, phase, self.face[i] as u8 as f32, self.blood[i]]);
+        look.copy_from_slice(&[f32::from(self.side[i]), self.variant[i], f32::from(self.lost[i])]);
+    }
+}
+
+/// Fase simulasi maju 20 kali per detik; di antaranya dihaluskan mundur dari nilai terakhir.
+pub(crate) fn shown_phase(clip: Clip, phase: f32, rate: f32, alpha: f32) -> f32 {
+    let p = phase - rate * (1.0 - alpha);
+    if clip.loops() { p - p.floor() } else { p.max(0.0) }
 }
 
 #[cfg(test)]

@@ -6,7 +6,7 @@ use crate::combat::events::EVENT;
 use crate::combat::formulas::{self, From};
 use crate::combat::morale::{self, Scene};
 use crate::combat::setup::{FATIGUE_STEPS, FatigueStep, Setup};
-use crate::render_buf::{ANIM, KINDS, LODS, LOOK, LodLimits, MATRIX, RenderBuf};
+use crate::render_buf::{ANIM, LODS, LOOK, LodLimits, MATRIX, RenderBuf};
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -28,7 +28,7 @@ impl BattleHandle {
             return Err("jumlah unit atau prajurit di luar batas".into());
         }
         let battle = Battle::new(seed, units, setup);
-        let buf = RenderBuf::new(battle.len());
+        let buf = RenderBuf::new(battle.kinds());
         let limits = LodLimits { near: 14.0, mid: 55.0, max_near: 48, max_mid: 500 };
         Ok(BattleHandle { battle, buf, camera: [0.0; 19], limits })
     }
@@ -53,7 +53,7 @@ impl BattleHandle {
 
     /// Detik sebelum mayat menghilang; 0 = tetap. Hanya tampilan, tidak mengubah laga.
     pub fn set_corpse_secs(&mut self, secs: f32) {
-        self.buf.corpse_secs = secs;
+        self.battle.corpse_secs = secs;
     }
 
     /// Kejadian sejak `clear_events` terakhir.
@@ -78,6 +78,10 @@ impl BattleHandle {
     }
     pub fn look_ptr(&self) -> *const f32 {
         self.buf.look.as_ptr()
+    }
+    /// Jumlah terbanyak tiap jenis pasukan; menentukan panjang array tiap kelompok.
+    pub fn capacities(&self) -> Vec<u32> {
+        self.buf.kinds().iter().map(|k| k.capacity as u32).collect()
     }
     pub fn count_ptr(&self) -> *const u32 {
         self.buf.count.as_ptr()
@@ -105,10 +109,10 @@ impl BattleHandle {
     }
 }
 
-/// Bentuk array, supaya JavaScript tidak menyalin angkanya: [LOD, matriks, animasi, rupa, jenis model, kejadian].
+/// Bentuk array, supaya JavaScript tidak menyalin angkanya: [LOD, matriks, animasi, rupa, kejadian].
 #[wasm_bindgen]
 pub fn layout() -> Vec<u32> {
-    vec![LODS as u32, MATRIX as u32, ANIM as u32, LOOK as u32, KINDS as u32, EVENT as u32]
+    vec![LODS as u32, MATRIX as u32, ANIM as u32, LOOK as u32, EVENT as u32]
 }
 
 #[wasm_bindgen]

@@ -48,7 +48,7 @@ pub struct Strike {
     pub out: Outcome,
     /// Kerusakan yang sudah dihitung, untuk kekuatan semburan darah.
     pub dmg: f32,
-    pub parts: u8,
+    pub parts: u16,
     /// Hasilnya sudah diterapkan ke korban.
     pub landed: bool,
 }
@@ -88,11 +88,22 @@ pub struct Duel {
     pub hand: f32,
     /// Mengejar lawan yang lari: hanya satu pukulan, lalu dilepas.
     pub chase: bool,
+    /// Jarak berdiri kedua lawan, meter.
+    pub gap: f32,
 }
 
 impl Duel {
-    pub const FREE: Duel =
-        Duel { men: [NONE; 3], state: State::Free, t: 0, x: 0.0, z: 0.0, angle: 0.0, hand: 1.0, chase: false };
+    pub const FREE: Duel = Duel {
+        men: [NONE; 3],
+        state: State::Free,
+        t: 0,
+        x: 0.0,
+        z: 0.0,
+        angle: 0.0,
+        hand: 1.0,
+        chase: false,
+        gap: GAP,
+    };
 
     /// Satu-satunya tempat jam duel maju. `ready` = semua sudah berdiri di tempatnya.
     pub fn tick(&mut self, ready: bool) -> Cue {
@@ -136,7 +147,7 @@ impl Duel {
 
     /// Tempat berdiri tiap prajurit. `third_side` = pihak orang ketiga.
     pub fn place(&self, who: usize, third_side: u8) -> (f32, f32) {
-        let (dx, dz) = (sin(self.angle) * GAP * 0.5, cos(self.angle) * GAP * 0.5);
+        let (dx, dz) = (sin(self.angle) * self.gap * 0.5, cos(self.angle) * self.gap * 0.5);
         match who {
             0 => (self.x - dx, self.z - dz),
             1 => (self.x + dx, self.z + dz),
@@ -145,7 +156,7 @@ impl Duel {
                 let (sign, base) =
                     if third_side == 0 { (1.0, self.angle + crate::math::PI) } else { (-1.0, self.angle) };
                 let a = base + self.hand * THIRD_ANGLE;
-                (self.x + sign * dx + sin(a) * GAP, self.z + sign * dz + cos(a) * GAP)
+                (self.x + sign * dx + sin(a) * self.gap, self.z + sign * dz + cos(a) * self.gap)
             }
         }
     }

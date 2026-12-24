@@ -16,7 +16,7 @@ const JOIN: f32 = 3.4;
 const CATCH: f32 = 2.5;
 
 /// Acak 0..1 untuk tampilan saja. Tidak memakai dadu simulasi, jadi menambah variasi gerak tidak mengubah hasil laga.
-fn flair(tick: u32, i: usize, salt: u32) -> f32 {
+pub(crate) fn flair(tick: u32, i: usize, salt: u32) -> f32 {
     let mut h = (i as u32).wrapping_mul(0x9E37_79B1) ^ tick.wrapping_mul(0x85EB_CA77) ^ salt.wrapping_mul(0xC2B2_AE3D);
     h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
     h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
@@ -92,7 +92,7 @@ impl Battle {
             z = self.old_z[j] + cos(angle) * GAP * s;
         }
         self.duels[id as usize] =
-            Duel { men: [a as u32, b as u32, NONE], state: State::Approach, t: 0, x, z, angle, hand: 1.0, chase };
+            Duel { men: [a as u32, b as u32, NONE], state: State::Approach, t: 0, x, z, angle, hand: 1.0, chase, gap: GAP };
         for m in [a, b] {
             self.enlist(m, id);
         }
@@ -352,6 +352,8 @@ impl Battle {
             variant: self.variant[j],
             parts: s.parts,
             yaw: self.yaw[j],
+            of: i16::from(self.side[j]),
+            by: i16::from(self.side[i]),
         });
         match s.out {
             // Menangkis memberi celah: bila gilirannya sudah dekat, ia langsung membalas. Jeda berikutnya ikut
@@ -368,7 +370,7 @@ impl Battle {
             }
             Outcome::Kill => {
                 self.hp[j] = 0.0;
-                self.lost[j] = s.parts;
+                self.lost[j] = s.parts & !part::STUCK;
                 self.blood[i] = (self.blood[i] + 0.16).min(0.85);
                 let (ku, kt) = (self.unit[i] as usize, self.unit[j] as usize);
                 // Terkena dari belakang jatuh ke depan; dari depan kebanyakan ke belakang.
@@ -385,7 +387,7 @@ impl Battle {
 }
 
 /// Bagian yang terlepas dari korban. Tebasan bisa memutus; tusukan tidak, tetapi tombaknya bisa tertinggal.
-fn parts(cuts: bool, spear: bool, shield: bool, r: [f32; 3]) -> u8 {
+pub(crate) fn parts(cuts: bool, spear: bool, shield: bool, r: [f32; 3]) -> u16 {
     let mut p = 0;
     if cuts && r[0] < 0.13 {
         p |= part::HEAD;

@@ -3,7 +3,7 @@
 pub mod army;
 pub mod duel;
 pub mod events;
-mod fight;
+pub(crate) mod fight;
 pub mod formulas;
 pub mod morale;
 pub mod setup;

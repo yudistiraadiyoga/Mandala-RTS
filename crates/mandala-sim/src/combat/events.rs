@@ -3,8 +3,9 @@
 
 use crate::math::{cos, sin};
 
-/// Angka per kejadian: jenis, x, y, z, arah (radian), kekuatan 0..1, pihak korban, variasi korban, `Part` yang lepas, yaw korban.
-pub const EVENT: usize = 10;
+/// Angka per kejadian: jenis, x, y, z, arah (radian), kekuatan 0..1, pihak korban, variasi korban, `part` yang lepas, yaw korban,
+/// jenis pasukan korban, jenis pasukan penyerang (-1 = tidak ada).
+pub const EVENT: usize = 12;
 /// Bila tampilan berhenti membaca, kejadian berikutnya dibuang, bukan menambah memori.
 pub const CAPACITY: usize = 512;
 
@@ -19,16 +20,27 @@ pub enum Kind {
     Kill = 3,
     /// Tubuh menyentuh tanah.
     Fall = 4,
+    /// Senjata jarak jauh ditembakkan. `parts` = jenis peluru (`theatre::missiles::Shot`).
+    Shot = 5,
+    /// Peluru mengenai tanah atau perisai.
+    Land = 6,
+    /// Bola meriam, batu, atau roket menghantam.
+    Burst = 7,
+    /// Kaki gajah menghentak.
+    Stomp = 8,
 }
 
 /// Bagian yang terlepas dari korban. Tampilan memilih mana yang diperlihatkan menurut tingkat gore.
 pub mod part {
-    pub const HEAD: u8 = 1;
-    pub const ARM: u8 = 2;
-    pub const HELMET: u8 = 4;
-    pub const SHIELD: u8 = 8;
+    pub const HEAD: u16 = 1;
+    pub const ARM: u16 = 2;
+    pub const HELMET: u16 = 4;
+    pub const SHIELD: u16 = 8;
+    /// Anak panah tertancap di badan: empat bit mulai dari sini, lalu dua bit di perisai.
+    pub const ARROW: u16 = 16;
+    pub const SHIELD_ARROW: u16 = 256;
     /// Senjata lawan tertinggal di tubuh.
-    pub const STUCK: u8 = 16;
+    pub const STUCK: u16 = 1024;
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -42,8 +54,10 @@ pub struct Event {
     pub strength: f32,
     pub side: u8,
     pub variant: f32,
-    pub parts: u8,
+    pub parts: u16,
     pub yaw: f32,
+    pub of: i16,
+    pub by: i16,
 }
 
 pub struct Events {
@@ -64,7 +78,7 @@ impl Events {
             return;
         }
         // Titik kena ada di permukaan badan yang menghadap penyerang, bukan di sumbu tubuh.
-        let skin = if e.kind == Kind::Fall { 0.0 } else { 0.14 };
+        let skin = if (e.kind as u8) < Kind::Fall as u8 { 0.14 } else { 0.0 };
         let (x, z) = (e.x - sin(e.dir) * skin, e.z - cos(e.dir) * skin);
         self.data[at * EVENT..][..EVENT].copy_from_slice(&[
             f32::from(e.kind as u8),
@@ -77,6 +91,8 @@ impl Events {
             e.variant,
             f32::from(e.parts),
             e.yaw,
+            f32::from(e.of),
+            f32::from(e.by),
         ]);
         self.count += 1;
     }
@@ -106,6 +122,8 @@ mod tests {
                 variant: 0.0,
                 parts: 0,
                 yaw: 0.0,
+                of: 0,
+                by: 1,
             });
         }
         assert_eq!((q.count as usize, q.data.len()), (CAPACITY, CAPACITY * EVENT));

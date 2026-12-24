@@ -1,6 +1,6 @@
 # MANDALA: konstitusi studio
 
-Game strategi ala Total War bertema Asia, 1405–1555: kampanye turn-based dan pertempuran real-time. Versi 2.5D memakai HTML5 Canvas dan JavaScript tanpa dependensi; versi 3D (Rust, Three.js, Blender) sedang dibangun di sampingnya. Keduanya dibungkus launcher Go. Balas pemilik proyek dalam Bahasa Indonesia.
+Game strategi ala Total War bertema Asia, 1405–1555: kampanye turn-based dan pertempuran real-time. Versi 2.5D memakai HTML5 Canvas dan JavaScript tanpa dependensi; versi 3D memakai Rust, Three.js, dan Blender. Pemain bisa memilih salah satunya. Keduanya dibungkus launcher Go. Balas pemilik proyek dalam Bahasa Indonesia.
 
 ## Visi dan pilar
 
@@ -24,7 +24,8 @@ Kontrak lengkap: `docs/architecture/simulation-spec.md`. Bentuk data: `docs/arch
 ## Aturan 3D
 
 - Simulasi baru ditulis di `crates/mandala-sim/`; simulasi JavaScript tetap aturan resmi sampai padanannya lolos uji.
-- Tampilan ada di `game/src/render3d/` dan hanya membaca array dari Rust. Kontrak dan anggaran: `docs/architecture/engine-3d.md`.
+- Pertempuran di dalam game: `battle/sim.js` memutuskan hasilnya, panggung Rust `theatre/` hanya mengatur gambarnya. Panggung tidak boleh mengubah hasil laga.
+- Tampilan ada di `game/src/render3d/`, `game/src/battle3d/`, dan `game/src/campaign3d/`, dan hanya membaca array dari Rust. Kontrak dan anggaran: `docs/architecture/engine-3d.md`.
 - `game/wasm/` dan `game/vendor/` adalah hasil build. Jangan di-commit.
 - Setiap perubahan 3D lolos `npm run verify:3d`, dan `npm run bench:3d` tetap 60 FPS di GPU asli.
 

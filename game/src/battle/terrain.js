@@ -174,11 +174,10 @@ export function isBlocked(T, x, y, own) {
   const [c, r] = cellOf(x, y); return shut(T.grid[r * GC + c], own);
 }
 export function lineFree(T, x0, y0, x1, y1, own) {
-  const L = Math.hypot(x1 - x0, y1 - y0); const n = Math.ceil(L / 4);
-  const startBlocked = isBlocked(T, x0, y0, own);
-  for (let i = 1; i <= n; i++) {
-    const t = i / n; const b = isBlocked(T, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, own);
-    if (b && !(startBlocked && t * L < 30)) return false;
+  const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), n = Math.ceil(L / 4), startBlocked = isBlocked(T, x0, y0, own), g = T.grid || buildGrid(T);
+  for (let i = 1; i <= n; i++) { // isBlocked() written out: this loop runs a million times when a whole army gets its orders
+    const t = i / n, x = x0 + dx * t, y = y0 + dy * t, v = x < 0 || y < 0 || x >= BW || y >= BH ? 1 : g[((y / CELL) | 0) * GC + ((x / CELL) | 0)];
+    if ((v === 1 || (v === 3 && !own)) && !(startBlocked && t * L < 30)) return false;
   }
   return true;
 }
@@ -189,21 +188,27 @@ function nearestFree(T, c, r, own) {
   }
   return [c, r];
 }
+// Scratch for planPath(): it never calls itself, so one set is enough and nothing is left for the garbage collector.
+const heapF = new Float64Array(GC * GR * 9), heapI = new Int32Array(GC * GR * 9), gCost = new Float32Array(GC * GR), gFrom = new Int32Array(GC * GR), gDone = new Uint8Array(GC * GR);
 export function planPath(T, ax, ay, bx, by, own) {
   if (!T.grid) buildGrid(T);
   bx = Math.max(5, Math.min(BW - 5, bx)); by = Math.max(5, Math.min(BH - 5, by));
   if (lineFree(T, ax, ay, bx, by, own)) return [[bx, by]];
   let [sc, sr] = cellOf(ax, ay); let [gc, gr] = cellOf(bx, by);
   if (shut(T.grid[gr * GC + gc], own)) { [gc, gr] = nearestFree(T, gc, gr, own); bx = gc * CELL + CELL / 2; by = gr * CELL + CELL / 2; }
-  const N = GC * GR; const gs = new Float32Array(N).fill(1e9); const came = new Int32Array(N).fill(-1); const closed = new Uint8Array(N);
+  const gs = gCost.fill(1e9), came = gFrom.fill(-1), closed = gDone.fill(0);
   const start = sr * GC + sc; let goal = gr * GC + gc, near = start, nd = 1e9;
   gs[start] = 0;
-  const heap = [[Math.hypot(gc - sc, gr - sr), start]];
-  const push = (f, i) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
-  const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let k = 0; for (;;) { const l = 2 * k + 1, r = l + 1; let m = k; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; k = m; } } return top; };
+  const F = heapF, I = heapI; let size = 1; F[0] = Math.hypot(gc - sc, gr - sr); I[0] = start; // a binary heap in two flat arrays
+  const push = (f, i) => { let k = size++; while (k > 0) { const p = (k - 1) >> 1; if (F[p] <= f) break; F[k] = F[p]; I[k] = I[p]; k = p; } F[k] = f; I[k] = i; };
+  const pop = () => {
+    const top = I[0]; size--; if (!size) return top; const f = F[size], i = I[size]; let k = 0;
+    for (;;) { const l = 2 * k + 1, r = l + 1; let m = k, best = f; if (l < size && F[l] < best) { m = l; best = F[l]; } if (r < size && F[r] < best) { m = r; best = F[r]; } if (m === k) break; F[k] = best; I[k] = I[m]; k = m; }
+    F[k] = f; I[k] = i; return top;
+  };
   let found = false, iter = 0;
-  while (heap.length && iter++ < 12000) {
-    const [, i] = pop(); if (closed[i]) continue; closed[i] = 1;
+  while (size && iter++ < 12000) {
+    const i = pop(); if (closed[i]) continue; closed[i] = 1;
     if (i === goal) { found = true; break; }
     const c = i % GC, r = (i - c) / GC, h = Math.hypot(gc - c, gr - r); if (h < nd) { nd = h; near = i; }
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {

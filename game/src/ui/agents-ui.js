@@ -1,7 +1,9 @@
 // Agents on screen: hiring in a province, the panel of a chosen agent with the chance of every act, and the list of agents in a province.
+import { apBar } from './map3d-ui.js';
 import { PROV } from '../core/world.js';
 import { FACTIONS } from '../data/factions.js';
 import { AGENTS, KINDS, ACTIONS, AGENT_RULES } from '../data/agents.js';
+import { portrait } from './portrait-ui.js';
 import * as A from '../core/agents.js';
 import { uiIcon } from './icons.js';
 import { toast, confirmBox } from './modal.js';
@@ -31,9 +33,9 @@ function quotaTip(k) {
 // The bottom panel for a chosen agent.
 export function agentPanel(ui, p, a) {
   const s = ui.s, X = AGENTS[a.kind], F = FACTIONS[a.faction], mine = a.faction === ui.me;
-  p.append(el('div', { class: 'ap-head', style: { '--c': F.color } }, el('span', { class: 'gname' }, a.name), el('span', { html: uiIcon(X.icon, 22) }), el('span', { class: 'meta', title: L(X.desc) }, `${L(X.name)}, ${F.name}, ${PROV[a.prov].name}`),
+  p.append(el('div', { class: 'ap-head', style: { '--c': F.color } }, portrait(a, { size: 64 }), el('span', { class: 'gname' }, a.name), el('span', { html: uiIcon(X.icon, 22) }), el('span', { class: 'meta', title: L(X.desc) }, `${L(X.name)}, ${F.name}, ${PROV[a.prov].name}`),
     mine ? el('span', { class: 'moves', title: T('Kecakapan naik dengan pengalaman. Tiap tingkat menambah peluang {0}%.', AGENT_RULES.skill) }, T('Kecakapan'), ...Array.from({ length: AGENT_RULES.maxSkill }, (_, i) => el('i', { class: i < a.skill ? 'on' : '' }))) : null,
-    mine ? el('span', { class: 'moves', title: T('Langkah tersisa giliran ini') }, T('Langkah'), ...Array.from({ length: AGENT_RULES.range }, (_, i) => el('i', { class: i < a.moves ? 'on' : '' }))) : null,
+    mine && ui.is3d ? apBar(a) : mine ? el('span', { class: 'moves', title: T('Langkah tersisa giliran ini') }, T('Langkah'), ...Array.from({ length: AGENT_RULES.range }, (_, i) => el('i', { class: i < a.moves ? 'on' : '' }))) : null,
     el('button', { class: 'x', title: T('Tutup (Esc)'), onclick: () => ui.clearSelection(), html: uiIcon('close', 16) })));
   if (!mine) { p.append(el('div', { class: 'dim' }, L(X.desc))); return; }
   const acts = el('div', { class: 'agent-acts' });

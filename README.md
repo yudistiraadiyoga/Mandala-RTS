@@ -64,7 +64,11 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 | `game/src/data/` | Data: faksi, trait, unit, bangunan, tokoh, wilayah, peta |
 | `game/src/ui/` | Menu, peta kampanye, dan dialog |
 | `game/src/i18n/` | Sistem bahasa dan terjemahan Inggris; teks sumber di kode berbahasa Indonesia |
-| `game/src/render3d/`, `game/3d.html` | Tampilan 3D (Three.js), sedang dibangun |
+| `game/src/campaign3d/` | Peta kampanye 3D |
+| `game/src/battle3d/` | Medan, kota, dan kamera pertempuran 3D |
+| `game/src/render3d/`, `game/3d.html` | Prajurit, senjata, darah, dan potret 3D (Three.js), dengan halaman uji |
+| `tools/blender/`, `game/assets/models/` | Skrip Blender untuk prajurit dan wajah, dan hasilnya (`npm run build:models`) |
+| `tools/colab/` | Notebook Google Colab untuk membangun ulang aset itu dengan tekstur dua kali lebih tajam |
 | `crates/mandala-sim/` | Simulasi Rust untuk 3D, dikompilasi ke WebAssembly |
 | `game/assets/` | `audio/`, `fonts/`, dan `sprites/` (masih kosong, disiapkan untuk atlas 2.5D) |
 | `game/styles/` | CSS |
@@ -74,7 +78,7 @@ Hasilnya `dist/Mandala.exe` (Windows) dan `dist/mandala-linux`. Skrip ini menyal
 | `scripts/` | `build.sh`, `build-wasm.mjs`, `vendor-three.mjs`, dan `check-i18n.mjs` (placeholder dan paritas EN/ID) |
 | `docs/design/` | [GDD](docs/design/GDD.md), [riset mekanik Total War](docs/design/total_war_mechanics_deep_dive.md), [arah seni 2.5D](docs/design/art-direction-25d.md) |
 | `docs/architecture/` | [Kontrak simulasi](docs/architecture/simulation-spec.md), [skema data](docs/architecture/data-schemas.md), dan [arsitektur 3D](docs/architecture/engine-3d.md) |
-| `docs/adr/` | Keputusan teknis, yang terbaru [pindah ke 3D](docs/adr/002-rust-threejs-blender.md) |
+| `docs/adr/` | Keputusan teknis, termasuk [pindah ke 3D](docs/adr/002-rust-threejs-blender.md) dan [aturan tempur dan panggungnya](docs/adr/003-aturan-dan-panggung.md) |
 | `.claude/` | 23 skill dan 5 sub-agent untuk Claude Code: [cara memakainya](docs/claude-skills-guide.md) |
 
 ## Aturan kode

@@ -7,6 +7,7 @@ import { AGENT_RULES } from '../data/agents.js';
 import { envoyAt } from './agents.js';
 import * as R from './rules.js';
 import { addMem, setWar } from './state.js';
+import { N, CAUSES, DEAL_KINDS, MOODS } from './formulas.js';
 import { clamp } from './util.js';
 import { realmCount } from './figures.js';
 import { T, L, M } from '../i18n/index.js';
@@ -207,52 +208,19 @@ const TRIBUTE_COURT = 'ming';
 export function promiseLimit(s, f) { const i = R.factionIncome(s, f); return Math.max(0, Math.floor(Math.max(0, i.prov + i.trade + i.tribute) * DEAL.promise / 25) * 25); }
 // Deal Value: how the judge (normally the side that receives the offer) sees the deal, item by item. Signed when the sum is 0 or more.
 export function dealValue(s, d, judge = d.to) {
-  const o = other(d, judge), reasons = []; let score = 0, item = null;
-  let goods = 0; const GOODS = ['gold', 'goldTurn', 'prov', 'res'];
-  const add = (t, v) => { v = Math.round(v); if (v) { reasons.push([T(t), v, item]); score += v; if (item && GOODS.includes(item.k)) goods += v; } };
-  const no = t => ({ ok: false, blocked: true, score: -99, reasons: [[t, -99, item]] });
-  for (item of d.items) { const why = blocked(s, d, item); if (why) return no(why); }
-  item = null; if (!d.items.length) return { ok: false, score: 0, reasons: [] };
-  const war = R.atWar(s, judge, o), has = k => d.items.some(x => x.k === k);
+  const o = other(d, judge), no = (t, item = null) => ({ ok: false, blocked: true, score: -99, reasons: [[t, -99, item]] });
+  for (const item of d.items) { const why = blocked(s, d, item); if (why) return no(why, item); }
+  if (!d.items.length) return { ok: false, score: 0, reasons: [] };
+  const war = R.atWar(s, judge, o), has = (...k) => d.items.some(x => k.includes(x.k));
   if (war && !has('peace') && !has('vassal')) return no(T("Sedang berperang"));
-  const far = !R.neighborsOf(s, judge).includes(o), rel = relation(s, judge, o), ratio = R.factionPower(s, o) / Math.max(1, R.factionPower(s, judge)), pers = s.factions[judge].personality, u = goldUnit(s, judge);
-  if (R.fmod(o, 'diplo') && FACTIONS[o].traits) add(L(FACTIONS[o].traits.name), R.fmod(o, 'diplo'));
-  if (envoyAt(s, o, judge)) add('Duta mereka di istana', AGENT_RULES.envoy);
-  if (d.items.some(x => ITEMS[x.k].promise)) add('Keandalan', clamp((trust(s, o) - TRUST.need) * TRUST.weight, -24, 8));
-  else if (rel < 0 && !war) add('Hubungan', rel / 4);
-  for (item of d.items) {
-    const mine = item.by === judge; // I give this
-    if (item.k === 'peace') {
-      add('Hubungan', rel / 3); add('Kekuatan relatif', clamp((ratio - 1) * 30, -40, 40));
-      const w = s.wars[pairKey(judge, o)], turns = s.turn - (w?.start ?? s.turn); add('Kelelahan perang', Math.min(30, turns * 1.5));
-      if (w) add('Hasil perang', clamp(((w.score[o] || 0) - (w.score[judge] || 0)) * 6, -36, 36));
-      if (turns < 4) add('Perang baru dimulai', -25); add('Watak', pers === 'ekspansionis' ? -10 : pers === 'pedagang' ? 10 : 0);
-    } else if (item.k === 'trade') {
-      add('Hubungan', rel / 2); add('Untung dagang', 15); add('Watak', pers === 'pedagang' ? 20 : pers === 'ekspansionis' ? -5 : 0);
-    } else if (item.k === 'nap') {
-      add('Hubungan', rel / 3); add(ratio > 1 ? 'Takut diserang' : 'Tidak merasa terancam', clamp((ratio - 1) * 18, -14, 22)); add('Watak', pers === 'ekspansionis' ? -12 : pers === 'bertahan' ? 8 : 0);
-      if (R.warsOf(s, judge).length) add('Sibuk berperang', 8);
-    } else if (item.k === 'access') {
-      if (!mine) add('Jalan bagi pasukan kami', 4);
-      else { add('Hubungan', rel / 3); add('Pasukan asing di tanah kami', -16); if (sharedFoe(s, judge, o)) add('Musuh bersama', 14); if (ratio > 1.5) add('Takut diserang', -8); }
-    } else if (item.k === 'defall' || item.k === 'alliance') {
-      const mil = item.k === 'alliance';
-      add('Hubungan', rel - (mil ? 40 : 26)); if (sharedFoe(s, judge, o)) add('Musuh bersama', 25); if (sharedThreat(s, judge, o)) add('Ancaman bersama', 22); if (far) add('Terlalu jauh', DEAL.far.ally);
-      add('Kekuatan mereka', ratio > 0.6 ? 10 : ratio > 0.3 ? (mil ? -20 : -10) : -32); if (R.warsOf(s, o).length > R.warsOf(s, judge).length + (mil ? 1 : 0)) add('Takut terseret perang', -15);
-    } else if (item.k === 'vassal') {
-      if (!mine) { add('Upeti dan Wibawa', 40); continue; }
-      const V = DEAL.submit;
-      add('Hubungan', rel / 3); add('Kekuatan relatif', clamp((ratio - V.from) * V.per, V.min, V.max)); if (far) add('Terlalu jauh', DEAL.far.vassal); add('Vassal yang sudah dimiliki', R.vassalsOf(s, o).length * V.each); add('Wibawa mereka', (s.factions[o].wibawa - 50) * V.wibawa); if (war) add('Sedang terdesak perang', ratio > 2 ? 15 : -10);
-      if (FACTIONS[judge].playable) add('Kerajaan besar menolak tunduk', V.great); add('Harga diri', V.pride); if (R.ownedProvinces(s, judge).length <= 2) add('Kerajaan kecil', V.small);
-    } else if (item.k === 'tribute') add('Penghormatan kepada istana', mine ? -8 : 25);
-    else if (item.k === 'gold') { const v = item.n / u; if (!has('vassal')) add(mine ? 'Emas yang kami bayar' : 'Emas untuk kami', mine ? -v : v); else add(mine ? 'Emas yang kami bayar' : 'Emas untuk kami', mine ? -v : Math.min(v, 30)); }
-    else if (item.k === 'goldTurn') { const v = item.n * DEAL.turns * DEAL.later / u; add(mine ? 'Emas yang kami bayar tiap giliran' : 'Emas tiap giliran untuk kami', mine ? -v / DEAL.later : has('vassal') ? Math.min(v, 30) : v); }
-    else if (item.k === 'prov') { const v = provinceWorth(s, item.p, judge) / u; add(PROV[item.p].name, mine ? -Math.max(12, v) * DEAL.provSell : v); }
-    else if (item.k === 'res') { const R1 = RESOURCES[item.r]; add(R1.name, mine ? -(R1.strategic ? DEAL.strategic : DEAL.resource) * DEAL.resourceGive : R1.strategic ? DEAL.strategic : DEAL.resource); }
-  }
-  item = null;
-  // goodwill and signatures alone buy little: what the judge hands over must be paid for in kind, unless it buys peace
-  const free = far ? 0 : DEAL.goodwill, soft = score - goods; if (goods < 0 && soft > free && !(war && has('peace'))) add('Tanda tangan saja tidak semahal itu', free - soft);
+  const w = s.wars[pairKey(judge, o)], pact = has('defall', 'alliance'), promise = d.items.some(x => ITEMS[x.k].promise);
+  // Urutan CTX di formulas.js. Yang mahal dihitung hanya bila pasalnya membutuhkannya.
+  const ctx = [war, !R.neighborsOf(s, judge).includes(o), relation(s, judge, o), R.factionPower(s, o) / Math.max(1, R.factionPower(s, judge)), MOODS.indexOf(s.factions[judge].personality), goldUnit(s, judge), FACTIONS[o].traits ? R.fmod(o, 'diplo') || 0 : 0, envoyAt(s, o, judge) ? AGENT_RULES.envoy : 0,
+    promise, promise ? trust(s, o) : 0, !!w, s.turn - (w?.start ?? s.turn), w?.score[judge] || 0, w?.score[o] || 0, pact || has('nap') ? R.warsOf(s, judge).length : 0, pact ? R.warsOf(s, o).length : 0, (pact || has('access')) && sharedFoe(s, judge, o), pact && sharedThreat(s, judge, o),
+    R.vassalsOf(s, o).length, s.factions[o].wibawa, !!FACTIONS[judge].playable, R.ownedProvinces(s, judge).length];
+  const amount = x => x.k === 'prov' ? provinceWorth(s, x.p, judge) : x.k === 'res' ? +!!RESOURCES[x.r].strategic : x.n || 0;
+  const [score, ...list] = N.deal(Float64Array.from(ctx, Number), Float64Array.from(d.items.flatMap(x => [DEAL_KINDS.indexOf(x.k), +(x.by === judge), amount(x)]))), reasons = [];
+  for (let i = 0; i < list.length; i += 3) { const item = d.items[list[i + 2]] || null, c = list[i], name = c > 1 ? CAUSES[c] : c ? L(FACTIONS[o].traits.name) : item.k === 'prov' ? PROV[item.p].name : RESOURCES[item.r].name; reasons.push([T(name), list[i + 1], item]); }
   return { ok: score >= 0, score, reasons };
 }
 export const sharedFoe = (s, a, b) => R.warsOf(s, a).some(x => x !== 'rebels' && R.atWar(s, b, x));

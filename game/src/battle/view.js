@@ -13,16 +13,19 @@ import { canForm, canMode, docBonus } from './formations.js';
 import { moraleReasons } from './morale.js';
 import { fatigueOf, chargeLeft, CHARGE_SECS } from './combat-math.js';
 import { Scene, quant } from './scene.js';
-import { resetSprites } from './sprite-cache.js';
 import { partName, siegeTask } from './siege.js';
 import { GEAR, STAGES } from '../data/siege.js';
 
+// Writes to the page only when the value has changed. The panels sit on top of the battle, so every needless write
+// makes the browser lay them out and paint them again.
+const put = (e, k, v) => { const was = e.shown ||= {}; if (was[k] === v) return; was[k] = v; if (k in e) e[k] = v; else e.style.setProperty(k, v); };
 const MORALE_STATE = u => u.state === 'routing' ? T("Kabur") : u.state === 'shattered' ? T("Bubar") : u.state === 'gone' ? (u.escaped ? T("Lolos") : T("Hancur")) : u.panicT > 0 ? T("Mengamuk") : u.morale < MORALE.waver ? T("Goyah") : u.engaged.length ? T("Bertempur") : T("Siap");
+export const battleOf = setup => new BattleSim({ T: TR.generateTerrain(setup.terrainOpts), seed: setup.seed, sides: setup.sides, siege: setup.siege, timeLimit: setup.timeLimit });
 export class BattleView {
-  constructor(root, setup, opts) {
-    this.root = root; this.opts = opts;
-    this.T = TR.generateTerrain(setup.terrainOpts);
-    this.sim = new BattleSim({ T: this.T, seed: setup.seed, sides: setup.sides, siege: setup.siege, timeLimit: setup.timeLimit });
+  // `kit`: what battle3d/load.js prepared for the 3D view, with the simulation already built.
+  constructor(root, setup, opts, kit = null) {
+    this.root = root; this.opts = opts; this.kit = kit;
+    this.sim = kit?.sim || battleOf(setup); this.T = this.sim.T;
     this.player = setup.sides.findIndex(s => s.isPlayer);
     this.colors = setup.sides.map(s => s.color);
     this.speed = 1; this.paused = false;
@@ -32,13 +35,16 @@ export class BattleView {
     this.keys = new Set();
     this.acc = 0; this.lastT = performance.now(); this.alive = true;
     this.al = 1; this.rt = 0;
-    this.scene = new Scene(this); this.ground = this.scene.ground;
+    this.scene = this.makeScene(); this.ground = this.scene.ground;
     this.build();
     this.focusArmy(true);
     audio.playMusic('battle', 3);
     audio.play('horn_signal', { vol: 0.6 });
     requestAnimationFrame(t => this.frame(t));
   }
+
+  makeScene() { return new Scene(this); }
+  helpText() { return T("<b>Klik</b> pilih unit · <b>tarik kotak</b> pilih banyak<br><b>Klik kanan</b> gerak / serang · <b>2× klik kanan</b> lari<br><b>Tarik klik kanan</b> bentuk barisan<br><b>Roda</b> zoom · <b>WASD</b>, tepi layar, atau tombol tengah: geser<br><b>Spasi</b> jeda · <b>1–3</b> kecepatan"); }
 
   // ---------- DOM ----------
   build() {
@@ -85,7 +91,7 @@ export class BattleView {
     this.miniBase.getContext('2d').drawImage(this.scene.mini, 0, 0, 220, 154);
     this.paintMiniTown();
     this.helpBtn = el('button', { class: 'ib help-btn', title: T("Kontrol"), html: uiIcon('help', 18), onclick: () => this.help.classList.toggle('hidden') });
-    this.help = el('div', { class: 'bhud-help hidden' }, el('div', { html: T("<b>Klik</b> pilih unit · <b>tarik kotak</b> pilih banyak<br><b>Klik kanan</b> gerak / serang · <b>2× klik kanan</b> lari<br><b>Tarik klik kanan</b> bentuk barisan<br><b>Roda</b> zoom · <b>WASD</b>, tepi layar, atau tombol tengah: geser<br><b>Spasi</b> jeda · <b>1–3</b> kecepatan") }));
+    this.help = el('div', { class: 'bhud-help hidden' }, el('div', { html: this.helpText() }));
     this.wrap.append(this.canvas, this.hudTop, this.timeBar, this.cards, this.orders, this.msgs, this.tip, this.deployBox, this.mini, this.helpBtn, this.help);
     this.root.append(this.wrap);
     this.resize();
@@ -114,7 +120,7 @@ export class BattleView {
     window.removeEventListener('resize', this.onResize); window.removeEventListener('mousemove', this.onMove);
     window.removeEventListener('mouseup', this.onUp); window.removeEventListener('keydown', this.onKey); window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
-    this.wrap.remove(); resetSprites(); // the atlas belongs to one battle
+    this.wrap.remove(); this.scene.dispose();
   }
   resize() {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -175,8 +181,8 @@ export class BattleView {
   cmdMode(k) { const s = this.selected().filter(u => canMode(u, k)); const v = !s.every(u => u[k]); s.forEach(u => this.sim.orderMode(u, k, v)); this.updateForms(); }
   updateForms() {
     const s = this.selected();
-    for (const b of this.formBtns) { const k = b.dataset.k, can = s.filter(u => canForm(u, k)); b.disabled = !can.length; b.classList.toggle('on', can.length > 0 && can.every(u => u.form === k)); }
-    for (const b of this.modeBtns) { const k = b.dataset.k, can = s.filter(u => canMode(u, k)); b.disabled = !can.length; b.classList.toggle('on', can.length > 0 && can.every(u => u[k])); }
+    for (const b of this.formBtns) { const k = b.dataset.k, can = s.filter(u => canForm(u, k)); put(b, 'disabled', !can.length); b.classList.toggle('on', can.length > 0 && can.every(u => u.form === k)); }
+    for (const b of this.modeBtns) { const k = b.dataset.k, can = s.filter(u => canMode(u, k)); put(b, 'disabled', !can.length); b.classList.toggle('on', can.length > 0 && can.every(u => u[k])); }
   }
   cmdWidth(f) { for (const u of this.selected()) { this.sim.setFiles(u, u.files * f); if (this.sim.phase === 'deploy') this.sim.snapSoldiers(u); } }
   askRetreat() {
@@ -233,13 +239,14 @@ export class BattleView {
     const [wx, wy] = this.toWorld(e.offsetX, e.offsetY);
     this.mouse.down = { b: e.button, sx: e.offsetX, sy: e.offsetY, wx, wy, shift: e.shiftKey || e.ctrlKey, cx: this.cam.x, cy: this.cam.y };
   }
+  dragCam(d) { this.cam.x = this.camT.x = d.cx - (this.mouse.x - d.sx) / this.cam.z; this.cam.y = this.camT.y = d.cy - (this.mouse.y - d.sy) / (this.cam.z * K); this.clampCam(); this.clampCam(this.camT); }
   onMouseMove(e) {
     const r = this.canvas.getBoundingClientRect();
     this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
     this.mouse.inside = e.target === this.canvas;
     [this.mouse.wx, this.mouse.wy] = this.toWorld(this.mouse.x, this.mouse.y);
     const d = this.mouse.down;
-    if (d && d.b === 1) { this.cam.x = this.camT.x = d.cx - (this.mouse.x - d.sx) / this.cam.z; this.cam.y = this.camT.y = d.cy - (this.mouse.y - d.sy) / (this.cam.z * K); this.clampCam(); this.clampCam(this.camT); }
+    if (d && d.b === 1) this.dragCam(d);
     if (d && d.b === 0 && Math.hypot(this.mouse.x - d.sx, this.mouse.y - d.sy) > 6) d.box = true;
     if (d && d.b === 2 && Math.hypot(this.mouse.x - d.sx, this.mouse.y - d.sy) > 12) d.line = true;
     const u = !d ? this.unitAt(this.mouse.wx, this.mouse.wy) : null;
@@ -336,12 +343,12 @@ export class BattleView {
   // ---------- loop ----------
   frame(t) {
     if (!this.alive) return;
-    const dt = Math.min(0.1, (t - this.lastT) / 1000); this.lastT = t;
+    const dt = clamp((t - this.lastT) / 1000, 0, 0.1); this.lastT = t;
     this.updateCamera(dt);
     const S = this.sim;
     if (!this.paused && S.phase === 'battle') {
       this.acc += dt * this.speed;
-      let n = 0; while (this.acc >= DT && n < 12) { S.step(); this.acc -= DT; n++; }
+      let n = 0; while (this.acc >= DT && n < 12) { S.step(); this.scene.stepped(); this.acc -= DT; n++; }
       if (n >= 12) this.acc = 0;
     }
     this.al = S.phase === 'battle' && !this.paused ? clamp(this.acc / DT, 0, 1) : 1;
@@ -353,9 +360,9 @@ export class BattleView {
     if (S.over && !this.ended) { this.ended = true; setTimeout(() => this.showEnd(), 1400); }
     requestAnimationFrame(tt => this.frame(tt));
   }
-  updateCamera(dt) {
-    const c = this.cam, TX = this.camT, k = this.keys;
-    let ix = 0, iy = 0;
+  // Where the player pushes the camera: keys and screen edges, -1..1.
+  wish() {
+    const k = this.keys; let ix = 0, iy = 0;
     if (k.has('w') || k.has('arrowup')) iy -= 1;
     if (k.has('s') || k.has('arrowdown')) iy += 1;
     if ((k.has('a') && !k.has('control')) || k.has('arrowleft')) ix -= 1;
@@ -365,7 +372,10 @@ export class BattleView {
       if (this.mouse.x < m) ix -= 1; else if (this.mouse.x > this.W - m) ix += 1;
       if (this.mouse.y < m) iy -= 1; else if (this.mouse.y > this.H - m) iy += 1;
     }
-    const sp = 760 / c.z;
+    return [ix, iy];
+  }
+  updateCamera(dt) {
+    const c = this.cam, TX = this.camT, [ix, iy] = this.wish(), sp = 760 / c.z;
     const ease = 1 - Math.exp(-dt * 9);
     this.camV.x += (ix * sp - this.camV.x) * ease; this.camV.y += (iy * sp - this.camV.y) * ease;
     TX.x += this.camV.x * dt; TX.y += this.camV.y * dt / K;
@@ -457,24 +467,24 @@ export class BattleView {
   updateHud() {
     const S = this.sim;
     const m = Math.floor(S.time / 60), s = Math.floor(S.time % 60);
-    this.timeEl.textContent = `${m}:${String(s).padStart(2, '0')}`;
+    put(this.timeEl, 'textContent', `${m}:${String(s).padStart(2, '0')}`);
     const me = S.stats(this.player), en = S.stats(1 - this.player);
-    this.numMe.textContent = fmt(me.men); this.numEn.textContent = fmt(en.men);
+    put(this.numMe, 'textContent', fmt(me.men)); put(this.numEn, 'textContent', fmt(en.men));
     const pw = side => S.units.filter(u => u.side === side && u.state === 'ready').reduce((t, u) => t + u.men * (0.5 + clamp(u.morale / 60, 0, 1) * 0.5), 0);
     const a = pw(this.player), b = pw(1 - this.player);
-    this.balEl.style.setProperty('--p', (a + b ? a / (a + b) * 100 : 50).toFixed(1) + '%');
+    put(this.balEl, '--p', Math.round(a + b ? a / (a + b) * 100 : 50) + '%');
     for (const [u, card] of this.cardEls) {
       card.classList.toggle('sel', u.selected);
       card.classList.toggle('rout', u.state === 'routing' || u.state === 'shattered');
       card.classList.toggle('dead', u.state === 'gone');
       card.classList.toggle('fight', u.engaged.length > 0 && u.state === 'ready');
-      card.querySelector('.men').textContent = u.mount === 'ele' ? T("{0} gajah", u.men) : u.men;
+      put(card.querySelector('.men'), 'textContent', String(u.mount === 'ele' ? T("{0} gajah", u.men) : u.men));
       const mf = u.state === 'ready' ? clamp(u.morale / 60, 0.05, 1) : 0;
-      const bar = card.querySelector('.mor i'); bar.style.width = (mf * 100) + '%'; bar.style.background = mf > 0.5 ? '#79c86a' : mf > 0.25 ? '#e8c04a' : '#e0702a';
-      card.title = `${u.name}: ${MORALE_STATE(u)}${u.def.range ? T(", amunisi {0}", u.ammo) : ''}${u.isGen ? '\n' + genTraitLines(u).join('\n') : ''}`;
+      const bar = card.querySelector('.mor i'); put(bar, 'width', Math.ceil(mf * 25) * 4 + '%'); put(bar, 'background', mf > 0.5 ? '#79c86a' : mf > 0.25 ? '#e8c04a' : '#e0702a');
+      put(card, 'title', `${u.name}: ${MORALE_STATE(u)}${u.def.range ? T(", amunisi {0}", u.ammo) : ''}${u.isGen ? '\n' + genTraitLines(u).join('\n') : ''}`);
     }
     const recent = S.messages.slice(-5);
-    this.msgs.innerHTML = recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(1 - (S.time - m.t) / 30, 0.2, 1), m.text)).join('');
+    put(this.msgs, 'innerHTML', recent.map(m => T("<div class=\"{0}\" style=\"opacity:{1}\">{2}</div>", m.side === this.player ? 'mine' : m.side === null ? '' : 'enemy', clamp(Math.round(10 - (S.time - m.t) / 3) / 10, 0.2, 1), m.text)).join(''));
     this.updateForms(); this.updateDoctrine(); this.updateSiegeBox();
     this.drawMinimap();
   }
@@ -492,7 +502,7 @@ export class BattleView {
   updateDoctrine() {
     const sd = this.sim.sides[this.player], D = DOCTRINES[sd.doctrine]; if (!this.docEl) this.wrap.append(this.docEl = el('div', { class: 'bhud-doc hidden' }));
     this.docEl.classList.toggle('hidden', !D || this.sim.phase !== 'battle'); if (!D || !sd.docNeeds) return;
-    this.docEl.innerHTML = `<b>${L(D.name)}</b> <span class="num">${Math.round((sd.docPower || 0) * 100)}%</span><div class="tip-bar"><i style="width:${(sd.docPower || 0) * 100}%"></i></div>${D.needs.map((n, i) => `<div class="doc-need${sd.docNeeds[i] ? ' ok' : ''}">${L(DOCTRINE_NEEDS[n])}</div>`).join('')}`;
+    put(this.docEl, 'innerHTML', `<b>${L(D.name)}</b> <span class="num">${Math.round((sd.docPower || 0) * 100)}%</span><div class="tip-bar"><i style="width:${Math.round((sd.docPower || 0) * 100)}%"></i></div>${D.needs.map((n, i) => `<div class="doc-need${sd.docNeeds[i] ? ' ok' : ''}">${L(DOCTRINE_NEEDS[n])}</div>`).join('')}`);
   }
   drawMinimap() {
     const g = this.mini.getContext('2d'), W = 220, H = 154, sx = W / TR.BW, sy = H / TR.BH;
@@ -505,10 +515,10 @@ export class BattleView {
       const w = Math.max(3, u.w * sx), d = Math.max(2.5, u.d * sy);
       g.save(); g.translate(u.x * sx, u.y * sy); g.rotate(u.a + Math.PI / 2); g.fillRect(-w / 2, -d / 2, w, d); g.strokeRect(-w / 2, -d / 2, w, d); g.restore();
     }
-    const hw = this.W / 2 / this.cam.z, hh = this.H / 2 / (this.cam.z * K);
-    g.strokeStyle = 'rgba(255,240,200,0.9)'; g.lineWidth = 1.2;
-    g.strokeRect((this.cam.x - hw) * sx, (this.cam.y - hh) * sy, hw * 2 * sx, hh * 2 * sy);
+    g.strokeStyle = 'rgba(255,240,200,0.9)'; g.lineWidth = 1.2; g.beginPath(); this.sight().forEach(([x, y], i) => i ? g.lineTo(x * sx, y * sy) : g.moveTo(x * sx, y * sy)); g.closePath(); g.stroke();
   }
+  // The corners of the visible ground, for the minimap.
+  sight() { const hw = this.W / 2 / this.cam.z, hh = this.H / 2 / (this.cam.z * K), { x, y } = this.cam; return [[x - hw, y - hh], [x + hw, y - hh], [x + hw, y + hh], [x - hw, y + hh]]; }
   paintMini() { this.miniBase.getContext('2d').drawImage(this.scene.mini, 0, 0, 220, 154); this.paintMiniTown(); }
   paintMiniTown() {
     const g = this.miniBase.getContext('2d'), sx = 220 / TR.BW, sy = 154 / TR.BH;

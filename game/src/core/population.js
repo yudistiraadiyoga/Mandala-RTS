@@ -1,10 +1,11 @@
 // Three classes of people per province: who can be recruited, how they grow, and where armies find replacements.
 import { UNITS } from '../data/units.js';
 import { FACTIONS } from '../data/factions.js';
-import { CLASSES, CAP, GROW, POP_RULES as RULE } from '../data/population.js';
+import { CLASSES, CAP, POP_RULES as RULE } from '../data/population.js';
 import { PROV_REGION } from '../data/regions.js';
 import { UNITS_BY_REGION } from '../data/units.js';
 import { PROV_IDS, NB, SEA } from './world.js';
+import { N } from './formulas.js';
 import { provinceGrowth, siegeOf, provinceOrder } from './rules.js';
 
 export const classOf = d => d.region ? 'lokal' : d.tier >= 3 ? 'elite' : 'rakyat';
@@ -12,28 +13,25 @@ export const classOf = d => d.region ? 'lokal' : d.tier >= 3 ? 'elite' : 'rakyat
 export const heads = (d, men) => Math.round(men * (RULE.crew[d.cls] || 1));
 
 export function popCap(s, pid, k) {
-  const P = s.provinces[pid], C = CAP[k], F = FACTIONS[P.owner];
+  const P = s.provinces[pid], F = FACTIONS[P.owner]; let built = 0;
   if (k === 'lokal' && !UNITS_BY_REGION[PROV_REGION[pid]]?.length) return 0;
-  let n = C.base + C.level * P.level; for (const b in C.bld) n += C.bld[b] * (P.buildings[b] || 0);
-  if (s.factions[P.owner]?.capital === pid) n += C.capital;
-  return Math.round(n * (F?.culture && F.culture !== P.culture ? C.foreign : 1));
+  for (const b in CAP[k].bld) built += CAP[k].bld[b] * (P.buildings[b] || 0);
+  return N.popCap(CLASSES.indexOf(k), P.level, built, s.factions[P.owner]?.capital === pid, !!F?.culture && F.culture !== P.culture);
 }
 export function initPop(s, share = RULE.start) {
   for (const pid of PROV_IDS) s.provinces[pid].pop ||= Object.fromEntries(CLASSES.map(k => [k, Math.round(popCap(s, pid, k) * share)]));
 }
 // Men of one class that come of age in a province this turn.
 export function popGrowth(s, pid, k) {
-  const P = s.provinces[pid], cap = popCap(s, pid, k); if (P.pop[k] > cap) return -Math.ceil((P.pop[k] - cap) * 0.1);
-  if (siegeOf(s, pid)) return k === 'rakyat' ? -Math.round(P.pop[k] * RULE.hunger) : 0;
-  const food = 0.7 + 0.15 * provinceGrowth(s, pid), calm = provinceOrder(s, pid).total < 0 ? 0.6 : 1;
-  return Math.min(cap - P.pop[k], Math.max(1, Math.round(cap * GROW[k] * food * calm)));
+  const P = s.provinces[pid], cap = popCap(s, pid, k), shut = !!siegeOf(s, pid), open = !shut && P.pop[k] <= cap;
+  return N.popGrowth(CLASSES.indexOf(k), P.pop[k], cap, open ? provinceGrowth(s, pid) : 0, open && provinceOrder(s, pid).total < 0, shut);
 }
 export function growPop(s) {
   const add = PROV_IDS.map(pid => CLASSES.map(k => popGrowth(s, pid, k)));
   PROV_IDS.forEach((pid, i) => CLASSES.forEach((k, j) => { const p = s.provinces[pid].pop; p[k] = Math.max(0, p[k] + add[i][j]); }));
 }
 // Empty farms and workshops pay less: 0 when the province is full.
-export function taxLoss(s, pid) { const P = s.provinces[pid], cap = popCap(s, pid, 'rakyat'); return cap ? RULE.tax * Math.max(0, 1 - P.pop.rakyat / cap - (1 - RULE.start)) : 0; }
+export function taxLoss(s, pid) { return N.taxLoss(s.provinces[pid].pop.rakyat, popCap(s, pid, 'rakyat')); }
 
 export const popFor = (s, pid, d) => s.provinces[pid].pop[classOf(d)];
 export function levy(s, pid, d, men) { const p = s.provinces[pid].pop, k = classOf(d); p[k] = Math.max(0, p[k] - heads(d, men)); }

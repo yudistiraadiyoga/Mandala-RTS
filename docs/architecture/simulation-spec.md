@@ -72,6 +72,8 @@ Setiap aturan baru di `sim.js` diperiksa padanannya di `autoResolve()` (`game/sr
 | --- | --- |
 | `core/turn.js`, `core/ai.js` | Urutan giliran dan keputusan AI |
 | `core/rules.js` | Pendapatan, ketertiban, lingkar Mandala, dan cache aturan |
+| `core/geo.js` | Peta kontinu: gerak AP, Zone of Control, penglihatan, bangunan ekonomi. Aktif bila `s.geo` |
+| `core/formulas.js` | Rumus angka murni, dengan padanan Rust di `campaign_sim/rules.rs` |
 | `core/population.js` | Bangsawan, Rakyat, Lokal: batas, pertumbuhan, wajib militer, isi ulang |
 | `core/diplomacy.js` | Hubungan, `dealValue()`, Keandalan, perjanjian |
 | `core/politics.js` | Gubernur, Loyalitas, persekongkolan, pemisahan |

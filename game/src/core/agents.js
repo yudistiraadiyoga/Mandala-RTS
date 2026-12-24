@@ -14,6 +14,8 @@ import { newGeneral } from './generals.js';
 import { figureFalls } from './figures.js';
 import { clamp, makeRng, hashStr } from './util.js';
 import { T, L, M as Msg, REFS } from '../i18n/index.js';
+import * as G from './geo.js';
+import { hooks } from './military.js';
 
 REFS.agent = v => L(AGENTS[v.agent].name);
 REFS.act = v => L(ACTIONS[v.act].name);
@@ -36,6 +38,7 @@ export function hire(s, f, kind, prov = s.factions[f].capital) {
   s.factions[f].gold -= i.cost;
   const id = 'g' + (s.nextAgentId++), rng = makeRng(s.seed + s.turn * 37 + hashStr(id + f)), list = (kind === 'pemuka' && TEACHER_NAMES[FACTIONS[f].religion]) || AGENT_NAMES[FACTIONS[f].culture] || AGENT_NAMES.nusantara, used = new Set(agentsOf(s, f).map(a => a.name)), free = list.filter(n => !used.has(n));
   s.agents[id] = { id, faction: f, kind, name: rng.pick(free.length ? free : list), prov, skill: 1, xp: 0, moves: 0, acted: s.turn };
+  if (s.geo) G.settle(s, s.agents[id], prov);
   R.touch(s); return s.agents[id];
 }
 export function dismissAgent(s, id) { delete s.agents[id]; R.touch(s); }
@@ -47,7 +50,9 @@ export function walk(s, a, limit = a.moves) {
   for (let i = 1; i <= limit; i++) { const next = []; for (const p of edge) for (const n of [...NB[p], ...SEA[p]]) if (out[n] === undefined) { out[n] = i; next.push(n); } edge = next; }
   return out;
 }
-export function moveAgent(s, a, pid) { const d = walk(s, a)[pid]; if (!d) return false; a.prov = pid; a.moves -= d; R.touch(s); return true; }
+export function moveAgent(s, a, pid) { const d = walk(s, a)[pid]; if (!d) return false; a.moves -= d; if (s.geo) { const from = [a.x, a.y]; G.settle(s, a, pid); hooks.move?.(a, null, pid, [from, [a.x, a.y]]); } a.prov = pid; R.touch(s); return true; }
+// Peta kontinu: agen berjalan ke titik mana pun yang terjangkau.
+export function moveAgentTo(s, a, x, y) { const go = G.advance(s, a, { x, y }, true); if (go.error) return false; if (go.path.length > 1) hooks.move?.(a, go.from, a.prov, go.path); R.touch(s); return true; }
 // The first province on the way to a goal that can be reached now.
 function toward(s, a, goal) {
   const near = walk(s, a); if (near[goal] !== undefined) return goal;
@@ -160,6 +165,7 @@ export function agentMoney(s, f) {
 // Provinces where a realm sees armies and agents: its own land, that of allies and vassals, the lands next to them, next to its armies and next to its spies.
 export function visible(s, f) {
   return R.cached(s, 'eyes:' + f, () => {
+    if (s.geo) return new Set(PROV_IDS.filter(p => G.knows(s, f, p)));
     const out = new Set(), look = p => { out.add(p); for (const n of NB[p]) out.add(n); };
     const mine = {}; for (const p of PROV_IDS) { const o = s.provinces[p].owner; if (mine[o] ??= R.friendly(s, f, o)) { look(p); if (o === f) for (const n of SEA[p]) out.add(n); } }
     for (const a of Object.values(s.armies)) if (a.faction === f) look(a.prov);

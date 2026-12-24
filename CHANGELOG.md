@@ -6,6 +6,42 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Delapan budaya dalam 3D (Slice 5)
+
+- Pertempuran dari kampanye sekarang 3D untuk semua kerajaan: 158 unit dan delapan jenis panglima, dengan badan, zirah, helm, perisai, dan senjata menurut budayanya. Versi 2.5D tetap bisa dipilih di Pengaturan.
+- Pemanah, senapan, sumpit, lembing, meriam, manjanik, kavaleri, pemanah berkuda, dan gajah berzirah punya geraknya sendiri. Panah menancap di tubuh dan perisai; kuda, gajah, dan meriam melempar orang.
+- Medannya berbukit dan berumput, dengan sungai, hutan, kota bertembok yang bisa runtuh, asap mesiu, debu, dan api.
+- Atap, tembok, dan pohon di antara kamera dan titik yang dilihat menjadi tembus pandang.
+- Potret 3D yang hidup untuk semua 164 tokoh, serta panglima, gubernur, dan agen, di layar kerajaan, diplomasi, dan pasukan.
+- Hasil pertempuran tidak berubah: aturannya sama dengan versi 2.5D, dan gambarnya mengikuti aturan itu di setiap langkah.
+- Giliran AI di peta 3D sekitar empat kali lebih cepat, dengan jalannya kampanye yang sama persis.
+- Uji beban baru `npm run stress`: AI lawan AI ratusan giliran, dengan sebagian pertempuran benar-benar dimainkan.
+- Aset 3D bisa dibangun ulang dengan tekstur prajurit dan busana dua kali lebih tajam, di Google Colab (`tools/colab/`) atau di komputer sendiri (`MANDALA_MUTU=2`).
+- Belum ada: pertempuran laut.
+
+### Peta kampanye 3D (Slice 4)
+
+- Kampanye terbuka di peta Asia 3D: pegunungan, sungai dan jembatan, hutan, pantai, musim, serta Fog of War bergaya lukisan tinta. Peta 2.5D tetap bisa dipilih di menu utama atau di tengah permainan.
+- Pasukan, armada, dan agen bergerak bebas dengan Action Points. Medan, jalan, angin monsun, lumpur, dan salju memengaruhi biayanya.
+- Zone of Control: pasukan dan kota bergarnisun menahan musuh yang lewat di dekatnya.
+- Sawah, pelabuhan, tambang, tempat ibadah, dan pos dagang berdiri di luar kota dan bisa dijarah, dibakar, dan diperbaiki satu per satu.
+- Pasukan bisa bertempur di lapangan, di luar kota.
+- Hitungan populasi, pengepungan, diplomasi, dan politik di peta 3D berjalan di Rust, dengan hasil yang sama persis dengan versi JavaScript.
+- Belum ada: pertempuran laut. Pasukan di laut tidak menyerang dan tidak punya Zone of Control.
+
+### Pertempuran 3D (Slice 3)
+
+- Laga Majapahit lawan Ashikaga di `3d.html` sekarang sungguhan: prajurit berpasangan satu lawan satu atau dua lawan satu, menyerang, menangkis, menahan dengan perisai, menghindar, terluka, dan gugur. Pasukan yang moralnya habis kabur dan dikejar.
+- Aturannya sama dengan pertempuran 2.5D: peluang kena, zirah yang aus, lethality, moral, dan kelelahan.
+- Taktik budaya: Supit Urang, Garuda Wyuha, Tulughma, dan Serbuan Samurai, dipilih dari panel laga.
+- Pengaturan baru "Darah dan luka": Tanpa darah, Sedang (bawaan), atau Penuh. Hanya mengubah tampilan, bukan hasil. Berlaku juga di pertempuran 2.5D.
+
+### Wajah dan prajurit 3D (Slice 2)
+
+- Bhayangkara Majapahit dan samurai Ashikaga menggantikan prajurit sementara di `3d.html`: zirah, senjata, dan warna faksi sendiri, dengan gerak diam, berjalan, dan bertempur.
+- Setiap faksi punya 16 wajah prajurit yang berbeda, dengan lima ekspresi. Helm dan ikat kepala tidak menutup wajah.
+- Potret 3D yang hidup untuk semua tokoh Majapahit dan Ashikaga di layar kerajaan dan panel pasukan. Kerajaan lain masih memakai huruf awal.
+
 ### Pondasi 3D (Slice 1)
 
 - Halaman uji `3d.html`: 4.000 prajurit sementara maju dan bertemu di medan 3D. Game 2.5D tidak berubah.

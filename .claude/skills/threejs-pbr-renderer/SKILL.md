@@ -16,7 +16,7 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 ## File Kunci Proyek
 
 - `game/src/render3d/bridge.js`: memori simulasi. `game/src/render3d/crowd.js`: kelas `Crowd`, prajurit instanced.
-- `game/src/render3d/vat.js`: `bakeVat()`, `useVat()`. `game/src/render3d/stage.js`: `createStage()`, matahari, tanah, kabut.
+- `game/src/render3d/kit.js`: merakit potongan. `game/src/render3d/skin.js`: gerak bertulang di GPU. `game/src/battle3d/`: medan, kota, dan kamera pertempuran. `game/src/render3d/stage.js`: `createStage()`, matahari, tanah, kabut.
 - `game/src/render3d/main.js`: kamera, parameter alamat, HUD. `game/src/render3d/bench.js`: tiga adegan ukur.
 - `tools/bench-3d.mjs`: menjalankan tolok ukur di Chrome dan GPU asli.
 - `scripts/vendor-three.mjs`: berkas Three.js yang dikirim ke pemain.
@@ -26,8 +26,8 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 
 - GPU acuan adalah AMD FirePro M4150 1 GB dan Intel HD 5500. Biaya terbesarnya mewarnai piksel: material PBR penuh pada bidang seluas layar memakan 7–8 ms.
 - Pembuangan dan pemilihan LOD dilakukan Rust. `frustumCulled` pada mesh prajurit harus `false`.
-- PBR penuh hanya untuk LOD0; LOD1, LOD2, dan tanah memakai pencahayaan difus. Tanah digambar terakhir (`renderOrder`).
-- Material bayangan (`customDepthMaterial`) juga harus membaca VAT. Bila lupa, bayangan prajurit diam.
+- PBR penuh hanya untuk potret. LOD0 memakai kilap ringan yang mengikuti kekasaran dan logam bahan; LOD1, LOD2, dan tanah memakai pencahayaan difus. Tanah digambar terakhir (`renderOrder`).
+- Material bayangan (`customDepthMaterial`) juga harus membaca tekstur gerak. Bila lupa, bayangan prajurit diam.
 - Tidak ada bundler. Modul tambahan dari `three/addons` harus ditambahkan ke `scripts/vendor-three.mjs` dan import map di `game/3d.html`.
 - Three.js dikunci ke satu versi di `package.json`. API-nya berubah antarversi; baca panduan migrasi sebelum menaikkan.
 
@@ -35,7 +35,7 @@ Tampilan membaca simulasi dan menggambarnya. Ribuan prajurit harus tetap murah: 
 
 1. Ukur dulu di mesin yang sama: `npm run bench:3d`.
 2. Tentukan biaya yang ditambah: segitiga, panggilan gambar, piksel (overdraw, pass layar penuh), atau unggahan data. Bandingkan dengan tabel anggaran.
-3. Perluas material bawaan lewat `onBeforeCompile`, dan beri `customProgramCacheKey` yang berbeda untuk setiap varian. Jangan menulis ulang pencahayaan PBR.
+3. Perluas material bawaan lewat `onBeforeCompile`, dan beri `customProgramCacheKey` yang berbeda untuk setiap varian, termasuk setiap angka yang ditulis ke dalam shader. Jangan memakai `flat varying`: di Direct3D waktu GPU menjadi 2–3 kali lipat.
 4. Tekstur warna memakai `SRGBColorSpace`; normal, kekasaran, logam, dan AO tetap linear.
 5. Unggah hanya bagian yang dipakai: `addUpdateRange` sepanjang `count`.
 6. Efek berat (CSM, SSAO, bloom, bayangan LOD2) masuk ke tingkat kualitas Rendah / Sedang / Tinggi. Tingkat Rendah wajib 60 FPS di GPU acuan.

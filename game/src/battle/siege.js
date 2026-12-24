@@ -130,7 +130,7 @@ function bombard(S, u, p) {
   const flight = dist / (art ? 520 : 300), hit = clamp(1.15 - dist / 900, 0.45, 1) * (def.arc === 'flat' ? 1 : 0.8);
   S.siege.shots ||= []; S.siege.shots.push({ at: S.time + flight, p, dmg: n * hit * (art ? A.shotWall.art : A.shotWall.rocket) * u.dmgMul * (def.rdmg || 1) / (1 + (S.sides[1].fx.wallHp || 0)), fire: !art || def.arc !== 'flat' });
   for (let i = 0; i < Math.min(24, n); i++) { const k = S.rng(), t0 = S.time + S.rng() * (art ? 0.3 : 1.2), sx = u.x + (S.rng() - 0.5) * u.w, x1 = p.x0 + (p.x1 - p.x0) * k; S.projectiles.push({ x0: sx, y0: u.y, x1, y1: p.y0 + (p.y1 - p.y0) * k, t0, t1: t0 + flight, kind: art ? 'ball' : 'rocket', h: def.arc === 'flat' ? 0 : dist * 0.15 }); }
-  S.ev({ t: 'volley', cls: def.cls, x: u.x, y: u.y, side: u.side, flight }); if (def.fire) S.effects.push({ kind: 'smoke', x: u.x + Math.cos(u.a) * u.d / 2, y: u.y + Math.sin(u.a) * u.d / 2, t: S.time, r: 22, w: u.w });
+  S.ev({ t: 'volley', cls: def.cls, x: u.x, y: u.y, side: u.side, flight, by: u.id, wall: [p.x, p.y] }); if (def.fire) S.effects.push({ kind: 'smoke', x: u.x + Math.cos(u.a) * u.d / 2, y: u.y + Math.sin(u.a) * u.d / 2, t: S.time, r: 22, w: u.w });
 }
 export function resolveShots(S) {
   const Q = S.siege; if (!Q.shots?.length) return;
@@ -160,7 +160,7 @@ function shootTowers(S, dt) {
     if (!t) { q.reload = 0.5; continue; } q.reload = A.towerReload * (0.85 + S.rng() * 0.3) * (S.rain ? 1.15 : 1);
     const p = A.towerHit * (t.gear ? A.gear[t.gear].cover : 1) * (1 - (t.def.shield || 0) * 0.6) * (t.form === 'loose' ? 0.7 : 1) * (1 + (ord.acc || 0)), arm = S.armorOf(t);
     for (let i = 0; i < Q.shotsPer; i++) if (S.rng() < p) S.strike(t, A.towerDmg, A.towerAp, A.towerLeth, arm, null, false);
-    for (let i = 0; i < 6; i++) S.projectiles.push({ x0: q.x, y0: q.y, x1: t.x + (S.rng() - 0.5) * t.w * 0.7, y1: t.y + (S.rng() - 0.5) * t.d, t0: S.time + S.rng() * 0.3, t1: S.time + 0.3 + Math.sqrt(bd) / 380, kind: 'arrow', h: 18 });
+    for (let i = 0; i < 6; i++) S.projectiles.push({ x0: q.x, y0: q.y, x1: t.x + (S.rng() - 0.5) * t.w * 0.7, y1: t.y + (S.rng() - 0.5) * t.d, t0: S.time + S.rng() * 0.3, t1: S.time + 0.3 + Math.sqrt(bd) / 380, kind: 'arrow', h: 18, tower: true });
     S.ev({ t: 'volley', cls: 'archer', x: q.x, y: q.y, side: 1, flight: 0.5 });
   }
 }

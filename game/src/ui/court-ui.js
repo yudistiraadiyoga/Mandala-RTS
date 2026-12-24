@@ -4,6 +4,7 @@ import { regionName } from '../data/regions.js';
 import { PLOT, ACTS } from '../data/politics.js';
 import * as PO from '../core/politics.js';
 import { generalTraitChips } from './traitsui.js';
+import { portrait } from './portrait-ui.js';
 import { confirmBox, toast } from './modal.js';
 import { uiIcon } from './icons.js';
 import { audio } from '../audio.js';
@@ -38,6 +39,6 @@ export function courtSection(ui, redraw, go) {
   const s = ui.s, all = PO.people(s, ui.me).sort((a, b) => PO.isPlotting(b.who) - PO.isPlotting(a.who) || a.who.loyal - b.who.loyal), box = el('div', { class: 'court' }, el('h4', {}, T('Loyalitas dan ambisi')));
   box.append(el('p', { class: 'dim' }, T('Panglima yang tidak setia membawa pasukannya. Gubernur yang tidak setia membawa wilayahnya. Arahkan kursor ke batang untuk melihat sebabnya.')));
   if (!all.length) box.append(el('p', { class: 'dim' }, T('Belum ada panglima atau gubernur.')));
-  box.append(el('div', { class: 'court-list' }, ...all.map(p => el('div', { class: 'court-row' }, el('button', { class: 'court-n', onclick: () => go(p.kind === 'gen' ? p.army.prov : PO.regionProvs(s, ui.me, p.region)[0], p.army) }, el('span', { html: uiIcon(p.kind === 'gen' ? 'army' : 'pemerintahan', 18) }), el('span', {}, el('b', {}, p.who.name), el('small', {}, p.kind === 'gen' ? T('Panglima di {0}', PROV[p.army.prov].name) : T('Gubernur wilayah {0}', regionName(p.region))))), personBox(ui, p, redraw)))));
+  box.append(el('div', { class: 'court-list' }, ...all.map(p => el('div', { class: 'court-row' }, el('button', { class: 'court-n', onclick: () => go(p.kind === 'gen' ? p.army.prov : PO.regionProvs(s, ui.me, p.region)[0], p.army) }, portrait({ name: p.who.name, faction: p.f, fig: p.who.fig, kind: p.kind === 'gen' ? null : 'duta' }, { size: 56, ...(PO.isPlotting(p.who) ? { mood: 'pain', strength: 0.35 } : {}) }), el('span', {}, el('b', {}, p.who.name), el('small', {}, p.kind === 'gen' ? T('Panglima di {0}', PROV[p.army.prov].name) : T('Gubernur wilayah {0}', regionName(p.region))))), personBox(ui, p, redraw)))));
   return box;
 }

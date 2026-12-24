@@ -8,7 +8,7 @@ import { UNIT, WALL_HIGH, mx, mz, yawOf } from '../render3d/field.js';
 
 const CHAR = 128, SEE = 256; // bendera `face` di Stock.put
 const LEAF = { leaf: ['#5d7a32', '#6f8a3a', '#4f6b2c'], palm: ['#6f9238', '#7fa044', '#86a24c'], pine: ['#38512f', '#446036', '#30472c'], bush: ['#6b7d3c', '#7b8646', '#59702f'] };
-const TREE = { leaf: ['pohon_rimbun', 8.2], palm: ['pohon_1', 8.6], pine: ['pohon_cemara', 9.6], bush: ['semak', 1.7] };
+const TREE = { leaf: ['pohon_rimbun', 8.2], palm: ['pohon_1', 8.6], pine: ['pohon_cemara', 9.6], bush: ['semak', 1.7] }, SHEER = new Set(['pohon_rimbun', 'pohon_cemara']); // punya bentuk jarang untuk pohon yang sedang tembus pandang
 
 // Bentuk kecil yang tidak ada di peta.glb. Lapis 0 (`rupa.a` = 40) = warna biasa.
 function boxes(list) {
@@ -24,11 +24,17 @@ function boulder() {
   for (let i = 0; i < n; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = 0.78 + 0.16 * Math.sin(x * 4 + y * 3) * Math.cos(z * 3.4 + x) + 0.1 * Math.sin(y * 7 + z * 5); P.setXYZ(i, x * k, Math.max(-0.2, y * k * 0.8), z * k); col.set([150, 142, 128, 40], i * 4); }
   g.setAttribute('rupa', new THREE.BufferAttribute(col, 4, true)); g.computeVertexNormals(); const idx = new Uint16Array(n); for (let i = 0; i < n; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeBoundingBox(); return g;
 }
-// Pohon laga: batang dan lembar-lembar daun kecil yang tepinya dibentuk shader (uv 1..2). Arah cahayanya mengikuti tajuk, bukan lembarnya.
-function tree(seed, { cards, size, trunk, place }) {
+// Pohon laga: batang, inti tajuk yang padat dan gelap, lalu lembar-lembar daun kecil yang tepinya dibentuk shader (uv 1..2). Arah cahayanya
+// mengikuti tajuk, bukan lembarnya. Inti digambar lebih dulu: ia menutup lembar di sisi belakang, sehingga hutan lebat tetap ringan.
+function tree(seed, { cards, size, trunk, place, core = [] }) {
   const rng = makeRng(seed), pos = [], nor = [], uv = [], col = [], idx = [], bark = tint('#6b4f35');
   const ring = (y, r, x) => Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * 1.0472) * r, y, Math.sin(i * 1.0472) * r]);
   if (trunk) { const rows = [ring(0, trunk.r * 1.5, 0), ring(trunk.h * 0.3, trunk.r, 0), ring(trunk.h, trunk.r * 0.45, trunk.lean || 0)]; for (const row of rows) row.forEach(([x, y, z], i) => { pos.push(x, y, z); nor.push(Math.cos(i * 1.0472), 0.1, Math.sin(i * 1.0472)); uv.push(0, 0); col.push(bark.r * 255, bark.g * 255, bark.b * 255, 40); }); for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { const a = j * 6 + i, b = j * 6 + (i + 1) % 6; idx.push(a, a + 6, b, b, a + 6, b + 6); } }
+  for (const [x, y, z, r, tall = 0] of core) { // bola, atau kerucut bila `tall` diisi
+    const shape = tall ? new THREE.ConeGeometry(r, tall, 7, 3) : new THREE.IcosahedronGeometry(r, 1), P = shape.attributes.position, k = pos.length / 3;
+    for (let i = 0; i < P.count; i++) { const n = new THREE.Vector3(P.getX(i), P.getY(i) * (tall ? 0.3 : 1), P.getZ(i)).normalize(), g = 128 + 52 * n.y; pos.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); nor.push(n.x, n.y, n.z); uv.push(-1, 0); col.push(g, g, g, 72); if (!shape.index) idx.push(k + i); }
+    if (shape.index) for (const i of shape.index.array) idx.push(k + i);
+  }
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), N = new THREE.Vector3();
   for (let i = 0; i < cards; i++) {
     const { at, out, s = 1 } = place(i / cards, rng), k = pos.length / 3, w = size * s * (0.8 + rng() * 0.5); N.set(rng() - 0.5, rng() * 0.9, rng() - 0.5).addScaledVector(out, 0.7).normalize(); X.set(rng() - 0.5, rng() - 0.5, rng() - 0.5).cross(N).normalize(); Y.crossVectors(N, X);
@@ -40,13 +46,15 @@ function tree(seed, { cards, size, trunk, place }) {
 }
 const crown = (blobs, V = THREE.Vector3) => (k, rng) => { const [x, y, z, r] = blobs[Math.floor(rng() * blobs.length)], a = rng() * 6.283, h = rng() * 1.7 - 0.7, q = Math.sqrt(Math.max(0, 1 - h * h)), out = new V(Math.cos(a) * q, h, Math.sin(a) * q); return { at: new V(x, y, z).addScaledVector(out, r * (0.72 + rng() * 0.3)), out: out.add(new V(x, (y - 0.6) * 0.8, z)).normalize() }; };
 const cone = (k, rng) => { const y = 0.14 + 0.86 * k, r = 0.25 * (1 - k) * (0.72 + 0.28 * ((k * 7) % 1 < 0.5 ? 1 : 0)) + 0.012, a = rng() * 6.283, out = new THREE.Vector3(Math.cos(a), 0.45, Math.sin(a)).normalize(); return { at: new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), out, s: 1.15 - 0.6 * k }; };
+const CROWN = [[0, 0.72, 0, 0.27], [0.2, 0.62, 0.06, 0.2], [-0.19, 0.6, 0.1, 0.21], [0.02, 0.58, -0.21, 0.2]];
+const BROAD = { size: 0.13, trunk: { r: 0.032, h: 0.66, lean: 0.03 }, place: crown(CROWN) }, PINE = { size: 0.1, trunk: { r: 0.022, h: 0.8 }, place: cone };
 const WOOD = '#7a5633', DARK = '#4e3620';
 const extra = () => ({
   tangga: boxes([[-0.28, 3.2, 0, 0.09, 6.6, 0.09, WOOD, 0.36], [0.28, 3.2, 0, 0.09, 6.6, 0.09, WOOD, 0.36], ...Array.from({ length: 14 }, (_, i) => [0, 0.4 + i * 0.42, -1.05 + i * 0.158, 0.56, 0.06, 0.06, '#93703f'])]),
   pendobrak: boxes([[0, 1.0, 0.5, 0.42, 0.42, 6.2, '#6b4526'], [0, 1.0, 3.7, 0.5, 0.5, 0.35, '#5c5d60'], [-1.0, 0.55, 0, 0.16, 0.2, 4.4, DARK], [1.0, 0.55, 0, 0.16, 0.2, 4.4, DARK], ...[-1, 1].flatMap(x => [-1.8, 1.8].flatMap(z => [[x, 1.4, z, 0.14, 1.9, 0.14, WOOD], [x * 1.12, 0.42, z, 0.12, 0.84, 0.84, '#5d4023']])), [-0.62, 2.55, 0, 1.5, 0.08, 4.9, '#6a5238', 0, 0.55], [0.62, 2.55, 0, 1.5, 0.08, 4.9, '#6a5238', 0, -0.55]]),
   batu: boulder(),
-  pohon_rimbun: tree(3, { cards: 120, size: 0.13, trunk: { r: 0.032, h: 0.66, lean: 0.03 }, place: crown([[0, 0.72, 0, 0.27], [0.2, 0.62, 0.06, 0.2], [-0.19, 0.6, 0.1, 0.21], [0.02, 0.58, -0.21, 0.2]]) }),
-  pohon_cemara: tree(4, { cards: 130, size: 0.1, trunk: { r: 0.022, h: 0.8 }, place: cone }),
+  pohon_rimbun: tree(3, { ...BROAD, cards: 72, core: CROWN.map(([x, y, z, r]) => [x, y, z, r * 0.8]) }), pohon_rimbun_tipis: tree(3, { ...BROAD, cards: 26 }),
+  pohon_cemara: tree(4, { ...PINE, cards: 84, core: [[0, 0.56, 0, 0.19, 0.84]] }), pohon_cemara_tipis: tree(4, { ...PINE, cards: 34 }),
   semak: tree(5, { cards: 34, size: 0.3, place: crown([[0, 0.3, 0, 0.42], [0.35, 0.22, 0.1, 0.3], [-0.3, 0.2, -0.14, 0.32]]) }),
 });
 
@@ -60,13 +68,13 @@ export class Things extends THREE.Group {
     for (const s of [this.trees, this.town, this.mobile]) s.mat.shadowSide = THREE.FrontSide;
     this.land = statics.filter(s => /^(tree|rock)\|/.test(s.key)); this.key = '';
   }
-  // Pohon dan batu; dipasang ulang hanya saat ada yang berganti tembus pandang.
-  plant() {
-    const key = this.land.map(s => s.to < 0.9 ? 1 : 0).join(''); if (key === this.key) return; this.key = key; const S = this.trees; S.begin();
-    for (const s of this.land) {
+  // Pohon dan batu; dipasang ulang saat ada yang berganti tembus pandang atau kamera berpindah. Urut dari yang terdekat, supaya yang di belakang tertutup lebih dulu.
+  plant(eye) {
+    const far = s => (mx(s.x) - eye.x) ** 2 + (mz(s.y) - eye.z) ** 2, key = `${Math.round(eye.x / 6)} ${Math.round(eye.z / 6)} ` + this.land.map(s => s.to < 0.9 ? 1 : 0).join(''); if (key === this.key) return; this.key = key; const S = this.trees; S.begin();
+    for (const s of [...this.land].sort((a, b) => far(a) - far(b))) {
       const x = mx(s.x), z = mz(s.y), [kind, a, v] = s.key.split('|'), seed = Math.abs(Math.sin(s.x * 12.9 + s.y * 78.2) * 43758.5) % 1, turn = seed * 6.283;
       if (kind === 'rock') { const r = +a / UNIT; S.put('batu', x, this.height(x, z) - r * 0.12, z, turn, r, tint('#8a8377'), 0, r * (0.7 + seed * 0.4)); continue; }
-      const [shape, tall] = TREE[a], k = tall * (0.78 + 0.44 * seed), leaf = tint(LEAF[a][+v % 3]); S.put(shape, x, this.height(x, z) - 0.1, z, turn, k, leaf, s.to < 0.9 ? SEE : 0, k * (a === 'bush' ? 0.8 : 1));
+      const [shape, tall] = TREE[a], k = tall * (0.78 + 0.44 * seed), leaf = tint(LEAF[a][+v % 3]); const see = s.to < 0.9; S.put(see && SHEER.has(shape) ? shape + '_tipis' : shape, x, this.height(x, z) - 0.1, z, turn, k, leaf, see ? SEE : 0, k * (a === 'bush' ? 0.8 : 1));
     }
     S.end();
   }

@@ -2,6 +2,8 @@
 //  - layar: jarak antar-frame sungguhan (requestAnimationFrame). Inilah FPS yang dirasakan pemain; mentok di laju layar.
 //  - kerja: lama satu frame penuh sampai kartu grafis selesai, tanpa menunggu layar. Ikut naik bila program lain memakai CPU.
 //  - gpu: waktu kartu grafis saja, dari EXT_disjoint_timer_query_webgl2. Paling tahan gangguan, dan inilah sisa napasnya.
+import { readEvents } from './bridge.js';
+
 const SCENES = {
   jauh: { x: 0, z: 0, yaw: 0.5, pitch: 0.6, dist: 150 },      // seluruh 4.000 prajurit terlihat
   tengah: { x: 0, z: 0, yaw: 0.7, pitch: 0.4, dist: 45 },
@@ -16,7 +18,7 @@ export async function runBench(app, say) {
   const { renderer } = stage, gl = renderer.getContext(), px = new Uint8Array(4), out = {};
   const timer = gl.getExtension('EXT_disjoint_timer_query_webgl2'), dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const scenes = structuredClone(SCENES);
-  for (let i = 0; i < 1400; i++) { bridge.sim.step(1); bridge.readEvents(); for (const e of bridge.events) if (Math.abs(e.x) < 40) Object.assign(scenes.laga, { x: e.x, z: e.z }); app.gore.update(bridge.events, bridge.dt); }
+  for (let i = 0; i < 1400; i++) { bridge.sim.step(1); readEvents(bridge); for (const e of bridge.events) if (Math.abs(e.x) < 40) Object.assign(scenes.laga, { x: e.x, z: e.z }); app.gore.update(bridge.events, bridge.dt); }
   for (const [name, cam] of Object.entries(scenes)) {
     say(name); Object.assign(view, cam);
     for (let i = 0; i < 30; i++) { await nextFrame(); frame(1 / 60); }

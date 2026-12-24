@@ -85,7 +85,7 @@ export class Scene3D extends Scene {
     const on = S.siege?.on; if (on?.length && sdt > 0) { // api: beberapa sel per frame, bergiliran
       const n = Math.min(on.length, Math.ceil(on.length * sdt * 5)); for (let i = 0; i < n; i++) { const c = on[(this.oil = (this.oil + 1) % on.length)]; if (c.heat <= 0) continue; const x = mx(c.x) + rand(-1.4, 1.4), z = mz(c.y) + rand(-1.4, 1.4), y = this.height(x, z); P.add1(FIRE, x, y + rand(0.4, 3), z, { r: rand(0.8, 1.4), to: 0.4, life: rand(0.5, 1), a: 0.85 }); if (Math.random() < 0.35) P.add1(SOOT, x, y + 4, z, { r: 1.2, to: rand(4, 7), life: rand(4, 7), a: 0.5, v: [0, 2.4, 0] }); }
     }
-    if ((this.fadeT -= dt) < 0) { this.fadeT = 0.25; this.fade(); this.things.plant(); this.syncTown(); }
+    if ((this.fadeT -= dt) < 0) { this.fadeT = 0.25; this.fade(); this.things.plant(this.camera.position); this.syncTown(); }
     this.land.time.value += dt; this.sdt = sdt;
   }
   effect(e) {

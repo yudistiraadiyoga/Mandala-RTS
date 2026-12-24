@@ -53,18 +53,18 @@ if (lihat.w > 0.0) {
   if (maju < 0.93) { float tepi = length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02)); vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > max(0.10, smoothstep(0.75, 1.1, tepi) + smoothstep(0.86, 0.93, maju))) discard; }
 }
 // Dari dekat (medan laga): serat dan retak dari pola yang diproyeksikan dari tiga arah, daun berlubang, benda hangus, dan pohon tembus pandang.
-if (rinci > 0.0) {
-  vec3 a = abs(vArah); vec2 p = a.y > a.x && a.y > a.z ? vDunia.xz : a.x > a.z ? vDunia.zy : vDunia.xy; float daun = lapis == 0.0 && rinci > 1.5 ? vTim : 0.0;
+if (vUv2.x > 0.75 && rinci > 1.5) { vec2 u = vUv2 - 1.5; float r = dot(u, u) * 4.0, pucuk = texture2D(pola, vUv2 * 0.85 + vCorak.rg).r; if (pucuk < 0.30 + 0.62 * r * r) discard; w *= 0.52 + 0.52 * pucuk; } // lembar daun: satu bacaan tekstur saja, karena berlapis-lapis
+else if (rinci > 0.0) {
+  vec3 a = abs(vArah); vec2 p = a.y > a.x && a.y > a.z ? vDunia.xz : a.x > a.z ? vDunia.zy : vDunia.xy; float daun = lapis == 0.0 && rinci > 1.5 && vUv2.x > -0.5 ? vTim : 0.0;
   float halus = daun > 0.5 ? 0.5 * (texture2D(pola, p * 1.3).r + texture2D(pola, p.yx * 2.9 + 0.2).r) : texture2D(pola, p * 0.55).r, kasar = texture2D(pola, p * 0.11 + 0.37).r; w *= 0.62 + 0.52 * halus + 0.34 * kasar;
-  if (vUv2.x > 0.75 && rinci > 1.5) { vec2 u = vUv2 - 1.5; float r = dot(u, u) * 4.0, pucuk = texture2D(pola, vUv2 * 0.85 + vCorak.rg).r; if (pucuk < 0.30 + 0.62 * r * r) discard; w *= 0.62 + 0.6 * pucuk; }
-  else if (daun > 0.5) { w *= 0.55 + 0.45 * smoothstep(0.3, 0.6, halus); if (halus < 0.36) discard; }
-  if (rinci > 1.5) { float dekat = distance(vDunia, cameraPosition); if (dekat < 9.0) { vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > (dekat - 5.0) / 4.0) discard; } } // ranting di depan kamera tidak menutupi layar
+  if (daun > 0.5) { w *= 0.55 + 0.45 * smoothstep(0.3, 0.6, halus); if (halus < 0.36) discard; }
   if (rinci < 1.5) {
     float abu = dot(w, vec3(0.3, 0.59, 0.11)); w = mix(vec3(abu), w, 0.72) * 0.86; // warna peta dibuat cerah untuk dilihat dari langit; di tanah lebih kusam
     bool atap = a.y > 0.25 && a.y < 0.97; float lajur = abs(fract(vDunia.y * (atap ? 4.2 : 1.6)) - 0.5); if (a.y < 0.97) w *= 1.0 - (atap ? 0.34 : 0.22) * smoothstep(atap ? 0.30 : 0.42, 0.49, lajur);
     if (atap) { float genting = abs(fract((a.x > a.z ? vDunia.z : vDunia.x) * 3.1) - 0.5); w *= 0.88 + 0.2 * genting; }
   }
 }
+if (rinci > 1.5) { float dekat = distance(vDunia, cameraPosition); if (vUv2.x < -0.5) dekat = dekat * 0.36 - 2.0; if (dekat < 9.0) { vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > (dekat - 5.0) / 4.0) discard; } } // ranting di depan kamera tidak menutupi layar; inti tajuk sudah hilang pada jarak 20-30 meter
 if (mod(vNasib, 2.0) > 0.5) w = mix(vec3(0.018, 0.015, 0.013), w, 0.08);
 if (vNasib > 1.5) { vec2 k = mod(floor(gl_FragCoord.xy), 2.0); if (k.x + k.y != 1.0 || mod(floor(gl_FragCoord.y / 2.0), 2.0) > 0.5 && k.x > 0.5) discard; }
 diffuseColor.rgb = w;

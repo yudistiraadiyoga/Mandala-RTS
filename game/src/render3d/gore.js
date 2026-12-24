@@ -85,8 +85,9 @@ class Ground {
     const n = this.mesh.count; if (n >= STAMPS) return;
     this.m.compose(this.p.set(x, 0, z), this.q.setFromAxisAngle(this.up, dir), this.s.set(wide, 1, long)); this.mesh.setMatrixAt(n, this.m); this.mesh.instanceColor.setX(n, a); this.mesh.count = n + 1;
   }
+  // Noda dikumpulkan dan dicap tiap 12 frame (0,2 detik): berpindah ke tekstur lain membuat kartu grafis menunggu, berapa pun jumlah nodanya.
   draw(clear = false) {
-    if (!clear && !this.mesh.count) return;
+    if (!clear && (!this.mesh.count || ++this.wait < 12 && this.mesh.count < STAMPS / 2)) return; this.wait = 0;
     const r = this.renderer, auto = r.autoClear, color = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), shadows = r.shadowMap.autoUpdate;
     this.mesh.instanceMatrix.needsUpdate = this.mesh.instanceColor.needsUpdate = true;
     r.shadowMap.autoUpdate = false; r.autoClear = false; r.setRenderTarget(this.target); if (clear) { r.setClearColor(0, 0); r.clear(); } if (this.mesh.count) r.render(this.scene, this.camera);

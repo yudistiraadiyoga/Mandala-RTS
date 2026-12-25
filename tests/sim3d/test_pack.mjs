@@ -13,7 +13,7 @@ function read(buffer) {
 // Kode segitiga Meshopt boleh memutar titik awal sebuah segitiga, jadi yang dibandingkan putaran terkecilnya.
 const faces = a => Array.from({ length: a.count / 3 }, (_, t) => { const f = [0, 1, 2].map(k => a.at(t * 3 + k, 0)), i = f.indexOf(Math.min(...f)); return `${f[i]},${f[(i + 1) % 3]},${f[(i + 2) % 3]}`; }).join(' ');
 let before = 0, after = 0;
-for (const name of ['prajurit.glb', 'kepala.glb', 'potret.glb', 'peta.glb']) {
+for (const name of ['prajurit.glb', 'kepala.glb', 'potret.glb', 'peta.glb', 'benteng.glb']) {
   const file = fs.readFileSync(new URL(`../../game/assets/models/${name}`, import.meta.url)), raw = await unpack(file.buffer.slice(file.byteOffset, file.byteOffset + file.length)), small = pack(raw), A = read(raw), B = read(await unpack(small)); before += raw.byteLength; after += small.byteLength;
   assert.deepEqual([...B.keys()], [...A.keys()]); let worst = 0;
   for (const [n, a] of A) {
@@ -26,4 +26,4 @@ for (const name of ['prajurit.glb', 'kepala.glb', 'potret.glb', 'peta.glb']) {
   assert.ok(worst < 0.0002, `${name}: letak bergeser ${worst} m`);
 }
 assert.ok(after < before * 0.6, 'pemampatan tidak lagi berguna');
-console.log(`pemampatan ok: 4 berkas, ${(before / 1e6).toFixed(1)} -> ${(after / 1e6).toFixed(1)} MB, bentuk sama`);
+console.log(`pemampatan ok: 5 berkas, ${(before / 1e6).toFixed(1)} -> ${(after / 1e6).toFixed(1)} MB, bentuk sama`);

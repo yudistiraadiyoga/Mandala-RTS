@@ -37,6 +37,7 @@ Tampilan game pindah ke **3D realistis** dengan Rust, Three.js, dan Blender. Ala
 - **Wajah:** setiap tokoh dan prajurit punya wajah yang terlihat, berbeda per kawasan, dengan ekspresi yang mengikuti keadaannya. Helm tidak menutupi muka.
 - **Duel:** prajurit bertempur berpasangan, 1 lawan 1 atau 2 lawan 1, dengan tangkisan, balasan, dan kill-move. Hasilnya ditentukan rumus di bagian 2, bukan animasinya.
 - **Gore:** semburan darah, noda, mayat persisten, dan anggota tubuh terlepas, dengan pilihan Off, Sedang, dan Penuh di menu.
+- **Benteng:** tembok, menara, gerbang, dan alat kepung tiap budaya dibuat seukuran prajurit, dan kerusakannya terlihat bertahap: utuh, retak, rusak, runtuh.
 - **Wajib:** 60 FPS dengan sekitar 4.000 prajurit.
 
 ### 1. Visual 2.5D dan gerak pasukan

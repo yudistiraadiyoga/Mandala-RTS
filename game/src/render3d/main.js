@@ -70,7 +70,7 @@ function frame(seconds) {
   placeCamera(camera); follow(view);
   viewProj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   crowd.update(show ? false : bridge.frame(seconds, viewProj.elements, camera.position));
-  if (!show) { gore.update(bridge.events, seconds); listen(gore.heard, camera.position); }
+  if (!show) { gore.update(bridge.events, seconds, camera.position); listen(gore.heard, camera.position); }
   const t1 = performance.now();
   renderer.render(scene, camera);
   cost.sim = t1 - t0; cost.draw = performance.now() - t1;

@@ -1,6 +1,7 @@
 // Uji beban: AI melawan AI ratusan giliran di peta kontinu, dengan keadaan kampanye diperiksa setiap giliran dan
 // sebagian pertempurannya benar-benar dimainkan di atas panggung 3D. Butuh npm run build:wasm.
-//   node tests/sim3d/stress.mjs [kerajaan] [giliran] [benih] [mainkan tiap N pertempuran; 0 = tidak ada]
+//   node tests/sim3d/stress.mjs [kerajaan] [giliran] [benih] [mainkan tiap N pertempuran; 0 = tidak ada] [--json=berkas]
+// Dengan --json, catatan wilayah dan kas tiap kerajaan per 10 giliran ditulis untuk scripts/sweep.mjs.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { deserialize, newGame, serialize } from '../../game/src/core/state.js';
@@ -20,7 +21,7 @@ import { TheatreBridge } from '../../game/src/render3d/theatre.js';
 import { loadSim } from '../../game/src/render3d/bridge.js';
 import { loadMap } from '../../game/src/campaign3d/engine.js';
 
-const [player = 'majapahit', turns = 150, seed = 12345, show = 25] = [process.argv[2], ...process.argv.slice(3).map(Number)];
+const [player = 'majapahit', turns = 150, seed = 12345, show = 25] = (([who, ...nums]) => [who, ...nums.map(Number)])(process.argv.slice(2).filter(a => !a.startsWith('--'))), json = process.argv.find(a => a.startsWith('--json='))?.slice(7);
 const wasm = fs.readFileSync(new URL('../../game/wasm/mandala_sim_bg.wasm', import.meta.url));
 await loadMap(wasm); const memory = await loadSim(wasm);
 
@@ -64,11 +65,12 @@ const hooks = { battle: async b => {
   return M.autoResolve(s, b);
 } };
 async function turn(state) { state.popups = []; state.offers = []; await aiTurn(state, player, hooks); await endTurn(state, hooks); state.defeated = false; } // kerajaan pemain juga dijalankan AI; bila runtuh, dunia berjalan terus
+const diary = [], note = s => { const own = {}; for (const p of Object.values(s.provinces)) own[p.owner] = (own[p.owner] || 0) + 1; diary.push({ giliran: s.turn, kerajaan: Object.fromEntries(Object.entries(s.factions).filter(([, f]) => f.alive).map(([id, f]) => [id, [own[id] || 0, Math.round(f.gold)]])) }); }; note(s);
 const t0 = performance.now(), early = [], late = []; let half = null;
 while (s.turn < turns) {
   const t = performance.now(), before = played.sim + played.stage; await turn(s); const ms = performance.now() - t - (played.sim + played.stage - before);
   (s.turn <= 30 ? early : late).push(ms); slow = Math.max(slow, ms); check(s); size = Math.max(size, serialize(s).length); heap = Math.max(heap, process.memoryUsage().heapUsed);
-  if (s.turn === (turns >> 1)) half = serialize(s);
+  if (s.turn === (turns >> 1)) half = serialize(s); if (s.turn % 10 === 0 || s.turn >= turns) note(s);
   if (s.turn % 50 === 0) console.log(`  giliran ${s.turn}: ${Object.keys(s.factions).filter(f => s.factions[f].alive).length} kerajaan, ${Object.keys(s.armies).length} pasukan, ${battles} pertempuran, ${ms.toFixed(0)} ms, simpanan ${(serialize(s).length / 1024).toFixed(0)} KB`);
 }
 // Simpanan di tengah jalan yang dibuka lagi harus sampai ke dunia yang sama persis.
@@ -79,4 +81,5 @@ const mean = l => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length), left = O
 console.log(`stress ${player} benih ${seed}: ${alive.turn} giliran, ${count} pertempuran, ${left.length} kerajaan tersisa, ${kinds.size}/${Object.keys(UNITS).length + generals.size} jenis pasukan, ${faces.size} wajah panglima`);
 console.log(`  per giliran ${mean(early).toFixed(0)} ms (30 pertama), ${mean(late).toFixed(0)} ms (sesudahnya), terlama ${slow.toFixed(0)} ms; simpanan ${(size / 1024).toFixed(0)} KB, memori ${(heap / 1e6).toFixed(0)} MB; ${((performance.now() - t0) / 1000).toFixed(0)} s`);
 if (played.n) console.log(`  ${played.n} pertempuran dimainkan di panggung 3D: terbesar ${played.most} prajurit, aturan ${(played.sim / played.steps).toFixed(2)} + panggung ${(played.stage / played.steps).toFixed(2)} ms per langkah, terlama ${played.worst.toFixed(0)} ms`);
+if (json) fs.writeFileSync(json, JSON.stringify({ pemain: player, benih: seed, giliran: alive.turn, pertempuran: count, provinsi: Object.keys(alive.provinces).length, msPerGiliran: Math.round(mean([...early, ...late])), catatan: diary }));
 console.log('stress ok');

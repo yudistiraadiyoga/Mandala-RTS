@@ -6,6 +6,14 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Hutan lebih lega dan laga lebih ringan
+
+- Di dalam hutan, daun yang menutupi kamera menghilang lembar demi lembar, jadi prajurit dan batang pohon terlihat. Kartu grafis juga bekerja jauh lebih sedikit di sana.
+- Langkah aturan pertempuran sekitar dua kali lebih cepat dan hampir tidak meninggalkan sampah memori, sehingga frame yang tersendat berkurang. Hasil laga sama persis.
+- Helm, perisai, lengan, dan tombak yang terlepas tidak lagi cepat hilang di bentrokan besar: 128 per jenis, dari 24.
+- Khmer, Nanjing, Beiping, Gaur, dan Mazandaran sekarang punya pelabuhan di peta 3D, jadi semua provinsi pesisir punya. Simpanan lama langsung memakainya.
+- Untuk pengembang: berkas model bisa dimampatkan (`npm run pack:models`), sapuan keseimbangan banyak benih (`npm run sweep`), dan notebook Colab dengan empat pekerjaan: aset, foto periksa, WebAssembly, dan sapuan.
+
 ### Pertempuran besar lebih lancar
 
 - Panji, garis perintah, dan hujan digambar kartu grafis, pohon jauh digambar lebih ringan, dan ketajaman gambar 3D menyesuaikan kemampuan kartu grafis. Panji dan tulisan tetap tajam penuh.

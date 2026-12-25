@@ -17,3 +17,7 @@ __pycache__/
 Thumbs.db
 *.log
 shots/
+
+# Hasil Colab (tools/colab/) dan npm run sweep
+hasil-sapuan/
+hasil-colab/

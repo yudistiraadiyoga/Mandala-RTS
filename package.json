@@ -13,6 +13,7 @@
     "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_movement.mjs && node tests/sim/test_combat.mjs && node tests/sim/test_siege.mjs && node tests/sim/test_statecraft.mjs && node tests/sim/test_economy.mjs",
     "sim:battle": "node tests/sim/sim_battle.mjs",
     "stress": "node tests/sim3d/stress.mjs",
+    "sweep": "node scripts/sweep.mjs",
     "sim:campaign": "node tests/sim/sim_campaign.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:headless": "node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs",

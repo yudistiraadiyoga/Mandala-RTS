@@ -45,7 +45,7 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 - **Angka unit berasal dari JavaScript.** `game/src/battle/setup3d.js` mengirim angka unit, taktik, moral, dan kelelahan dari `game/src/data/` ke Rust, jadi tidak ada tabel kedua. `npm run setup:3d` menulis contohnya untuk tes Rust.
 - **Rumus dibandingkan otomatis.** `test_combat3d.mjs` menghitung 6.000 contoh acak rumus dan moral di Rust dan JavaScript, lalu membandingkan lama laga, pemenang, dan sisa pasukan pada lima pasangan unit.
 - **Duel:** hasil pukulan dilempar dulu, baru geraknya dipilih. Kedua prajurit berdiri 2,1 m dan memakai jam yang sama; senjata menyentuh sasaran pada fase 0,41. Angka itu ada di `duel.rs` dan `rig.py`, dan skrip Blender berhenti bila ujung senjata meleset lebih dari 7 cm.
-- **Gore hanya tampilan.** Sidik jari laga sama pada tingkat Off, Sedang, dan Penuh. Noda tanah dicap ke satu tekstur 2048×1024, jadi biayanya tetap berapa pun jumlahnya. Tetes darah dan benda lepas memakai cincin berukuran tetap.
+- **Gore hanya tampilan.** Sidik jari laga sama pada tingkat Off, Sedang, dan Penuh. Noda tanah dicap ke satu tekstur 2048×1024, jadi biayanya tetap berapa pun jumlahnya. Tetes darah dan benda lepas memakai cincin berukuran tetap: 128 benda per jenis pasukan dan bagian, yang tertua diganti lebih dulu. Benda yang tinggal sekitar 4 piksel di layar tidak digambar, dan hanya yang di bawah 24 m yang berbayangan (`test_gore.mjs`).
 - **Mencoba laga:** `3d.html?units=20&men=100,100&taktik=supit,samurai&gore=penuh&laju=0.25`. Taktik Majapahit: `supit`, `garuda`, `tulughma`; Ashikaga: `samurai`, `tulughma`.
 
 ## Pertempuran di dalam game
@@ -55,6 +55,7 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 - **17 himpunan gerak × 12 klip** ada di satu tekstur 3×4 per tulang (`gerak.bin`, 1,5 MB), jadi unit baru tidak menambah memori gerak.
 - **Pilihan pemain:** Pengaturan, "Pertempuran" 3D atau 2.5D. Bila WebGL2 gagal, game kembali ke 2.5D.
 - **Mencoba:** `3d.html?laga=dataran` atau `?laga=kota`, dengan `&unit=17&a=nusantara&b=tiongkok&seed=5`. Mengukur: `node tools/bench-3d.mjs --laga dataran`.
+- **Bentuk objek pasukan harus seragam.** Semua field sebuah pasukan didaftarkan di `addUnit`, walau baru diisi nanti. Saat tiap pasukan punya bentuk sendiri, V8 membungkus setiap angka yang dibaca per prajurit: 548 kB sampah per langkah, sekarang 64 kB, dan waktu langkah rata-rata 0,78 menjadi 0,40 ms (Node, 2 × 17 pasukan, 2026-12-25).
 - **Uji beban:** `npm run stress -- majapahit 300` menjalankan AI lawan AI di peta kontinu, memeriksa keadaan kampanye setiap giliran, memainkan sebagian pertempuran di panggung, dan memastikan simpanan di tengah jalan berakhir di dunia yang sama.
 - **Belum ada:** pertempuran laut. Tubuh yang jatuh memakai klip gerak; hanya yang terlempar kuda, gajah, atau meriam yang dihitung fisikanya.
 
@@ -72,6 +73,10 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 `npm run build:models` menjalankan Blender tanpa layar. Satu nama atau lebih membangun sebagian saja: `npm run build:models -- potret lukisan`.
 
 `MANDALA_MUTU=2` melipatduakan ukuran tekstur wajah prajurit, bahan, dan miniatur peta. Potret tetap 512 px, karena paling besar tampil 132 px di layar. Permainan membaca ukurannya dari berkas, dan `test_models.mjs` memastikan semua wajah prajurit semutu. Notebook di `tools/colab/` menjalankannya di Google Colab.
+
+`npm run pack:models` memampatkan semua `.glb` dengan Meshopt (`EXT_meshopt_compression`). Titik dan segitiganya sama; hanya `peta.glb` yang juga dibulatkan ke 16 dan 8 bit. Isi folder turun dari 21,6 menjadi 13,4 MB, dan perintah itu gagal bila lebih dari 24 MB. Permainan membuka berkas mampat maupun biasa lewat `render3d/glb.js`, dan `test_pack.mjs` membandingkan isinya.
+
+`scripts/qa-scene.mjs` merakit prajurit dan bangunan seperti permainan, lalu `tools/blender/qa_render.py` memotretnya untuk diperiksa mata (Job B di Colab).
 
 | Nama | Berkas | Isi |
 | --- | --- | --- |
@@ -120,9 +125,11 @@ Yang terbukti paling berpengaruh di GPU acuan:
 - Hutan lebat pernah memakan 28 dari 43 ms: 230 pohon dengan 120 lembar daun yang saling menembus, dan lembar berlubang tidak bisa menutup yang di belakangnya. Sekarang tiap tajuk punya **inti padat** yang digambar lebih dulu, daunnya 72 lembar, pohon diurutkan dari yang terdekat, dan pohon yang sedang tembus pandang memakai bentuk jarang (`*_tipis`). Sisanya sekitar 5 ms. Mengisi kedalaman lebih dulu justru memperlambat, karena lubang daun harus dihitung dua kali.
 - Panel HTML di atas medan laga hanya ditulis bila nilainya berubah (`put` di `battle/view.js`), dan tidak boleh memakai `transition` pada `width`. 17 bilah moral yang terus bergeser dulu membuat Chrome menata dan melukis ulang semua panel di setiap frame, sekitar separuh beban CPU proses kartu grafis.
 - Pohon medan laga punya shader sendiri (`TREE_V`, `TREE_F` di `campaign3d/pieces.js`): warna dan kadar tembus pandang dihitung per titik, bukan per piksel daun. Biaya pohon turun dari sekitar 20 menjadi 14 ms pada ketajaman penuh.
+- **Daun di dekat kamera menciut, bukan ditipiskan per piksel.** Tiap lembar menyimpan titik tengah dan gilirannya (`helai`); shader titik menciutkan lembar yang belum kebagian giliran, sehingga tidak ada piksel yang diisi. Itu dipakai di depan kamera (6–14 m), di celah pandang, dan di tajuk dekat yang intinya sudah hilang (60% lembar, `LUSH`). Bayangan semua pohon memakai bentuk sederhana. Di perender prosesor SwiftShader, waktu gambar pohon di dalam tajuk turun dari 1.273 menjadi 477 ms dan setinggi wajah dari 168 menjadi 43 ms. **FPS di FirePro belum dinilai.**
+- Semak lebih jauh dari 32 m memakai 12 lembar lebar, bukan 34, dan rumput berkurang bertahap dari jarak pandang 18 sampai 60 m.
 - Pohon laga yang lebih jauh dari 70 m digambar sebagai foto dari modelnya sendiri (`battle3d/woods.js`): satu bidang datar per pohon, difoto ulang bila arah kamera bergeser. Bayangannya memakai bentuk sederhana khusus bayangan.
 - Kanvas 2D seluas layar di atas WebGL memakan 10–20 FPS, walau isinya sedikit. Panji, garis, panah tujuan, dan hujan sekarang digambar `battle3d/pen.js` sebagai satu panggilan WebGL; perintahnya meniru kanvas 2D, jadi `battle/scene.js` tetap dipakai bersama versi 2.5D.
-- Gambar 3D ditulis ke tekstur lalu disalin ke layar. **Ketajamannya mengikuti waktu kartu grafis** (`render3d/gpuclock.js`, `quality` di `battle3d/scene3d.js`): di atas 10,5 ms turun, paling rendah 0,58 per sisi, dan naik lagi bila longgar. Tepinya ditajamkan saat disalin. Jatah LOD0 ikut turun dari 48 sampai 24 prajurit terdekat, karena pada jarak dekat titik segitiga lebih mahal daripada piksel (48 menjadi 24 menghemat sekitar 2 ms). Panji, garis, dan tulisan selalu setajam layar.
+- Gambar 3D ditulis ke tekstur lalu disalin ke layar. **Ketajamannya mengikuti waktu kartu grafis** (`render3d/gpuclock.js`, `quality` di `battle3d/scene3d.js`): di atas 10,5 ms turun, paling rendah 0,58 per sisi, dan naik lagi bila longgar. Tepinya ditajamkan saat disalin. Kerapatan daun dekat dan jatah LOD0 (48 sampai 24 prajurit terdekat) sudah habis dihemat saat ketajaman mencapai 0,75; di bawah itu hanya ketajaman yang turun. Jatah LOD0 berharga karena pada jarak dekat titik segitiga lebih mahal daripada piksel (48 menjadi 24 menghemat sekitar 2 ms). Panji, garis, dan tulisan selalu setajam layar.
 - Jangan menurunkan kelas dari `THREE.Object3D` untuk alat yang punya metode `scale`, `rotate`, atau sejenisnya: sifat bawaan dengan nama yang sama menutupi metode itu.
 - Noda darah dicap ke tekstur tanah setiap 12 frame. Berpindah tekstur tujuan membuat kartu grafis menunggu 5 sampai 20 ms, berapa pun jumlah nodanya.
 
@@ -159,7 +166,7 @@ Hasil sesudah lapisan atas WebGL, foto pohon jauh, dan ketajaman otomatis (alat 
 | Kota bertembok, 1.828 prajurit | 60,1 | 60,1 | 60,1 | 60,1 | 60,1 | 4,4–9,3 ms | 1,00 |
 | Hutan saat hujan, 3.186 prajurit | 60,1 | 58,4 | 59,6 | 59,1 | 54,0 | 5,9–12,2 ms | 0,58 |
 
-Yang tersisa: pandangan sedekat wajah di dalam hutan (lembar daun bertumpuk di depan kamera), dan sesekali frame telat karena langkah aturan. Bila laptop panas atau program lain berjalan, adegan yang sama pernah turun ke 40–48 FPS.
+Tabel itu diukur sebelum daun dekat menciut dan langkah aturan diringankan; sasarannya ketajaman paling rendah 0,75 di baris hutan, dan pengukuran ulangnya belum dilakukan. Bila laptop panas atau program lain berjalan, adegan yang sama pernah turun ke 40–48 FPS.
 
 Angkanya berubah menurut panas laptop dan program lain: pada malam yang sama adegan laga terukur antara 55 dan 60 FPS. Karena itu ada **penjaga kelancaran** (`pacer.js`): bila ada frame terlambat, jatah LOD1 turun bertahap dari 500 sampai paling sedikit 160, lalu naik lagi setelah lama lancar. `rinci=500` di alamat mematikan penjaga, untuk mengukur beban penuh.
 
@@ -183,6 +190,7 @@ npm run build:wasm            # Rust ke game/wasm/
 npm run dev                   # buka http://localhost:8000/3d.html
 npm run verify:3d             # cargo test, build, tes WASM
 npm run bench:3d              # FPS di kartu grafis asli
+npm run sweep                 # kampanye dan laga dengan banyak benih; berat, lebih baik Job D di Colab
 ```
 
 ## Determinisme

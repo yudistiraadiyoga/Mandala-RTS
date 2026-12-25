@@ -190,7 +190,7 @@ Peta kampanye terbagi menjadi 153 provinsi dan punya dua tampilan: peta 3D konti
 - **Gerak:** satu langkah peta 2.5D bernilai 100 Action Points. Biaya per jarak mengikuti medan, jalan, angin, lumpur, dan salju. Sungai besar hanya bisa diseberangi di jembatan atau arungan.
 - **Zone of Control:** pasukan musuh di darat dan kota musuh yang bergarnisun menahan gerak di sekitarnya.
 - **Bangunan ekonomi:** sawah, pelabuhan, tambang, tempat ibadah, dan pos dagang berdiri di luar kota. Menjarah memberi emas dan menghentikan bangunan 3 giliran; membakar memberi lebih sedikit emas, menghentikannya 7 giliran, dan menurunkan satu tingkat.
-- **Batasan:** belum ada pertempuran laut, dan lima provinsi pesisir belum punya tempat pelabuhan.
+- **Batasan:** belum ada pertempuran laut. Semua provinsi pesisir punya tempat pelabuhan; Mazandaran memakai Laut Kaspia yang tertutup, jadi kapalnya tidak bisa mencapai laut lain.
 
 Angkanya ada di `game/src/data/geo.js`. Bentuk alamnya disusun dari daftar pegunungan, sungai, dan gunung api, bukan dari data elevasi satelit.
 

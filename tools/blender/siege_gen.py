@@ -22,6 +22,7 @@ GAYA = {
     'jepang': dict(kaki=(KALI, (.60, .59, .57)), badan=(KALI, (.74, .72, .68)), atap=(PAPAN, (.46, .39, .32))),
     'india': dict(kaki=(BATU, (.62, .37, .28)), badan=(BATU, (.84, .50, .36)), atap=(PLESTER, (.88, .80, .70))),
     'persia': dict(kaki=(BATA, (.70, .56, .40)), badan=(BATA, (.86, .70, .50)), atap=(UKIR, (.80, 1., 1.))),
+    'portugal': dict(kaki=(LATERIT, (.62, .47, .36)), badan=(BATU, (.80, .71, .58)), atap=(GENTING, (.88, .46, .26))),  # laterit dan batu karang, seperti A Famosa
     'stepa': dict(kaki=(PAPAN, KAYU_TUA), badan=(PAPAN, KAYU), atap=(KAIN, GADING)),
 }
 gelapkan = lambda c, k: tuple(np.clip(np.asarray(c, float) * k, 0, 1))
@@ -140,7 +141,7 @@ class Bentuk(Mesh):
 def lereng(s, y):
     """Tambahan tebal muka tembok pada ketinggian y (meter)."""
     k = np.clip(1 - np.asarray(y, float) / (3.4 if s in ('jepang', 'nusantara', 'tenggara') else JAGA), 0, 1.3)
-    return dict(jepang=1.25, india=.55, persia=.50, tenggara=.30, tiongkok=.38, korea=.22).get(s, .18) * k ** (1.8 if s == 'jepang' else 1.)
+    return dict(jepang=1.25, india=.55, persia=.50, tenggara=.30, tiongkok=.38, korea=.22, portugal=.45).get(s, .18) * k ** (1.8 if s == 'jepang' else 1.)
 
 
 def badan(m, s, xs, tinggi, H, cekung=lambda x, y: 0, ujung=(False, False), belakang=True):
@@ -237,6 +238,13 @@ def gigi(m, s, x, y, z, w=None, k=1.):
         lubang(m, x, y + .35, z + .27)
 
 
+    elif s == 'portugal':  # gigi persegi dengan tutup miring
+        m.kotak((x, y, z), (1.02 * k, 1.35, .62), lap, c, buang='ba' if not j else 'b')
+        if not j:
+            m.kotak((x, y + 1.35, z), (1.10 * k, .30, .70), BATU, GAYA[s]['badan'][1], puncak=.72)
+        lubang(m, x, y + .45, z + .33, .14, .55)
+
+
 def pagar_kayu(m, s, xs, y0, y1, z, patah=lambda x: 1.):
     """Pagar kayu bulat (nusantara) atau papan jati berujung daun (tenggara) di atas kaki bata atau laterit."""
     if m.jauh:
@@ -268,7 +276,7 @@ def puncak_tembok(m, s, ada):
     """Bagian atas tembok selebar 4 m. `ada(x)` = 0..1 seberapa utuh di sekitar x."""
     lap, c = GAYA[s]['badan']
     j, f = m.jauh, TEBAL / 2
-    if s in ('tiongkok', 'korea', 'india', 'persia'):
+    if s in ('tiongkok', 'korea', 'india', 'persia', 'portugal'):
         for x in {'tiongkok': (-1, 1), 'korea': (-1, 1)}.get(s, (-4 / 3, 0, 4 / 3)):
             if ada(x) > .98:
                 gigi(m, s, x, JAGA, f - .30)
@@ -562,6 +570,18 @@ def menara(s, jauh=False):
         balai(m, 1.15, 1.15, 6.1, 2.3, 2, 2, c, .15)
         m.kotak((0, 8.35, 0), (3.6, .16, 3.6), BATU, gelapkan(c, .9), buang='', puncak=.86)  # chhatri
         m.putar([(1.35, 0), (1.42, .15), (1.38, .55), (1.05, 1.05), (.45, 1.45), (.14, 1.62), (.16, 1.8), (0, 2.3)], seg, (0, 8.5, 0), atap, ca)
+    elif s == 'portugal':  # menara persegi bertingkat dengan panggung meriam
+        keliling(m, [3.45, 3.2, 2.95], [3.45, 3.2, 2.95], [BAWAH, .8, 6.6], lap, c, kaki=G['kaki'])
+        m.kotak((0, 3.6, 0), (6.35, .22, 6.35), BATU, gelapkan(c, .92), buang='')
+        m.kotak((0, 6.5, 0), (6.45, .30, 6.45), BATU, gelapkan(c, .92), buang='')
+        lantai(m, 3.1, 3.1, 6.82, BATU, G['kaki'][1])
+        deret_gigi(m, s, 3.2, 3.2, 6.8, 3)
+        for k in range(4):
+            jendela(m, 0, 4.4, 3.12, .55, 1.0, 2, k * np.pi / 2, gelapkan(c, .8))
+        keliling(m, 1.5, 1.5, [6.8, 9.3], PLESTER, KAPUR)
+        for k in range(4):
+            jendela(m, 0, 7.6, 1.52, .6, .9, 2, k * np.pi / 2)
+        m.atap((0, 9.2, 0), 4.0, 4.0, 1.5, atap, ca, nok=.1, puncak=.1, lift=0., cekung=.02)
     elif s == 'persia':
         seg = 8 if jauh else 14
         m.putar([(3.45, BAWAH), (3.25, .8)], seg, (0, 0, 0), *G['kaki'])
@@ -637,7 +657,7 @@ def daun(m, w, h, s, rusak=False):
 def daun_gerbang(s, keadaan=0, jauh=False):
     """Kedua daun pintu gerbang(s). keadaan 0 tertutup, 1 pecah, 2 terbuka ke dalam."""
     m = Bentuk(jauh)
-    h, z = dict(tiongkok=(5.6, .35), korea=(5.4, .35), jepang=(4.4, .45), nusantara=(4.6, .3), tenggara=(4.7, .4), india=(6.2, .35), persia=(6.9, .35))[s]
+    h, z = dict(tiongkok=(5.6, .35), korea=(5.4, .35), jepang=(4.4, .45), nusantara=(4.6, .3), tenggara=(4.7, .4), india=(6.2, .35), persia=(6.9, .35), portugal=(5.6, .35))[s]
     for k in (-1, 1):
         i = len(m.parts)
         rusak = keadaan == 1 and k > 0
@@ -802,6 +822,25 @@ def gerbang(s, jauh=False):
             m.kotak((0, 1.85 * k, 0), (3.1 * k, .16, 3.1 * k), BATU, gelapkan(c, .9), buang='', puncak=.86)
             m.putar(np.array([(1.18, 0), (1.24, .14), (1.2, .5), (.9, .95), (.4, 1.3), (.12, 1.45), (.14, 1.6), (0, 2.05)]) * k, 7 if jauh else 12, (0, 2.0 * k, 0), atap, ca)
             m.pindah(i, (x, 7.6, 0))
+    elif s == 'portugal':  # gerbang batu bulat dengan perisai kerajaan di atasnya
+        massa(m, s, 'bulat', 2.5, 3.0, 7.2, D, bingkai=(BATU, (.90, .84, .72)))
+        m.kotak((0, 6.9, 0), (16.2, .30, D + .7), BATU, gelapkan(c, .92), buang='')
+        for k in (0, 1):
+            i = len(m.parts)
+            for x in np.linspace(-7.3, 7.3, 9):
+                gigi(m, s, x, 7.2, D / 2 - .1)
+            m.pindah(i, R=rot('y', k * np.pi))
+        for x in (-6.1, 6.1):  # pilaster
+            m.kotak((x, .8, D / 2 + .22), (.8, 6.1, .5), BATU, gelapkan(c, 1.08), buang='bk')
+        if not jauh:
+            m.prisma([[-.62, 0], [0, -.45], [.62, 0], [.62, 1.05], [-.62, 1.05]], -.1, .1, POLOS, KAPUR, (0, 6.05, D / 2 + .42))
+            for x, y in ((0, 6.25), (0, 6.55), (0, 6.85), (-.32, 6.55), (.32, 6.55)):  # lima perisai kecil (quinas)
+                m.kotak((x, y - .10, D / 2 + .54), (.17, .20, .06), POLOS, (.16, .28, .56), buang='k')
+        keliling(m, 4.6, 1.4, [7.2, 9.7], PLESTER, KAPUR)
+        for x in (-3.2, 0, 3.2):
+            for t in (0, np.pi):
+                jendela(m, x, 8.0, 1.42, .8, 1.1, 3, t)
+        m.atap((0, 9.6, 0), 10.6, 4.2, 1.6, atap, ca, nok=3.4, puncak=.1, lift=0., cekung=.02)
     elif s == 'persia':  # iwan: bingkai tinggi berubin dengan satu lengkung lancip
         massa(m, s, 'lancip', 3.4, 3.4, 9.4, D, W=6.2, bingkai=(UKIR, (.62, .95, 1.)))
         for x in (-7.1, 7.1):

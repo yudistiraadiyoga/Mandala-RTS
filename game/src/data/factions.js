@@ -10,6 +10,7 @@ export const CULTURES = {
   india: { name: 'India Selatan & Dekkan', gov: 'Durbar', region: 'Asia Selatan' },
   persia: { name: 'Persia–Turkik', gov: 'Divan', region: 'Asia Tengah', horsey: true },
   stepa: { name: 'Stepa', gov: 'Ordu', region: 'Asia Tengah', horsey: true },
+  portugal: { name: 'Portugis', gov: 'Feitoria', region: 'Eropa', foreign: true }, // foreign: datang dari seberang samudra; kota yang direbutnya tidak ikut berganti budaya
 };
 
 export const RELIGIONS = {
@@ -19,6 +20,7 @@ export const RELIGIONS = {
   mahayana: { name: 'Buddha Mahayana & Konfusianisme', temple: 'Kuil & Akademi' },
   shinto: { name: 'Shinto–Buddha', temple: 'Jinja' },
   stepa: { name: 'Kepercayaan Stepa', temple: 'Ovoo' },
+  kristen: { name: 'Katolik', temple: 'Gereja' },
 };
 
 // personality: ekspansionis | pedagang | bertahan | oportunis
@@ -218,6 +220,8 @@ export const FACTIONS = {
   mughal: { name: 'Mughal', color: '#2c7a2c', culture: 'persia', religion: 'islam', event: true, personality: 'ekspansionis' },
   hosokawa: { name: 'Klan Hosokawa', color: '#c94f7c', culture: 'jepang', religion: 'shinto', event: true, personality: 'oportunis' },
   yamana: { name: 'Klan Yamana', color: '#9a5fd0', culture: 'jepang', religion: 'shinto', event: true, personality: 'oportunis' },
+  // seaborne: hidup dari armadanya. Tidak runtuh saat kehilangan kota terakhir selama masih punya pasukan, dan hanya mengincar kota pelabuhan.
+  portugis: { name: 'Portugis (Estado da Índia)', color: '#e9e4d2', culture: 'portugal', religion: 'kristen', event: true, seaborne: true, marry: false, personality: 'ekspansionis' },
   rebels: { name: 'Pemberontak', color: '#6b6b6b', culture: null, religion: null, special: true },
 };
 
@@ -245,6 +249,7 @@ export const GENERAL_NAMES = {
   india: ['Harihara', 'Bukka', 'Deva Raya', 'Lakkanna Dandesa', 'Mallappa Odeya', 'Firuz Khan', 'Mahmud Gawan', 'Khalaf Hasan', 'Malik Ahmad', 'Yusuf Adil', 'Fath Ullah', 'Sayyid Khizr', 'Iqbal Khan', 'Mallu Khan', 'Rana Lakha', 'Rao Chunda', 'Kapilendra', 'Anavema', 'Singhabhupala', 'Raja Ganesha'],
   persia: ['Shah Rukh', 'Khalil Sultan', 'Pir Muhammad', 'Ulugh Beg', 'Iskandar Sultan', 'Baysunghur', 'Shaykh Nur ad-Din', 'Amir Khudaydad', 'Jahan Shah', 'Shah Malik', 'Amir Sulayman', 'Mirza Umar', 'Sayyid Ahmad', 'Babur', 'Humayun', 'Bayram Khan', 'Mir Alishir', 'Husayn Bayqara', 'Abu Said', 'Amir Chakmak'],
   stepa: ['Örüg Temür', 'Arughtai', 'Mahmud Taishi', 'Toghan', 'Esen Taishi', 'Öljei Temür', 'Delbeg', 'Adai', 'Bunyashiri', 'Taisun', 'Altan', 'Batu Möngke', 'Ismail Taishi', 'Beg Arslan', 'Mönke Temür', 'Ahmad Alak', 'Yunus Khan', 'Uways Khan', 'Barak Khan', 'Abul Khayr'],
+  portugal: ['Fernão Pires de Andrade', 'Rui de Brito Patalim', 'António de Abreu', 'Francisco Serrão', 'Aires Pereira de Berredo', 'Duarte da Silva', 'Jorge Nunes de Leão', 'Dinis Fernandes de Melo', 'Simão Afonso Bisagudo', 'Gaspar de Paiva', 'Pêro de Alpoim', 'Jorge Botelho', 'João Lopes de Alvim', 'Garcia de Sá', 'Jorge de Albuquerque', 'Pêro Mascarenhas', 'Lopo de Azevedo', 'Martim Afonso de Sousa'],
 };
 
 for (const f in FACTIONS) if (FACTIONS[f].difficulty) FACTIONS[f].diffKey = FACTIONS[f].difficulty.toLowerCase();
@@ -317,6 +322,7 @@ export const FACTION_TRAITS = {
   velama: FT(['Benteng Telingana', 'Telangana Forts'], { defendMor: 6 }),
   reddi: FT(['Sawah Godavari', 'Godavari Paddies'], { sawahIncome: 0.1 }),
   zamorin: FT(['Raja Laut Malabar', 'Sea King of Malabar'], { portIncome: 0.35 }),
+  portugis: FT(['Carreira da Índia', 'Carreira da Índia'], { seaRange: 2, gunAcc: 0.15, portIncome: 0.25, garrison: 0.25 }, { replen: -0.25, order: -2 }),
 };
 // Every faction of a culture shares these.
 export const CULTURE_TRAITS = { stepa: { horseUpkeep: -0.35 } };

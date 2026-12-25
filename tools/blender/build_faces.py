@@ -39,14 +39,17 @@ COURT = {
     'istana_india': dict(COMMON, baju=(SILK, (1, .94, .84), .55), lengan=2, silang=True, selempang=(SILK, (.94, .78, .42), .10), mutiara=True),
     'istana_persia': dict(COMMON, baju=(SILK, (.90, .84, .72), .70), lengan=2, silang=True, mutiara=True),
     'istana_stepa': dict(COMMON, baju=(SILK, (.94, .82, .62), .65), lengan=2, silang=True, bulu=True),
+    'istana_portugal': dict(COMMON, baju=(SILK, (.34, .10, .12), .30), lengan=2, lebar=True, bulu=True, salib=True),
+    'ratu_portugal': dict(COMMON, baju=(SILK, (.42, .12, .16), .30), lengan=2, lebar=True, mutiara=True),
     'ratu_tenggara': dict(COMMON, baju=(SILK, (1, .92, .80), .60), lengan=1, selempang=(SILK, (.96, .80, .46), .25), kelat=True, kalung=2),
     'ratu_timur': dict(COMMON, baju=(SILK, (.96, .90, .86), .55), lengan=2, silang=True, lebar=True),
     'ratu_india': dict(COMMON, baju=(SILK, (.98, .88, .78), .70), lengan=1, selempang=(SILK, (.98, .86, .60), .35), mutiara=True, kalung=1),
     'ratu_stepa': dict(COMMON, baju=(SILK, (.96, .84, .72), .70), lengan=2, silang=True, bulu=True, mutiara=True),
 }
-for c in ('nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa'):
+for c in ('nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa', 'portugal'):
     COURT[f'rakyat_{c}'] = {k: v for k, v in kit.BODY[f'{c}_1'].items() if k not in ('zirah', 'rok', 'bilah')}
 COURT['rahib'] = dict(kit.BODY['biksu_tibet'])
+COURT['rahib_fransiskan'] = dict(COMMON, baju=(CLOTH, (.40, .30, .21), 0), lengan=2, lebar=True)
 for S in COURT.values():
     if S.pop('silang', False):
         S['kerah'] = True
@@ -106,6 +109,10 @@ def dress(name):
     if S.get('kerah'):  # kerah berlapis yang menyilang dan menempel di dada
         for s, r, col in ((-1, .0, (.36, .26, .18)), (1, .004, (.95, .92, .86))):
             m.tube([(s * .070, 1.500, -.046), (s * .076, 1.484, .010), (s * .062, 1.452, .066 + r), (s * .026, 1.400, .112 + r), (-s * .022, 1.330, .134 + r), (-s * .070, 1.220, .128 + r)], [(.021, .007)] * 6, 8, bones='chest', layer=CLOTH, color=col)
+    if S.get('salib'):  # rantai emas dan salib merah Ordo Kristus
+        chain(m, .122, .130, .0060, layer=GOLD, color=GOLDC, uv_scale=(1, 14))
+        for w, h in ((.018, .070), (.056, .018)):
+            m.box((0, 1.318, .156), (w, h, .008), 'chest', PLAIN, color=(.62, .05, .06))
     if S.get('mutiara'):
         for i in range(3):
             chain(m, .100 + .016 * i, .060 + .055 * i, .0042, layer=PLAIN, color=(.94, .92, .86), uv_scale=(1, 30))
@@ -206,7 +213,7 @@ def build(out, people):
     meshes = {'kepala': dict(arr(head, 1), morphs=morphs, scale=1 / 16384)}
     mean = mean_face('asia_timur')
     near = head_at(0, mean)
-    for n in sorted({*(p['body'] for p in people if p.get('body')), *(f'rakyat_{c}' for c in kit_cultures()), *(k for k in COURT if k.startswith('ratu')), 'rahib'}):
+    for n in sorted({*(p['body'] for p in people if p.get('body')), *(f'{k}_{c}' for k in ('rakyat', 'zirah') for c in kit_cultures()), *(k for k in COURT if k.startswith(('ratu', 'rahib')))}):
         meshes[f'badan_{n}'] = dict(arr(bake(clip(dress(n)), [near], .25)), scale=1 / 8192)
     for n in sorted({*(p['hat'] for p in people if p.get('hat')), *HATS}):
         m = hat(n)
@@ -220,8 +227,8 @@ def build(out, people):
     log('potret.glb', round(glb.write(os.path.join(out, 'potret.glb'), meshes, dict(orang=coef)) / 1024), 'KB')
 
 
-HATS = ('ikat', 'topi_bambu', 'jeonrip', 'serban_putih', 'serban', 'bulu', 'gelung', 'gache', 'bhre', 'kerudung_ratu', 'eboshi', 'ikat_putih', 'gundul', 'serban_faksi', 'wushamao', 'boqta')
-kit_cultures = lambda: ('nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa')
+HATS = ('tonsur', 'gorro', 'gorro_bulu', 'celada', 'ikat', 'topi_bambu', 'jeonrip', 'serban_putih', 'serban', 'bulu', 'gelung', 'gache', 'bhre', 'kerudung_ratu', 'eboshi', 'ikat_putih', 'gundul', 'serban_faksi', 'wushamao', 'boqta')
+kit_cultures = lambda: ('nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa', 'portugal')
 
 
 def paint(out, people):

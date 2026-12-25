@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { unpack } from '../render3d/glb.js';
 
-const FACES = 32, base = new URL('../../assets/models/', import.meta.url).href;
-export const FACE_ROW = { nusantara: 0, tenggara: 4, tiongkok: 8, korea: 12, jepang: 16, india: 20, persia: 24, stepa: 28 };
+const FACES = 36, base = new URL('../../assets/models/', import.meta.url).href;
+export const FACE_ROW = { nusantara: 0, tenggara: 4, tiongkok: 8, korea: 12, jepang: 16, india: 20, persia: 24, stepa: 28, portugal: 32 };
 
 export async function loadPieces() {
   const [gltf, face] = await Promise.all([fetch(base + 'peta.glb').then(async r => { if (!r.ok) throw new Error(`peta.glb: ${r.status}`); return new GLTFLoader().parseAsync(await unpack(await r.arrayBuffer()), ''); }), new THREE.TextureLoader().loadAsync(base + 'peta-wajah.webp')]);

@@ -24,7 +24,7 @@ import { Weather, Smoke, Birds, Marks } from './air.js';
 import { drawCity, drawNode, styleOf } from './town.js';
 import { Lanes } from './lanes.js';
 
-const FOV = 36, NEAREST = 38, FARTHEST = 2700, SHIP = { nusantara: 'jong', tenggara: 'jong', tiongkok: 'jung', korea: 'jung', jepang: 'jung', india: 'dau', persia: 'dau', stepa: 'dau' };
+const FOV = 36, NEAREST = 38, FARTHEST = 2700, SHIP = { nusantara: 'jong', tenggara: 'jong', tiongkok: 'jung', korea: 'jung', jepang: 'jung', india: 'dau', persia: 'dau', stepa: 'dau', portugal: 'karavel' };
 const GOLD = [1, 0.72, 0.25], RED = [0.9, 0.12, 0.06], PALE = [0.95, 0.9, 0.7];
 const linear = hex => { const c = tint(hex); return [c.r ** 2.2, c.g ** 2.2, c.b ** 2.2]; };
 const V = new THREE.Vector3();

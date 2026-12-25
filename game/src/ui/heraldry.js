@@ -42,6 +42,12 @@ export function drawStandard(ctx, cul, col, rim, wave, foot = 25, glow = false) 
       cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top + 4 - p); ctx.lineTo(19 + p, top + 7 + wave(1)); ctx.lineTo(1 - p, top + 18 + p); ctx.closePath(); });
       ex = 7; ey = top + 11; break;
     }
+    case 'portugal': { // bandeira: a square flag with a gold hem, hanging from a spar like the flags of a ship
+      ctx.strokeStyle = '#141a2c'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-3, top); ctx.lineTo(20, top + wave(0.8)); ctx.stroke();
+      cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top + 1 - p); ctx.lineTo(19 + p, top + 1 + wave(0.8) - p); ctx.lineTo(19 + p, 4 + wave(1) + p); ctx.lineTo(1 - p, 4 + p); ctx.closePath(); });
+      ctx.strokeStyle = '#e2b64e'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(1, 3.4); ctx.lineTo(19, 3.4 + wave(1)); ctx.stroke();
+      ex = 10; ey = -7; break;
+    }
     case 'rebels': {
       cloth(p => { ctx.beginPath(); ctx.moveTo(1 - p, top - p); ctx.lineTo(18 + p, top + 2 + wave(1)); ctx.lineTo(14, top + 7); ctx.lineTo(18 + p, top + 12 + wave(1)); ctx.lineTo(1 - p, top + 14 + p); ctx.closePath(); });
       ex = 8; ey = top + 7; break;
@@ -58,9 +64,9 @@ export function drawStandard(ctx, cul, col, rim, wave, foot = 25, glow = false) 
 // ---------- faction emblems ----------
 const EMBLEMS = {
   majapahit: 'surya', malaka: 'crescent', demak: 'crescent', ayutthaya: 'chakra', daiviet: 'char:越', ava: 'star', ming: 'char:明', joseon: 'yong',
-  ashikaga: 'hikiryo', hosokawa: 'bishi', yamana: 'kiri', ryukyu: 'tomoe', timuriyah: 'rings', mongol: 'flame', vijayanagara: 'sun', bahmani: 'crescent', mughal: 'crescent', tibet: 'ratna',
+  ashikaga: 'hikiryo', hosokawa: 'bishi', yamana: 'kiri', ryukyu: 'tomoe', timuriyah: 'rings', mongol: 'flame', vijayanagara: 'sun', bahmani: 'crescent', mughal: 'crescent', tibet: 'ratna', portugis: 'cross',
 };
-const REL_EMBLEM = { islam: 'crescent', theravada: 'chakra', hindubuddha: 'lotus', mahayana: 'lotus', shinto: 'mon', stepa: 'flame' };
+const REL_EMBLEM = { islam: 'crescent', theravada: 'chakra', hindubuddha: 'lotus', mahayana: 'lotus', shinto: 'mon', stepa: 'flame', kristen: 'cross' };
 export function emblemOf(f) { return EMBLEMS[f] || REL_EMBLEM[FACTIONS[f]?.religion] || 'star'; }
 // pale emblems on dark cloth, dark ones on pale cloth
 export function inkOn(col) { const n = parseInt(col.slice(1), 16); return (n >> 16) * 0.3 + (n >> 8 & 255) * 0.59 + (n & 255) * 0.11 > 176 ? '#4a2c14' : '#fff6dc'; }
@@ -95,6 +101,10 @@ export function drawEmblem(ctx, kind, x, y, r, ink = '#fff6dc') {
     case 'rings': for (const [dx, dy] of [[0, -0.45], [-0.45, 0.32], [0.45, 0.32]]) { ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.34, 0, P2); ctx.stroke(); } break; // Timur's three rings
     case 'flame': ctx.beginPath(); ctx.moveTo(0, -r); ctx.quadraticCurveTo(r * 0.6, -r * 0.2, 0, r * 0.1); ctx.quadraticCurveTo(-r * 0.6, -r * 0.2, 0, -r); ctx.fill(); ctx.beginPath(); ctx.arc(0, r * 0.45, r * 0.32, 0, P2); ctx.fill(); ctx.fillRect(-r * 0.7, r * 0.85, r * 1.4, r * 0.18); break;
     case 'lotus': for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) { ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.ellipse(0, -r * 0.35, r * 0.22, r * 0.6, 0, 0, P2); ctx.fill(); ctx.restore(); } break;
+    case 'cross': { // the red cross of the Order of Christ, painted on the sails of the India fleets
+      const arms = (w, e) => { ctx.beginPath(); for (let i = 0; i < 4; i++) { ctx.save(); ctx.rotate(i * Math.PI / 2); ctx.moveTo(-w * r, w * r); ctx.lineTo(-w * r, -r * 0.62 * e); ctx.lineTo(-r * (0.2 + w) * e, -r * 0.95 * e); ctx.lineTo(r * (0.2 + w) * e, -r * 0.95 * e); ctx.lineTo(w * r, -r * 0.62 * e); ctx.lineTo(w * r, w * r); ctx.closePath(); ctx.restore(); } ctx.fill(); };
+      ctx.fillStyle = '#b3202a'; arms(0.2, 1); ctx.fillStyle = '#fbf6ea'; ctx.fillRect(-r * 0.07, -r * 0.62, r * 0.14, r * 1.24); ctx.fillRect(-r * 0.62, -r * 0.07, r * 1.24, r * 0.14); break;
+    }
     case 'hikiryo': // two bars in a ring: the Ashikaga
       ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, P2); ctx.stroke(); ctx.fillRect(-r * 0.74, -r * 0.45, r * 1.48, r * 0.32); ctx.fillRect(-r * 0.74, r * 0.13, r * 1.48, r * 0.32); break;
     case 'bishi': // a tall pine of three lozenges: the Hosokawa

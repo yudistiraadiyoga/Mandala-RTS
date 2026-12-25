@@ -1,7 +1,7 @@
 // Turn processing: AI turns, rebels, economy, growth, research, unrest, vassals, events, victory.
 import { T, M as Msg, REFS } from '../i18n/index.js';
 import { PROV, PROV_IDS } from './world.js';
-import { FACTIONS } from '../data/factions.js';
+import { FACTIONS, CULTURES } from '../data/factions.js';
 import { TECHS, BUILDINGS } from '../data/buildings.js';
 import * as R from './rules.js';
 import * as D from './diplomacy.js';
@@ -127,7 +127,7 @@ export function worldUpdate(s) {
     P.orderMods = P.orderMods.filter(m => --m.turns > 0);
     // assimilation
     const F = FACTIONS[f];
-    if (F?.culture && (P.culture !== F.culture || P.religion !== F.religion)) {
+    if (F?.culture && !CULTURES[F.culture].foreign && (P.culture !== F.culture || P.religion !== F.religion)) {
       P.assim += 1 + (P.buildings.ibadah || 0);
       if (P.assim >= 24 && P.culture !== F.culture) { P.culture = F.culture; if (f === s.player) s.log.push({ turn, msg: Msg("Penduduk {0} kini berbudaya {1}.", { prov: pid }, { cul: F.culture }), type: 'good', fac: [f] }); }
       if (P.assim >= 36 && P.religion !== F.religion) { P.religion = F.religion; P.assim = 0; }

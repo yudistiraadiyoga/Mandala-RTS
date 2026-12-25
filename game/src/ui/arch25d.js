@@ -22,6 +22,7 @@ export function archStyle(culture, religion) {
     case 'stepa': return religion === 'mahayana' // the plateau: towns of stone under flat roofs, black tents on the pastures
       ? { id: 'tibet', body: '#f0e9da', roof: ['#7a2a24', '#9a3a2e'], wall: ['#7e6e58', '#c2b294'], ground: '#ad9f7c', street: '#c4b794', wallKind: 'stone', tower: 'dzong', gate: 'dzong', flat: true }
       : { id: 'stepa', body: '#f2ecdc', roof: ['#cfc5b0', '#f2ecdc'], wall: ['#4e3820', '#80603a'], ground: '#b5a772', street: '#c6b988', wallKind: 'wood', tower: 'wood', gate: 'wood' };
+    case 'portugal': return { id: 'portugal', body: '#f1eadb', roof: ['#a8502c', '#cf7542'], wall: ['#7d6d58', '#bcaa8c'], ground: '#b7a071', street: '#cdbb90', wallKind: 'stone', tower: 'keep', gate: 'gatehouse' };
     default: return { id: 'cina', body: '#a83428', roof: ['#3a3f48', '#5f6672'], wall: ['#5a5750', '#979488'], ground: '#b5a884', street: '#c9bd9c', wallKind: 'stone', tower: 'pavilion', gate: 'gatehouse', grid: true };
   }
 }
@@ -96,6 +97,7 @@ export function house(A, st, w, d, v = 0) {
     case 'wat': case 'kalan': A.shade(0, 0, w / 2, d / 2, 13); A.pillars(-w * 0.36, w * 0.36, d * 0.4, 0, 3, 4, 1.1, '#5a3a22'); A.box(0, 0, w * 0.8, d * 0.75, 3, h - 2, v % 2 ? '#b58a58' : '#9c7142'); // house on stilts, steep roof
       A.roof(0, 0, w, d, h + 0.5, 9, 0.72, v % 3 === 0 ? st.roof : ['#7a5a34', '#9a7746'], 0, st.id === 'wat' ? GOLD : null); break;
     case 'cina': case 'korea': A.shade(0, 0, w / 2, d / 2, 11); A.box(0, 0, w * 0.86, d * 0.8, 0, h, v % 2 ? '#d9cfb8' : body); A.pillars(-w * 0.36, w * 0.36, d * 0.4, 0, h, 4, 1.2, st.id === 'korea' ? '#7a3a2a' : '#8c2a20'); A.door(0, d * 0.4, 4, 5, '#2e2018', false); A.roof(0, 0, w + 4, d + 3, h, 7, 0.62, st.roof, 1.8, '#1e2026'); break;
+    case 'portugal': A.shade(0, 0, w / 2, d / 2, 11); A.box(0, 0, w * 0.88, d * 0.82, 0, h + 1, ['#f3ecdd', '#efe3cb', '#e9d9c0'][v % 3]); A.box(0, d * 0.41, w * 0.9, 0.8, 0, 1.6, '#4a6a8e'); A.door(-w * 0.16, d * 0.41, 3.6, 5.5, '#4e3524', false); A.dots(w * 0.06, w * 0.32, d * 0.41, h - 1.4, 2, 1, '#3d3128'); A.roof(0, 0, w + 1, d + 1, h + 1, 5.5, 0.6, st.roof); break; // whitewash, a blue skirting and red tiles
     case 'jepang': A.shade(0, 0, w / 2, d / 2, 11); A.box(0, 0, w * 0.86, d * 0.8, 0, h, '#e9e4d6'); A.pillars(-w * 0.36, w * 0.36, d * 0.4, 0, h, 5, 0.9, '#3a2a20'); A.roof(0, 0, w + 3, d + 3, h, 7.5, 0.6, v % 3 ? st.roof : ['#6d5a3a', '#8a7650'], 0.6); break;
     case 'stepa': { const r = Math.min(w, d) * 0.62; A.shade(0, 0, r * 0.9, r * 0.9, 8); A.cyl(0, 0, r, 0, 5.5, '#efe8d8'); A.cone(0, 0, r * 1.08, 5.5, 5, '#dcd2bc', 0.1); A.cyl(0, 0, r * 0.2, 10, 0.6, '#7a5a36'); const q = A.p(0, r, 0); A.g.fillStyle = v % 2 ? '#a3342a' : '#c8742c'; A.g.fillRect(q[0] - 1.6, q[1] - 4.6, 3.2, 4.4); A.g.strokeStyle = 'rgba(163,52,42,0.7)'; A.g.lineWidth = 0.8; A.g.beginPath(); const e = A.p(0, 0, 4.4); A.g.ellipse(e[0], e[1], r, r * A.k, 0, 0.1, Math.PI - 0.1); A.g.stroke(); break; }
     case 'tibet': {
@@ -151,6 +153,13 @@ export function landmark(A, st, big = false) {
       A.shade(-20, 6, 26, 11, 16); A.box(-20, 6, 54, 21, 2, 2, '#8a6a44', '#b8986a'); A.box(-20, 5, 46, 16, 4, 8, paper); A.pillars(-42, 2, 13, 4, 8, 8, 1.3, post); A.door(-20, 13, 7, 11, post, false); A.roof(-20, 6, 64, 32, 12, 13, 0.6, bark, 1.6, '#2a2018');
       A.shade(32, -6, 12, 10, 34); A.box(32, -6, 26, 19, 2, 2, '#8a6a44', '#b8986a'); const n = big ? 3 : 2; for (let i = 0; i < n; i++) { const w = 22 - i * 4, d = 16 - i * 3, z = 4 + i * 11, c = i ? '#d9ab3c' : paper; A.box(32, -6, w, d, z, 8, c); A.pillars(32 - w * 0.44, 32 + w * 0.44, -6 + d / 2, z, 8, 5, 0.9, i ? '#9a7220' : post); A.roof(32, -6, w + 11, d + 10, z + 8, i === n - 1 ? 9 : 4.5, i === n - 1 ? 0 : 0.62, bark, 1.3); }
       { const q = A.p(32, -6, 4 + (n - 1) * 11 + 16.5); g.strokeStyle = GOLD; g.lineWidth = 1.2; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0], q[1] - 4); g.moveTo(q[0] - 3, q[1] - 6); g.lineTo(q[0], q[1] - 4); g.lineTo(q[0] + 3, q[1] - 6); g.stroke(); } break;
+    }
+    case 'portugal': { // the square keep of A Famosa beside a white church with a bell gable
+      const g = A.g, st2 = '#c2b093', dark = '#3a2e24'; A.shade(0, 0, 52, 26, 8); A.box(0, 0, 110, 54, 0, 3, '#9c8a6c', '#cdbb95');
+      const n = big ? 4 : 3, top = 3 + n * 12; A.shade(-28, 0, 16, 15, top); A.box(-28, 0, 32, 30, 3, n * 12, st2, '#d6c6a6'); for (let i = 0; i < n; i++) { A.box(-28, 0, 33, 31, 13 + i * 12, 1.4, '#a8967a'); A.dots(-37, -19, 15.2, 9 + i * 12, 2, 1.5, dark); }
+      for (const x of [-42, -35, -28, -21, -14]) for (const y of [-13.5, 13.5]) A.box(x, y, 4, 3, top, 4, '#d0bf9f'); A.box(-28, 0, 12, 11, top, 7, '#efe7d6'); A.roof(-28, 0, 16, 15, top + 7, 6, 0, st.roof); A.door(-28, 15, 7, 9, dark);
+      A.shade(24, 0, 26, 14, 24); A.box(24, -3, 50, 28, 3, 15, st.body); A.roof(24, -3, 54, 32, 18, 11, 0.86, st.roof); A.box(24, 12, 22, 4, 3, 24, '#f8f3e8'); A.box(24, 12, 10, 4, 27, 8, '#f8f3e8'); A.door(24, 14, 8, 12, '#5a3a26'); A.dots(24, 24.1, 14, 20.5, 1, 2.6, '#4a6a8e'); A.dots(24, 24.1, 14, 31, 1, 2.2, dark); A.dots(24, 24.1, 14.2, 30.6, 1, 1.2, GOLD);
+      { const q = A.p(24, 12, 35); g.strokeStyle = '#2e2620'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0], q[1] - 8); g.moveTo(q[0] - 2.8, q[1] - 5.6); g.lineTo(q[0] + 2.8, q[1] - 5.6); g.stroke(); } A.dots(6, 10, 11, 11, 1, 1.5, dark); A.dots(40, 44, 11, 11, 1, 1.5, dark); break;
     }
     case 'gopuram': { // stepped gateway tower and a pillared hall
       A.shade(0, 0, 52, 26, 8); A.box(0, 0, 110, 54, 0, 3, '#a8764a', '#d8b888'); A.shade(28, 0, 22, 14, 14); A.box(28, 0, 40, 28, 3, 10, '#c88a52'); A.pillars(10, 46, 14, 3, 10, 7, 2, '#8a5630'); A.dome(28, 0, 8, 13, '#d8a066', 0.3);
@@ -239,6 +248,7 @@ export function tower(A, st, s, h, broken = false) { // s: half width
     }
     case 'dzong': A.face([[-s * 1.15, s * 1.15, 0], [s * 1.15, s * 1.15, 0], [s, s, h], [-s, s, h]], '#e8dfcc'); A.box(0, 0, s * 2, s * 2, h - 4, 4, st.roof[0], '#b8a684'); A.dots(-s * 0.5, s * 0.5, s, h * 0.5, 2, 1.3, '#241a14'); if (!broken) { top(s, h); A.cone(0, 0, 1.6, h, 8, GOLD); } break;
     case 'wood': for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) A.pillars(x * s * 0.8, x * s * 0.8 + 0.01, y * s * 0.8, 0, h, 2, 2.2, st.wall[0]); { const g = A.g, a = A.p(-s * 0.8, s * 0.8, 2), b = A.p(s * 0.8, s * 0.8, h - 3); g.strokeStyle = st.wall[1]; g.lineWidth = 1.4; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.moveTo(b[0], a[1]); g.lineTo(a[0], b[1]); g.stroke(); } if (!broken) { A.box(0, 0, s * 2, s * 2, h, 4.5, st.wall[1]); A.roof(0, 0, s * 2.4, s * 2.2, h + 9, 6, 0.2, ['#6d5a3a', '#8a7650']); } break;
+    case 'keep': A.box(0, 0, s * 2, s * 2, 0, h, lt); A.box(0, 0, s * 2.12, s * 2.12, h * 0.55, 1.6, dk); A.dots(-s * 0.4, s * 0.4, s, h * 0.75, 2, 1.2, '#2e241c'); top(s, h); if (!broken) { A.box(0, 0, s * 1.1, s * 1.1, h, 6, '#efe7d6'); A.roof(0, 0, s * 1.5, s * 1.5, h + 6, 6, 0, st.roof); } break;
     case 'spire': A.box(0, 0, s * 2, s * 2, 0, h, '#e2d8c0'); top(s, h); if (!broken) { A.cone(0, 0, s * 0.95, h, 16, '#f4eddb', 0.3); A.cone(0, 0, 1.6, h + 13, 7, GOLD); } break;
     default: A.box(0, 0, s * 2, s * 2, 0, h, lt); A.box(0, 0, s * 2.2, s * 2.2, h * 0.78, 3, dk); top(s, h); if (!broken) A.roof(0, 0, s * 2.3, s * 2.1, h + 6, 8, 0.15, st.roof), A.pillars(-s * 0.8, s * 0.8, s * 0.8, h, 6, 3, 1.4, '#5a3a22'), A.cone(0, 0, 1, h + 13.4, 3.5, GOLD);
   }

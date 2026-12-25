@@ -432,6 +432,7 @@ export function captureProvince(s, pid, newOwner) {
 export function checkDestroyed(s, f) {
   const fs = s.factions[f]; if (!fs || !fs.alive || f === 'rebels') return;
   if (R.ownedProvinces(s, f).length) return;
+  if (FACTIONS[f].seaborne && R.factionArmies(s, f).length) return; // still afloat
   // armies without land: disband
   for (const a of R.factionArmies(s, f)) delete s.armies[a.id];
   fs.alive = false; fs.governors = {};
@@ -445,7 +446,7 @@ export function checkDestroyed(s, f) {
   for (const k of Object.keys(s.claims)) if (k.split('>').includes(f)) delete s.claims[k];
   for (const k of Object.keys(s.access)) if (k.split('>').includes(f)) delete s.access[k];
   s.payments = s.payments.filter(p => p.from !== f && p.to !== f); s.resDeals = s.resDeals.filter(p => p.from !== f && p.to !== f);
-  s.log.push({ turn: s.turn, msg: M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });
+  s.log.push({ turn: s.turn, msg: FACTIONS[f].seaborne ? M("Sisa armada {0} berlayar pulang.", { fac: f }) : M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });
   if (f === s.player) s.defeated = true;
   R.touch(s);
 }

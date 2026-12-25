@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FACTIONS } from '../game/src/data/factions.js';
 import { REGIONS, look3d } from '../game/src/data/look3d.js';
+import { SHIPS } from '../game/src/data/naval.js';
 import { GENERAL_UNIT, UNITS, UNITS_BY_CULTURE } from '../game/src/data/units.js';
 import { unpack } from '../game/src/render3d/glb.js';
 import { parseGlb, smoothNormals } from '../game/src/render3d/kit.js';
@@ -15,7 +16,7 @@ const dir = fileURLToPath(new URL('../game/assets/models/', import.meta.url)), l
 const kit = parseGlb(await load('prajurit.glb')), heads = parseGlb(await load('kepala.glb')), parts = new Map([...kit.meshes, ...heads.meshes]), FACES = heads.info.wajah, FRAMES = 16;
 const motion = (b => new Uint16Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))(fs.readFileSync(path.join(dir, 'gerak.bin')));
 const half = h => { const e = h >> 10 & 31, m = h & 1023, v = e ? 2 ** (e - 15) * (1 + m / 1024) : 2 ** -14 * m / 1024; return h & 0x8000 ? -v : v; };
-const CULTURES = { nusantara: 'majapahit', tenggara: 'ayutthaya', tiongkok: 'ming', korea: 'joseon', jepang: 'ashikaga', india: 'vijayanagara', persia: 'timuriyah', stepa: 'mongol' };
+const CULTURES = { nusantara: 'majapahit', tenggara: 'ayutthaya', tiongkok: 'ming', korea: 'joseon', jepang: 'ashikaga', india: 'vijayanagara', persia: 'timuriyah', stepa: 'mongol', portugal: 'portugis' };
 const rgb = hex => [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255) ** 2.2), color = c => FACTIONS[CULTURES[c]]?.color || '#b3261e';
 
 const meshes = [], blobs = []; let at = 0;
@@ -93,6 +94,19 @@ sheets.push({ nama: 'alat_perang', judul: `Alat perang dan gajah: ${[...first.ke
   }
   const team = rgb(color('tiongkok')), snap = (name, turn, up, size) => whole(`laga_${name}_${turn}`, meshes.some(m => m.name === 'laga_' + name) ? 'laga_' + name : take(name, team), turn, up, size);
   sheets.push({ nama: 'laga_alat_kepung', judul: 'Alat kepung medan laga: menara kepung, pendobrak, tangga', baris: [[['menara_kepung', 30], ['menara_kepung_sandar', 60], ['menara_kepung', 205]].map(([n, t]) => snap(n, t, 8, [474, 620])), [['pendobrak', 35], ['pendobrak', 100], ['tangga', 50]].map(([n, t]) => snap(n, t, 10, [474, 400]))] });
+}
+// Kapal perang dari kapal.glb, dengan layarnya terkembang.
+{
+  const fleet = parseGlb(await load('kapal.glb')), team = rgb('#a5352a'), ship = k => {
+    const I = fleet.info.kapal[k], list = [[fleet.meshes.get(`kapal_${k}`), [0, 0, 0], 0], ...I.tiang.map((T, i) => [fleet.meshes.get(`layar${i}_${k}`), T, 1])], n = list.reduce((t, [m]) => t + m.pos.length / 3, 0);
+    const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), warna = new Float32Array(n * 3), lapis = new Float32Array(n), index = []; let base = 0;
+    for (const [m, T, sail] of list) { // layar menghadap haluan: diputar seperempat lingkaran, seperti battle3d/ships.js saat angin dari buritan
+      const c = m.pos.length / 3; for (let i = 0; i < c; i++) { const o = base + i, t = m.warna[i * 4 + 3] / 255, [x, y, z] = m.pos.subarray(i * 3, i * 3 + 3), [a, b, d] = m.nor.subarray(i * 4, i * 4 + 3); pos.set(sail ? [T[0] - z, T[1] + y, T[2] + x] : [x, y, z], o * 3); nor.set((sail ? [-d, b, a] : [a, b, d]).map(v => v / 127), o * 3); uv[o * 2] = m.uv[i * 2] / 1024; uv[o * 2 + 1] = m.uv[i * 2 + 1] / 1024; lapis[o] = m.rupa[i * 4] - 1; for (let q = 0; q < 3; q++) warna[o * 3 + q] = (m.warna[i * 4 + q] / 255) ** 2.2 * (1 - t + t * team[q]); }
+      for (const i of m.index) index.push(base + i); base += c;
+    }
+    return whole('armada_' + k, add('armada_' + k, 'benteng', { pos, nor, uv, warna, lapis, index: Uint32Array.from(index) }), 52, 12, [474, 400]);
+  };
+  sheets.push({ nama: 'armada', judul: `Kapal pertempuran laut: ${Object.keys(SHIPS).join(', ')}`, baris: grid(Object.keys(SHIPS).map(ship), 3) });
 }
 fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'adegan.bin'), Buffer.concat(blobs)); fs.writeFileSync(path.join(out, 'adegan.json'), JSON.stringify({ benda: meshes, foto: photos, lembar: sheets, kawasan: REGIONS, wajah: FACES, tekstur: dir }));
 console.log(`${meshes.length} benda, ${photos.length} foto, ${sheets.length} lembar`);

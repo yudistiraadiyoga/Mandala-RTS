@@ -14,6 +14,16 @@ import { settle, hasEngine, ready } from './geo.js';
 export const START_YEAR = 1405;
 export const SAVE_VERSION = 1;
 
+// Keadaan awal satu kerajaan, sebelum mendapat provinsi.
+const freshFaction = id => {
+  const F = FACTIONS[id];
+  return {
+    id, alive: false, gold: F.gold ?? (F.minor ? 700 : 1500), wibawa: F.wibawa ?? (F.minor ? 25 : 45),
+    trust: TRUST.start, capital: null, tax: 'normal', techs: [...(F.techs || [])], research: null, mem: {}, lastWarTurn: -99,
+    major: !!F.playable, personality: F.personality || (F.minor ? 'bertahan' : 'oportunis'), usedNames: [],
+  };
+};
+
 export function newGame(playerId, opts = {}) {
   const seed = opts.seed ?? Math.floor(Math.random() * 1e9);
   const rng = makeRng(seed);
@@ -25,16 +35,10 @@ export function newGame(playerId, opts = {}) {
     agents: {}, nextAgentId: 1, cool: {}, // see core/agents.js
     log: [], popups: [], offers: [], fired: {}, victory: null, defeated: false, rev: 0,
     stats: { battlesWon: 0, battlesLost: 0, captured: 0 },
+    options: { portugis: opts.portugis !== false }, // pilihan di menu kampanye baru, lihat data/portugis.js
   };
   if (opts.geo) s.geo = true; // peta kontinu, lihat core/geo.js
-  for (const id in FACTIONS) {
-    const F = FACTIONS[id];
-    s.factions[id] = {
-      id, alive: false, gold: F.gold ?? (F.minor ? 700 : 1500), wibawa: F.wibawa ?? (F.minor ? 25 : 45),
-      trust: TRUST.start, capital: null, tax: 'normal', techs: [...(F.techs || [])], research: null, mem: {}, lastWarTurn: -99,
-      major: !!F.playable, personality: F.personality || (F.minor ? 'bertahan' : 'oportunis'), usedNames: [],
-    };
-  }
+  for (const id in FACTIONS) s.factions[id] = freshFaction(id);
   // provinces
   for (const pid of PROV_IDS) {
     const P = PROV[pid];
@@ -157,6 +161,7 @@ export function deserialize(str) {
   s.sieges ||= {}; // since sieges span turns
   initPop(s); // since provinces have population classes
   s.naps ||= {}; s.access ||= {}; s.payments ||= []; s.resDeals ||= []; s.agents ||= {}; s.nextAgentId ||= 1; s.cool ||= {}; s.marriages ||= {}; s.claims ||= {}; for (const f of Object.values(s.factions)) f.trust ??= TRUST.start; // since deals have many items
+  s.options ||= { portugis: false }; for (const id in FACTIONS) s.factions[id] ||= freshFaction(id); // since the Portuguese may arrive: older saves never asked for them
   if (s.geo) ready(s, hasEngine());
   upgradeGenerals(s); if (!Object.values(s.factions).some(f => f.governors)) initPolitics(s); // only once: later regions get theirs at the end of a turn; since commanders have loyalty and regions have governors
   // saves up to v0.4 stored these texts already translated: turn them back into source strings

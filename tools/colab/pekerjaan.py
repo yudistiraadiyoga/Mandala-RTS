@@ -110,7 +110,7 @@ def siapkan(pekerjaan):
 
 
 # ---------- Job A ----------
-BAGIAN = ['lukisan', 'wajah', 'prajurit', 'potret', 'benteng', 'kepala', 'peta', 'gerak', 'benteng-bahan', 'bahan']  # yang terlama lebih dulu
+BAGIAN = ['lukisan', 'wajah', 'prajurit', 'potret', 'benteng', 'kepala', 'peta', 'gerak', 'benteng-bahan', 'kapal', 'bahan']  # yang terlama lebih dulu
 
 
 def job_a(mutu=2, mampatkan=True, bagian=BAGIAN):

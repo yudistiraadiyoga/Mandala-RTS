@@ -1,4 +1,4 @@
-// Memeriksa isi berkas dari Blender tanpa layar: potongan untuk 158 unit, anggaran segitiga, wajah, himpunan gerak, dan potret 164 tokoh.
+// Memeriksa isi berkas dari Blender tanpa layar: potongan untuk 166 unit, anggaran segitiga, wajah, himpunan gerak, kapal, dan potret 167 tokoh.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { unpack } from '../../game/src/render3d/glb.js';
@@ -9,6 +9,7 @@ import { AGENTS, AGENT_NAMES } from '../../game/src/data/agents.js';
 import { UNITS, GENERAL_UNIT } from '../../game/src/data/units.js';
 import { REGIONS, SETS, look3d } from '../../game/src/data/look3d.js';
 import { FORTS, FORT_OF } from '../../game/src/data/siege.js';
+import { SHIPS, FLEETS } from '../../game/src/data/naval.js';
 import { allFaces, faceOf } from '../../game/src/data/portraits.js';
 
 const dir = new URL('../../game/assets/models/', import.meta.url), read = f => fs.readFileSync(new URL(f, dir));
@@ -31,7 +32,7 @@ let mutu = 0; const same = ([w, h], base, n, name) => { const q = mutu ||= w / b
 // ---------- pasukan ----------
 const kit = await glb('prajurit.glb'), heads = await glb('kepala.glb'), all = [...Object.values(UNITS), ...Object.values(GENERAL_UNIT)], most = {};
 const LIMIT = { kaki: [7000, 1000, 200], kuda: [10000, 2000, 650], gajah: [5000, 1600, 520], mesin: [1400, 450, 150] };
-assert.equal(Object.keys(UNITS).length, 158);
+assert.equal(Object.keys(UNITS).length, 166);
 for (const d of all) for (const look of Object.values(look3d(d))) {
   assert.ok(REGIONS.includes(look.region) && SETS.includes(look.set) && kit.info.gerak[look.set], d.id);
   const kind = look.set === 'gajah' ? 'gajah' : look.parts.includes('hewan_kuda') ? 'kuda' : look.head ? 'kaki' : 'mesin';
@@ -50,7 +51,7 @@ const key = ix => { const t = []; for (let i = 0; i < ix.length; i += 3) { const
 for (const n of ['badan_nusantara_3_0', 'hewan_kuda_1', 'badan_jepang_3_2']) { const ix = kit.index(kit.mesh.get(n)), r = reorder(ix); assert.deepEqual(key(r), key(ix), n); assert.ok(vertexCost(r) <= vertexCost(ix), `${n}: urutan lebih boros`); }
 
 // ---------- benteng dan alat kepung ----------
-const fort = await glb('benteng.glb'), CULTURES = ['nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa'], GATED = CULTURES.filter(c => FORTS[FORT_OF[c]].gates);
+const fort = await glb('benteng.glb'), CULTURES = ['nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa', 'portugal'], GATED = CULTURES.filter(c => FORTS[FORT_OF[c]].gates);
 const TOP = { dinding: [1000, 210], runtuhan: [1700, 400], menara: [1500, 530], gerbang: [2400, 1140], alat: [1900, 520] }, peak = {}, piece = (kind, ...names) => ['', '_jauh'].forEach((far, i) => {
   let n = 0; for (const name of names) { const t = fort.tris(name + far); assert.ok(t, `benteng.glb: ${name + far} tidak ada`); n += t; } assert.ok(n <= TOP[kind][i], `${names.join(' + ') + far}: ${n} segitiga`); (peak[kind] ||= [0, 0])[i] = Math.max(peak[kind][i], n);
 });
@@ -60,13 +61,26 @@ for (const n of ['pendobrak', 'menara_kepung', 'menara_kepung_sandar', 'tangga',
 same(strip('benteng-warna.webp'), 256, 14, 'benteng-warna'); same(strip('benteng-detail.webp'), 256, 14, 'benteng-detail');
 console.log(`benteng ok: ${CULTURES.length} budaya, ${fort.mesh.size} bentuk, segitiga terbanyak dekat/jauh: ${Object.entries(peak).map(([k, v]) => `${k} ${v.join('/')}`).join(', ')}`);
 
+// ---------- kapal ----------
+{
+  const fleet = await glb('kapal.glb'), TOP = { kapal: [5200, 1500], layar: [700, 190] }, peak = { kapal: [0, 0], layar: [0, 0] };
+  for (const list of Object.values(FLEETS)) for (const k of list) assert.ok(SHIPS[k], k);
+  for (const [k, S] of Object.entries(SHIPS)) {
+    const I = fleet.info.kapal[k]; assert.ok(I, `kapal.glb: ${k} tidak ada`); assert.deepEqual([I.panjang, I.lebar], [S.len, S.beam], `${k}: ukuran gambar berbeda dari data/naval.js`); assert.ok(I.geladak.length > 4, k); assert.equal(I.dayung.length > 0, S.rig === 'dayung', `${k}: dayung`);
+    if (S.rig === 'layar') assert.ok(I.tiang.length > 0, `${k}: tanpa layar`);
+    ['', '_jauh'].forEach((far, i) => { for (const [kind, name] of [['kapal', `kapal_${k}`], ...I.tiang.map((_, j) => ['layar', `layar${j}_${k}`])]) { const n = fleet.tris(name + far); assert.ok(n, `kapal.glb: ${name + far} tidak ada`); assert.ok(n <= TOP[kind][i], `${name + far}: ${n} segitiga`); peak[kind][i] = Math.max(peak[kind][i], n); } });
+  }
+  console.log(`kapal ok: ${Object.keys(SHIPS).length} kapal, segitiga terbanyak dekat/jauh: ${Object.entries(peak).map(([k, v]) => `${k} ${v.join('/')}`).join(', ')}`);
+  const map = await glb('peta.glb'); for (const c of Object.keys(FLEETS)) for (const n of [`jenderal_${c}`, `pasukan_${c}`, `agen_duta_${c}`, `istana_${c}`]) assert.ok(map.tris(n), `peta.glb: ${n} tidak ada`); assert.ok(strip('peta-wajah.webp')[1] <= 8192, 'peta-wajah.webp melebihi batas tekstur kartu lama');
+}
+
 // ---------- potret ----------
 const pot = await glb('potret.glb'), ways = pot.mesh.get('kepala').extras.targetNames.filter(t => t.startsWith('arah')).length, faces = allFaces(), rows = new Map();
 for (const p of faces) { assert.equal(pot.info.orang[p.key]?.length, ways, `${p.key}: bentuk kepala`); rows.set(p.strip, (rows.get(p.strip) || 0) + 1); }
 for (const [s, n] of rows) assert.deepEqual(strip(s + '.webp'), [512, 512 * n], s);
 const whole = (look, who) => { assert.ok(pot.info.orang[look.key], who); assert.ok(look.index < rows.get(look.strip), who); for (const part of ['topi_' + look.hat, 'badan_' + look.body, ...(look.beard ? ['janggut_' + look.beard] : [])]) assert.ok(pot.mesh.has(part), `${who}: ${part}`); };
 let known = 0; for (const [faction, list] of Object.entries(FIGURES)) list.forEach((x, i) => { const look = faceOf({ name: x.name, faction, fig: x.id }); whole(look, x.id); assert.equal(look.key, x.id); assert.equal(look.index, i); known++; });
-assert.equal(known, 164);
+assert.equal(known, 167);
 assert.equal(new Set(Object.values(pot.info.orang).map(c => c.map(v => v.toFixed(5)).join())).size, faces.length, 'ada dua orang dengan kepala yang sama');
 for (const faction in FACTIONS) for (const culture of FACTIONS[faction].culture ? [FACTIONS[faction].culture] : [null, ...Object.keys(AGENT_NAMES)]) for (const kind of [null, ...Object.keys(AGENTS)]) for (const name of [...(AGENT_NAMES[culture] || []), 'Tanpa Nama']) whole(faceOf({ name, faction, kind, culture }), `${faction} ${kind} ${name}`);
 assert.ok(pot.mesh.get('kepala').extras.targetNames.includes('ekspresi_blink'));

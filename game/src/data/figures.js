@@ -176,6 +176,11 @@ export const FIGURES = {
   mughal: [F('babur', 'Babur', { title: TT.mirza, reign: [1494, 1530], rt: 'army', bio: { id: 'Keturunan Timur yang mendirikan Kekaisaran Mughal.', en: 'A descendant of Timur who founded the Mughal Empire.' } }), F('humayun', 'Humayun', { title: TT.kaisar, reign: [1530, 1556], rt: 'none' })],
   hosokawa: [F('katsumoto', 'Hosokawa Katsumoto', { title: { id: 'Kanrei', en: 'Kanrei' }, reign: [1445, 1473], rt: 'army' }), F('masamoto', 'Hosokawa Masamoto', { title: { id: 'Kanrei', en: 'Kanrei' }, reign: [1473, 1507], rt: 'none' })],
   yamana: [F('sozen', 'Yamana Sōzen', { title: { id: 'Daimyō', en: 'Daimyō' }, reign: [1440, 1473], rt: 'army', bio: { id: 'Si "Biksu Merah", lawan Hosokawa dalam Perang Ōnin.', en: 'The "Red Monk", Hosokawa\'s rival in the Ōnin war.' } })],
+  portugis: [
+    F('manuel1', 'Manuel I', { title: TT.raja, reign: [1495, 1521], rt: 'navy', bio: { id: 'Raja di Lisboa yang mengirim armada ke India setiap tahun.', en: 'The king in Lisbon who sent a fleet to India every year.' } }),
+    F('joao3', 'João III', { title: TT.raja, reign: [1521, 1557], rt: 'income', bio: { id: 'Memerintah kerajaan dagang yang membentang dari Brasil sampai Maluku.', en: 'Ruled a trading empire that reached from Brazil to Maluku.' } }),
+    F('albuquerque', 'Afonso de Albuquerque', { gen: [1511, 1515], gt: 'siege', stars: 4, bio: { id: 'Gubernur Estado da Índia. Merebut Goa pada 1510 dan Malaka pada 1511.', en: 'Governor of the Estado da Índia. Took Goa in 1510 and Malacca in 1511.' } }),
+  ],
 };
 export const FIG = {};
 for (const f in FIGURES) for (const x of FIGURES[f]) { x.faction = f; FIG[x.id] = x; }

@@ -4,7 +4,7 @@
 import { FIGURES } from './figures.js';
 import { FACTIONS } from './factions.js';
 
-const FACE = { nusantara: 'nusantara', tenggara: 'tenggara', tiongkok: 'asia_timur', korea: 'asia_timur', jepang: 'asia_timur', stepa: 'stepa', india: 'asia_selatan', persia: 'persia_turkik' };
+const FACE = { nusantara: 'nusantara', tenggara: 'tenggara', tiongkok: 'asia_timur', korea: 'asia_timur', jepang: 'asia_timur', stepa: 'stepa', india: 'asia_selatan', persia: 'persia_turkik', portugal: 'eropa' };
 const FACE_OF = { daiviet: 'asia_timur', delhi: 'persia_turkik' }; // wajah istananya lain dari budayanya
 const DRESS_OF = { daiviet: 'tiongkok' }; // busana istananya mengikuti budaya lain
 
@@ -25,25 +25,26 @@ const PEOPLE = {
   firuzshah: M(.6, .8, .9), ahmadshah1: M(.65, .8, 1), humayunshah: M(.35, .8, .4), nizamshah: M(0), muhammadshah3: M(.05, .3), khalafhasan: M(.5, .8, .8, { region: 'persia_turkik' }), mahmudgawan: M(.8, .8, 1, { region: 'persia_turkik' }), yusufadil: M(.45, .9, .6, { region: 'persia_turkik' }),
   siliwangi: M(.45, .9, .3), wastukancana: M(.75, .7, .7), shinsawbu: M(.55), dhammazedi: M(.6), razadarit: M(.45, .6), tilokaraj: M(.5, .4), begada: M(.55, 1, .9), ranasanga: M(.5, 1, .7, { scar: .3 }), ranakumbha: M(.45, 1, .5), zainulabidin: M(.55, .8, .8),
   parakramabahu6: M(.55, .7, .3), radenpatah: M(.5, .6, .5), patiunus: M(.25, .5, .1), trenggana: M(.4, .6, .3),
+  manuel1: M(.45, .5, .4), joao3: M(.3, .8, .7), albuquerque: M(.75, .9, 1, { hat: 'gorro_bulu', body: 'istana_portugal' }), // Albuquerque: janggut panjang, pakaian hitam Ordo Santiago
 };
 // Nama agen perempuan di data/agents.js.
 const WOMEN = new Set(['Nyai Rara Sekar', 'Dang Cempaka', 'Ni Wayan Sari', 'Dayang Seri', 'Mae Kham', 'Ma Nyein', 'Trần Thị Mai', 'Mei Lan', 'Wu Lian', 'Oh Rin', 'Shin Ok', 'Jang Hwa', 'Ayame', 'Okiku', 'Osen', 'Lakkamma', 'Nur Bibi', 'Devaki', 'Shirin', 'Gulnar', 'Mahin', 'Altani', 'Sarnai', 'Saran']);
 
-const RULER = { nusantara: 'makuta', tenggara: 'chada_raja', tiongkok: 'yishan', korea: 'ikseon', jepang: 'eboshi', india: 'kulla', persia: 'taj', stepa: 'bulu_raja' };
-const COURTIER = { nusantara: 'ikat', tenggara: 'ikat', tiongkok: 'wushamao', korea: 'wushamao', jepang: 'eboshi', india: 'serban_faksi', persia: 'serban', stepa: 'bulu' };
-const GENERAL = { nusantara: 'jamang', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'khud', persia: 'khud_emas', stepa: 'helm_mongol' };
-const COMMON = { nusantara: 'ikat', tenggara: 'ikat', tiongkok: 'topi_bambu', korea: 'jeonrip', jepang: 'ikat', india: 'serban_putih', persia: 'serban', stepa: 'bulu' };
-const QUEEN = { nusantara: 'bhre', tenggara: 'bhre', tiongkok: 'gache', korea: 'gache', jepang: 'gelung', india: 'kerudung_ratu', persia: 'kerudung_ratu', stepa: 'boqta' };
+const RULER = { nusantara: 'makuta', tenggara: 'chada_raja', tiongkok: 'yishan', korea: 'ikseon', jepang: 'eboshi', india: 'kulla', persia: 'taj', stepa: 'bulu_raja', portugal: 'gorro_bulu' };
+const COURTIER = { nusantara: 'ikat', tenggara: 'ikat', tiongkok: 'wushamao', korea: 'wushamao', jepang: 'eboshi', india: 'serban_faksi', persia: 'serban', stepa: 'bulu', portugal: 'gorro_bulu' };
+const GENERAL = { nusantara: 'jamang', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'khud', persia: 'khud_emas', stepa: 'helm_mongol', portugal: 'celada' };
+const COMMON = { nusantara: 'ikat', tenggara: 'ikat', tiongkok: 'topi_bambu', korea: 'jeonrip', jepang: 'ikat', india: 'serban_putih', persia: 'serban', stepa: 'bulu', portugal: 'gorro' };
+const QUEEN = { nusantara: 'bhre', tenggara: 'bhre', tiongkok: 'gache', korea: 'gache', jepang: 'gelung', india: 'kerudung_ratu', persia: 'kerudung_ratu', stepa: 'boqta', portugal: 'kerudung_ratu' };
 const WOMAN = { ...QUEEN, nusantara: 'gelung', tenggara: 'gelung', stepa: 'bulu' };
-const GOWN = { nusantara: 'ratu_nusantara', tenggara: 'ratu_tenggara', tiongkok: 'ratu_timur', korea: 'ratu_timur', jepang: 'istana_jepang', india: 'ratu_india', persia: 'ratu_india', stepa: 'ratu_stepa' };
-const TEACHER = { islam: 'serban_putih', theravada: 'gundul', mahayana: 'gundul', shinto: 'eboshi', stepa: 'gundul', hindubuddha: 'ikat_putih' };
+const GOWN = { nusantara: 'ratu_nusantara', tenggara: 'ratu_tenggara', tiongkok: 'ratu_timur', korea: 'ratu_timur', jepang: 'istana_jepang', india: 'ratu_india', persia: 'ratu_india', stepa: 'ratu_stepa', portugal: 'ratu_portugal' };
+const TEACHER = { islam: 'serban_putih', theravada: 'gundul', mahayana: 'gundul', shinto: 'eboshi', stepa: 'gundul', hindubuddha: 'ikat_putih', kristen: 'tonsur' };
 
 export const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 const roll = (id, k) => (hash(id + ':' + k) % 1000) / 1000;
 const placeOf = (faction, home) => { const F = FACTIONS[faction], real = F.culture || home || 'nusantara'; return { real, culture: DRESS_OF[faction] || real, region: FACE_OF[faction] || FACE[real], islam: F.religion === 'islam', religion: F.religion }; };
 const robe = ({ culture, islam }) => culture === 'nusantara' && islam ? 'istana_melayu' : `istana_${culture}`;
 const crown = ({ culture, islam }) => islam && culture === 'nusantara' ? 'tengkolok' : islam && culture === 'india' ? 'serban_raja' : culture === 'india' && !islam ? RULER.india : RULER[culture];
-const hairy = { islam: [1, .8], india: [1, .3], tiongkok: [.7, .6], korea: [.7, .5], jepang: [.6, .3], stepa: [.8, .35], persia: [1, .7], nusantara: [.8, .25], tenggara: [.5, .1] };
+const hairy = { islam: [1, .8], india: [1, .3], tiongkok: [.7, .6], korea: [.7, .5], jepang: [.6, .3], stepa: [.8, .35], persia: [1, .7], nusantara: [.8, .25], tenggara: [.5, .1], portugal: [.9, .75] };
 
 // Wajah seseorang yang tidak punya catatan: usia dan rambut muka dari namanya, jadi selalu sama.
 function plain(id, place) {
@@ -74,7 +75,7 @@ export function faceOf({ name, faction, fig = null, kind = null, culture: home =
   const place = placeOf(faction, home), { culture, real } = place, woman = WOMEN.has(name), h = hash(name), index = woman ? MEN + h % LADIES : h % MEN, look = common(real, index), out = { ...look, index, beard: beardShape(look.face, culture) };
   if (woman) return { ...out, hat: WOMAN[culture], body: GOWN[culture] };
   if (!kind) return { ...out, hat: GENERAL[culture], body: `zirah_${culture}` };
-  if (kind === 'pemuka') { const hat = TEACHER[place.religion] || COURTIER[culture]; return { ...out, hat, body: hat === 'gundul' ? 'rahib' : robe(place) }; }
+  if (kind === 'pemuka') { const hat = TEACHER[place.religion] || COURTIER[culture]; return { ...out, hat, body: hat === 'gundul' ? 'rahib' : hat === 'tonsur' ? 'rahib_fransiskan' : robe(place) }; }
   if (kind === 'telik') return { ...out, hat: COMMON[culture], body: `rakyat_${culture}` };
   return { ...out, hat: place.islam && culture !== 'nusantara' ? 'serban' : kind === 'duta' ? COURTIER[culture] : COMMON[culture], body: robe(place) };
 }

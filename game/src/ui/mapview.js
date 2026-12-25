@@ -38,7 +38,7 @@ export function legendOf(mode) {
 }
 const RING_FILL = ['rgba(70,170,80,0.65)', 'rgba(220,190,60,0.65)', 'rgba(210,80,50,0.65)'];
 const DIPLO_FILL = { perang: 'rgba(210,60,45,0.62)', sekutu: 'rgba(70,120,210,0.6)', vassal: 'rgba(150,90,200,0.6)', penguasa: 'rgba(110,60,160,0.6)', dagang: 'rgba(90,170,110,0.55)' };
-const REL_COLORS = { hindubuddha: '#d08a3a', islam: '#3f9a5a', theravada: '#e0b030', mahayana: '#c0504a', shinto: '#d870a0', stepa: '#6a7ab8' };
+const REL_COLORS = { hindubuddha: '#d08a3a', islam: '#3f9a5a', theravada: '#e0b030', mahayana: '#c0504a', shinto: '#d870a0', stepa: '#6a7ab8', kristen: '#e8e2cf' };
 
 export class MapView {
   constructor(canvas, game) {

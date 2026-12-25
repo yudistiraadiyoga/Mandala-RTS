@@ -1,20 +1,20 @@
 // Rupa 3D tiap unit: potongan mana dari prajurit.glb yang dipakai, wajah kawasan mana, dan himpunan gerak mana.
 // Nama potongan sama dengan tools/blender/kit_gen.py. Tidak ada DOM dan tidak ada Three.js di sini, jadi bisa diuji di Node.
-export const REGIONS = ['nusantara', 'tenggara', 'asia_timur', 'stepa', 'asia_selatan', 'persia_turkik']; // urutan REGIONS di build_kit.py
+export const REGIONS = ['nusantara', 'tenggara', 'asia_timur', 'stepa', 'asia_selatan', 'persia_turkik', 'eropa']; // urutan REGIONS di build_kit.py
 // Himpunan gerak, urutannya sama dengan SETS di poses.py dan enum Set di crates/mandala-sim/src/theatre.rs.
 export const SETS = ['tombak', 'galah', 'pedangperisai', 'pedang', 'katana', 'ganda', 'busur', 'senapan', 'sumpit', 'lembing', 'awak', 'kudatombak', 'kudapedang', 'kudapanah', 'gajah', 'meriam', 'manjanik'];
 
-const FACE = { nusantara: 'nusantara', tenggara: 'tenggara', tiongkok: 'asia_timur', korea: 'asia_timur', jepang: 'asia_timur', stepa: 'stepa', india: 'asia_selatan', persia: 'persia_turkik' };
+const FACE = { nusantara: 'nusantara', tenggara: 'tenggara', tiongkok: 'asia_timur', korea: 'asia_timur', jepang: 'asia_timur', stepa: 'stepa', india: 'asia_selatan', persia: 'persia_turkik', portugal: 'eropa' };
 const FACE_OF = { turkestan: 'persia_turkik', kipchak: 'persia_turkik', transoxiana: 'persia_turkik', himalaya: 'stepa', daiviet: 'asia_timur', bengala: 'asia_selatan', cnbarat: 'tenggara' }; // daerah yang wajahnya lain dari budayanya
 export const regionOf = d => FACE_OF[d.region] || FACE[d.culture] || 'nusantara';
 
 // [tingkat 1, tingkat 2, tingkat 3]
 const HATS = {
   nusantara: ['destar', 'destar', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_istana'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
-  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'helm_kulit', 'helm_mongol'],
+  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'helm_kulit', 'helm_mongol'], portugal: ['gorro', 'capacete', 'celada'],
 };
 const HAT_OF = { kalimantan: 'enggang', maluku: 'burung', filipina: 'ikat', daiviet: 'caping', cnbarat: 'ikat', champa: 'ikat', oirat: 'bulu', tibet: 'bulu_raja', ryukyu: 'ikat', malabar: 'ikat', turkestan: 'khud_serban', transoxiana: 'khud_serban', himalaya: 'bulu', rajputana: 'serban_faksi' };
-const GENERAL_HAT = { nusantara: 'makuta', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'serban_raja', persia: 'khud_emas', stepa: 'bulu_raja' };
+const GENERAL_HAT = { nusantara: 'makuta', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'serban_raja', persia: 'khud_emas', stepa: 'bulu_raja', portugal: 'celada_emas' };
 const BODY_OF = { kalimantan: 'dayak', maluku: 'pesisir', semenanjung: 'pesisir', sulawesi: 'pesisir', filipina: 'pesisir' };
 const TAMENG = ['anyaman', 'anyaman', 'bundar']; // perisai Jawa menurut tingkat: anyaman rotan, lalu bundar merah berbenjol emas milik pengawal
 const RIDERS = { nusantara: 'nusantara', tenggara: 'tenggara', india: 'india', persia: 'india' }; // awak gajah
@@ -42,7 +42,7 @@ function armsOf(d) {
   const blade = /kampilan/.test(id) ? 'kampilan' : /dayak/.test(id) ? 'mandau' : /keris|hulubalang|moro|tubarani/.test(id) ? 'keris' : c === 'nusantara' || c === 'tenggara' || d.region === 'himalaya' ? 'parang' : BLADE[c];
   return [blade, d.shield ? 'pedangperisai' : 'pedang', true];
 }
-const BLADE = { nusantara: 'keris', tenggara: 'krabi1', tiongkok: 'dao', korea: 'dao', jepang: 'katana', india: 'talwar', persia: 'talwar', stepa: 'talwar' };
+const BLADE = { nusantara: 'keris', tenggara: 'krabi1', tiongkok: 'dao', korea: 'dao', jepang: 'katana', india: 'talwar', persia: 'talwar', stepa: 'talwar', portugal: 'espada' };
 const MACHINE = d => (/cetbang/.test(d.id) ? 'cetbang' : /hwacha/.test(d.id) ? 'hwacha' : /manjanik/.test(d.id) ? 'manjanik' : d.cls === 'rocket' ? 'roket' : d.culture === 'india' ? 'meriam_besar' : 'meriam');
 
 function manOf(d, crew = false) {
@@ -78,5 +78,5 @@ export function shotOf(d) {
 // Mata senjata: 0 tumpul, 1 tebas (bisa memutus), 2 tusuk (bisa tertinggal di badan).
 export function bladeOf(look) {
   const w = look.parts.find(p => p.startsWith('senjata_')) || '';
-  return /naginata|glaif|dao|katana|talwar|kampilan|mandau|parang|krabi/.test(w) ? 1 : /tombak|yari/.test(w) ? 2 : 0;
+  return /naginata|glaif|espada|dao|katana|talwar|kampilan|mandau|parang|krabi/.test(w) ? 1 : /tombak|yari/.test(w) ? 2 : 0;
 }

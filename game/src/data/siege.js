@@ -44,7 +44,7 @@ export const FORTS = {
   kayu: { worth: 0.95, wall: 480, gate: 340, tower: 260, burn: 1, climb: 0, moat: 34, tiers: [1, 1, 1], gates: true, name: { id: 'Kota bata dan kayu berparit', en: 'Moated brick and timber town' }, desc: { id: 'Parit air memaksa serangan lewat jembatan gerbang. Pagar kayu dan rumahnya mudah terbakar.', en: 'The moat forces attacks onto the gate bridges. Its palisades and houses burn easily.' } },
   ordu: { worth: 0.2, wall: 260, gate: 0, tower: 0, burn: 0.8, climb: 9, moat: 0, tiers: [1, 1, 1], gates: false, name: { id: 'Lingkar gerobak ordu', en: 'Ordu wagon ring' }, desc: { id: 'Hampir tanpa tembok. Pembelanya mengandalkan serangan keluar.', en: 'Hardly a wall at all. Its defenders rely on riding out.' } },
 };
-export const FORT_OF = { tiongkok: 'batu', korea: 'batu', india: 'batu', persia: 'batu', jepang: 'teras', nusantara: 'kayu', tenggara: 'kayu', stepa: 'ordu' };
+export const FORT_OF = { tiongkok: 'batu', korea: 'batu', india: 'batu', persia: 'batu', jepang: 'teras', nusantara: 'kayu', tenggara: 'kayu', stepa: 'ordu', portugal: 'batu' };
 export const fortOf = culture => FORTS[FORT_OF[culture] || 'batu'];
 
 // ---------- assault ----------

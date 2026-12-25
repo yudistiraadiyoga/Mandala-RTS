@@ -182,7 +182,7 @@ function aiDiplomacy(s, f, rng) {
   if (wars.length === 0 || (wars.length === 1 && fs.personality === 'ekspansionis' && rng() < 0.3)) {
     if (s.vassals[f]) { /* vassals don't start wars */ } else if (rng() < aggr * (heirs.length ? MARRY.claim.war : 1)) {
       const cands = nbs.filter(n => {
-        if (R.atWar(s, f, n) || R.friendly(s, f, n) || D.napOf(s, f, n)) return false;
+        if (R.atWar(s, f, n) || R.friendly(s, f, n) || D.napOf(s, f, n) || R.ownedProvinces(s, n).every(p => inland(f, p))) return false;
         if (D.truceUntil(s, f, n) > s.turn) return false;
         if (n === s.player && s.turn < ({ mudah: 16, normal: 8, sulit: 4, maharaja: 2 }[s.difficulty] ?? 8)) return false;
         const rel = D.relation(s, f, n);
@@ -370,7 +370,7 @@ async function aiMilitary(s, f, rng, hooks) {
       const r = reach[pid];
       const o = s.provinces[pid].owner;
       const enemyArmies = Object.values(s.armies).some(a => G.inCity(s, a, pid) && R.atWar(s, f, a.faction) && sees(s, f, pid));
-      if (!r.hostile && !enemyArmies) continue;
+      if (!r.hostile && !enemyArmies || inland(f, pid)) continue;
       const def = defenseAt(s, f, pid), sg = R.siegeOf(s, pid), help = sg && sg.by !== f && R.friendly(s, f, o) ? insidePower(s, pid) : 0;
       const storm = power + help >= def * boldness * (r.hostile && s.provinces[pid].buildings.tembok && !enemyArmies ? AI_SIEGE.storm : 1);
       if (!storm && !(r.hostile && S.canBesiege(s, army, pid) && power >= def * boldness * AI_SIEGE.invest)) continue;
@@ -400,13 +400,15 @@ async function aiMilitary(s, f, rng, hooks) {
     // 3) march toward the nearest weak enemy province
     const path = graphPath(s, f, army.prov, p => {
       const o = s.provinces[p].owner;
-      return o !== f && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
+      return o !== f && !inland(f, p) && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
     });
     if (view && aiBlockade(s, f, army, view, cur / full, !!path, rng)) continue;
     if (view && (!path || rng() < AI_GEO.raid) && aiRaid(s, f, army, view, power, rng)) continue;
     if (path) await advanceAlong(s, army, path, hooks, power, boldness); else if (view && !army.at && P.owner !== f) homeward(s, army);
   }
 }
+// A realm that lives from its fleet takes ports and leaves the interior alone.
+const inland = (f, pid) => !!FACTIONS[f].seaborne && !PROV[pid].coastal;
 // Peta kontinu: pulang ke kota sendiri yang terdekat, atau menjarah bangunan musuh ketika kotanya terlalu kuat.
 function homeward(s, army) {
   const f = army.faction, near = PROV_IDS.filter(p => s.provinces[p].owner === f && !R.siegeOf(s, p)).sort((a, b) => Math.hypot(PROV[a].ax - army.x, PROV[a].ay - army.y) - Math.hypot(PROV[b].ax - army.x, PROV[b].ay - army.y));

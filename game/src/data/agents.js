@@ -35,6 +35,7 @@ export const AGENT_NAMES = {
   tiongkok: ['Lin Wen', 'Shen Rui', 'Gao Ping', 'Mei Lan', 'Wu Lian', 'Zhao Yan', 'Qian Bo', 'Liang Zhi', 'He Shan', 'Tang Yi'],
   korea: ['Seo Mun', 'Han Yeong', 'Im Su', 'Oh Rin', 'Bae Jin', 'Shin Ok', 'Kwon Do', 'No Sam', 'Jang Hwa', 'Min Gyeong'],
   jepang: ['Kohei', 'Ayame', 'Genzō', 'Sōan', 'Hanzaemon', 'Okiku', 'Jirō', 'Ryōsai', 'Tōbei', 'Osen'],
+  portugal: ['Gonçalo', 'Tristão', 'Bastião', 'Vasco', 'Estêvão', 'Álvaro', 'Heitor', 'Brás'],
   india: ['Gopala', 'Lakkamma', 'Chandu', 'Ramappa', 'Nur Bibi', 'Karim', 'Devaki', 'Madhava', 'Hari Das', 'Salim'],
   persia: ['Bahram', 'Shirin', 'Mirza Kamal', 'Ustad Ali', 'Nizam', 'Gulnar', 'Tahir Beg', 'Khwaja Hasan', 'Mahin', 'Yusuf'],
   stepa: ['Delger', 'Altani', 'Bayan', 'Sarnai', 'Nomun', 'Saran', 'Tolun', 'Erdeni', 'Chagan', 'Sorghan'],
@@ -47,4 +48,5 @@ export const TEACHER_NAMES = {
   mahayana: ['Huiming', 'Zongxin', 'Hyeon-gak', 'Thích Tâm An', 'Gen Lobsang', 'Kong Wenli'],
   shinto: ['Ryōsai', 'Sōan', 'Kannushi Tadanao', 'Miko Haru', 'Enryū', 'Kannushi Sukeyasu'],
   stepa: ['Böö Nergüi', 'Udgan Saran', 'Böö Tolun', 'Udgan Altani', 'Böö Erdeni', 'Böö Chagan'],
+  kristen: ['Frei Domingos', 'Frei João', 'Frei Luís', 'Frei Agostinho', 'Padre Afonso', 'Padre Álvares'],
 };

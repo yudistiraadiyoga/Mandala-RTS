@@ -7,7 +7,7 @@ import { loadBattle3D } from './load.js';
 
 const q = new URLSearchParams(location.search), num = (k, d) => q.has(k) ? +q.get(k) : d, town = q.get('laga') === 'kota', hud = document.getElementById('hud');
 const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'styles/style.css'; document.head.append(css); await new Promise(r => { css.onload = r; });
-const LEAD = { nusantara: 'majapahit', jepang: 'ashikaga', stepa: 'mongol', tiongkok: 'ming', tenggara: 'ayutthaya', korea: 'joseon', india: 'delhi', persia: 'timurid' };
+const LEAD = { nusantara: 'majapahit', jepang: 'ashikaga', stepa: 'mongol', tiongkok: 'ming', tenggara: 'ayutthaya', korea: 'joseon', india: 'delhi', persia: 'timurid', portugal: 'portugis' };
 const army = (culture, color, isPlayer, n) => { const f = LEAD[culture], g = GENERAL_UNIT[culture], list = UNITS_BY_CULTURE[culture].filter(u => !u.naval); return { name: FACTIONS[f]?.name || culture, faction: f, color, isPlayer, techs: ['formasi'], units: [{ t: g.id, men: g.men, general: true, army: 'c', idx: -1, faction: f }, ...Array.from({ length: n }, (_, i) => { const u = list[i % list.length]; return { t: u.id, men: UNITS[u.id].men, army: 'c', idx: i, faction: f }; })] }; };
 const a = q.get('a') || 'nusantara', b = q.get('b') || (town ? 'tenggara' : 'tiongkok'), n = num('unit', town ? 10 : 17), seed = num('seed', 5);
 const setup = { seed, title: 'Uji', siege: town ? { stage: 1, gear: { ram: 1, ladder: 1, tower: 1 } } : undefined, terrainOpts: { terrain: q.get('medan') || (town ? 'sawah' : 'dataran'), walls: town ? 3 : 0, season: q.get('musim') || 'timur', culture: b, religion: FACTIONS[LEAD[b]]?.religion, seed }, sides: [army(a, '#b3261e', true, n), army(b, '#2a5caa', false, n)] };

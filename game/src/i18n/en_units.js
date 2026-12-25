@@ -27,10 +27,13 @@ export const UNIT_EN = {
   per_gajah: 'Captured Elephants', per_senapan: 'Tufangchis', per_meriam: 'Cannon',
   stp_milisi: 'Foot Soldiers', stp_pemanahkaki: 'Foot Archers', stp_pemanahkuda: 'Horse Archers', stp_pengintai: 'Steppe Scouts',
   stp_kavtombak: 'Lancers', stp_bangsawanpanah: 'Noble Horse Archers', stp_kavberat: 'Noble Heavy Cavalry',
+  por_marujo: 'Armed Sailors', por_piqueiro: 'Piqueiros (Pikemen)', por_rodeleiro: 'Rodeleiros (Sword & Shield)', por_fidalgo: 'Armoured Fidalgos',
+  por_besteiro: 'Besteiros (Crossbowmen)', por_espingardeiro: 'Espingardeiros (Arquebusiers)', por_falcao: 'Falcão Cannon',
 };
 export const GEN_EN = {
   nusantara: 'General\'s Guard', tenggara: 'General\'s Elephant', tiongkok: 'General\'s Guard', korea: 'General\'s Guard',
   jepang: 'Hatamoto', india: 'General\'s Elephant', persia: 'Amir\'s Guard', stepa: 'Keshig',
+  portugal: 'Captain\'s Guard',
 };
 export const CLASS_EN = {
   spear: 'Spear infantry', sword: 'Sword infantry', archer: 'Archers', xbow: 'Crossbows', gun: 'Gunpowder infantry',

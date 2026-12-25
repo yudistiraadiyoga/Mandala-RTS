@@ -171,7 +171,7 @@ function lift(flat, fg, ground) {
 
 // ---------- standing things, sorted among the soldiers ----------
 // { x, y, key, box, draw, r, tall } — y is the line on which it stands; r: how close men make it see-through.
-const TREES = { nusantara: ['palm', 'leaf'], tenggara: ['palm', 'leaf'], tiongkok: ['leaf', 'pine'], korea: ['pine', 'leaf'], jepang: ['pine', 'leaf'], india: ['leaf', 'palm'], persia: ['bush', 'leaf'], stepa: ['bush', 'pine'] };
+const TREES = { nusantara: ['palm', 'leaf'], tenggara: ['palm', 'leaf'], tiongkok: ['leaf', 'pine'], korea: ['pine', 'leaf'], jepang: ['pine', 'leaf'], india: ['leaf', 'palm'], persia: ['bush', 'leaf'], stepa: ['bush', 'pine'], portugal: ['leaf', 'pine'] };
 export function buildStatics(T) {
   const rng = makeRng(T.seed + 4242), out = [], kinds = T.type === 'gurun' ? ['bush', 'palm'] : T.type === 'gunung' ? ['pine', 'pine'] : T.type === 'rawa' ? ['palm', 'leaf'] : TREES[T.culture] || TREES.tiongkok;
   const put = (kind, x, y, v) => { if (x < 8 || y < 8 || x > BW - 8 || y > BH - 8 || inRiver(T, x, y)) return; out.push({ x, y, key: `tree|${kind}|${v}`, box: [54, 56, 20, 46], draw: g => tree(new Arch(g, K), kind, v), r: 15, tall: 24 }); };

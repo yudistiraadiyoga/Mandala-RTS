@@ -50,6 +50,7 @@ const LISTS = {
   bengala: ['Nilambar Ray', 'Shaykh Badal', 'Gopinath Dev', 'Haladhar Sen', 'Malik Tahir', 'Purandar Patra'],
   dekkan: ['Venkanna', 'Timmarasu Bhatta', 'Singanna', 'Malik Yaqut', 'Bhairava Nayaka', 'Peddanna', 'Raghava Mudali', 'Chennappa'],
   malabar: ['Kunjali Menon', 'Raman Nair', 'Kelu Nayar', 'Unni Kurup', 'Chathu Panikkar', 'Govinda Menon'],
+  portugis: ['Rui de Araújo', 'Pêro Pessoa', 'Francisco Cardoso', 'Bartolomeu Perestrelo', 'Diogo Mendes', 'Lourenço Moreno', 'Tomé Pires'],
 };
 const HOME = { jawa: 'jawa', bali: 'jawa', sumatra: 'melayu', semenanjung: 'melayu', kalimantan: 'melayu', sulawesi: 'timur', maluku: 'timur', filipina: 'timur', lanka: 'lanka', siam: 'thai', lanna: 'thai', khmer: 'khmer', champa: 'champa', daiviet: 'viet', burma: 'burma', shan: 'shan', mon: 'mon',
   cnselatan: 'tiongkok', cnutara: 'tiongkok', cnbarat: 'tiongkok', manchuria: 'jurchen', korea: 'korea', jpbarat: 'jepang', jptimur: 'jepang', ryukyu: 'ryukyu', mongolia: 'stepa', oirat: 'stepa', turkestan: 'turk', kipchak: 'turk', tibet: 'tibet', transoxiana: 'persia', iran: 'persia', afghan: 'persia',

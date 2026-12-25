@@ -121,6 +121,8 @@ export const GEN_TRAITS = {
   sig_narasa: tr('sig', ['Wali Takhta', 'Memerintah atas nama raja yang masih muda, dan enggan melepaskannya.'], ['Regent of the Throne', 'Rules in the name of a young king, and will not let go.'], { atk: 4, order: 1, amb: 20 }),
   sig_yusufadil: tr('sig', ['Penguasa Bijapur', 'Gubernur yang kelak mendirikan kesultanannya sendiri.'], ['Lord of Bijapur', 'The governor who would found a sultanate of his own.'], { chg: 8, cavAtk: 3, amb: 20 }),
 
+  sig_albuquerque: tr('sig', ['Penakluk Selat', 'Merebut pelabuhan kunci satu demi satu untuk mengunci Samudra Hindia.'], ['Conqueror of the Straits', 'Takes one key port after another to lock the Indian Ocean.'], { seaRange: 2, siegeDmg: 0.2, coastMor: 8 }),
+
   // born traits (procedural commanders get one according to their culture)
   b_tide: tr('born', ['Anak Laut', 'Tumbuh di atas perahu; berani di pesisir.'], ['Child of the Sea', 'Raised on boats; bold on the coasts.'], { seaRange: 1, coastMor: 6 }),
   b_kris: tr('born', ['Pewaris Keris', 'Ahli silat yang memimpin dari depan.'], ['Heir of the Kris', 'A silat master who leads from the front.'], { infAtk: 4, bodyguard: 6 }),
@@ -140,6 +142,9 @@ export const GEN_TRAITS = {
   b_engineer: tr('born', ['Insinyur Pengepungan', 'Mesin pelontar dan meriamnya tepat sasaran.'], ['Siege Engineer', 'His engines and guns find their mark.'], { siegeDmg: 0.2 }),
   b_raider: tr('born', ['Penyerbu Stepa', 'Bergerak cepat dan menghilang sebelum dikejar.'], ['Steppe Raider', 'Strikes fast and vanishes before pursuit.'], { moves: 1 }),
   b_horsebow: tr('born', ['Pemanah Berkuda', 'Hujan panah dari punggung kuda.'], ['Horse Archer', 'A rain of arrows from horseback.'], { harcherAcc: 0.15 }),
+
+  b_captain: tr('born', ['Kapitan Mayor', 'Terbiasa memimpin pendaratan di bawah tembakan.'], ['Capitão-mor', 'Used to leading landings under fire.'], { seaRange: 1, coastMor: 8 }),
+  b_gunner: tr('born', ['Juru Meriam', 'Meriam kapalnya diturunkan ke darat dan ditembakkan dari jarak dekat.'], ['Master Gunner', 'Brings ship guns ashore and fires them at close range.'], { gunAcc: 0.1, siegeDmg: 0.15 }),
 
   // earned traits (from the commander's record)
   e_citytaker: tr('earned', ['Penakluk Kota', 'Telah merebut tiga kota bertembok.'], ['City Taker', 'Has stormed three walled cities.'], { siegeDmg: 0.2, atk: 2 }, { need: { sieges: 3 } }),
@@ -173,6 +178,7 @@ export const FIG_SIGNATURE = {
   khalilsultan: 'sig_khalilsultan', lakkanna: 'sig_lakkanna', mitsusuke: 'sig_mitsusuke', honguyentrung: 'sig_hhtrung',
   kertawijaya: 'sig_kertawijaya', wangyangming: 'sig_wangyangming',
   saluvanarasimha: 'sig_saluva', narasanayaka: 'sig_narasa', yusufadil: 'sig_yusufadil',
+  albuquerque: 'sig_albuquerque',
 };
 // Born traits a procedural commander may get, by culture.
 export const BORN_BY_CULTURE = {
@@ -184,6 +190,7 @@ export const BORN_BY_CULTURE = {
   india: ['b_rajput', 'b_fortind', 'b_mahout'],
   persia: ['b_mamluk', 'b_engineer', 'b_horsebow'],
   stepa: ['b_raider', 'b_horsebow', 'b_mamluk'],
+  portugal: ['b_captain', 'b_gunner', 'b_tide'],
 };
 export const traitName = id => L(GEN_TRAITS[id]?.name);
 export const traitDesc = id => L(GEN_TRAITS[id]?.desc);

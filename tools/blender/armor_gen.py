@@ -37,6 +37,9 @@ def skin(m, n0):
 def limb(m, k, names, profile, seg, off=0.0, **kw):
     """Pipa di sepanjang dua ruas tulang. profile: [(t 0..2, rx, rz), ...]; t = 1 di siku atau lutut."""
     a, b, c = (rig.J[f'{n}_{k}'] for n in names)
+    if names[0] == 'arm' and profile[0][0] < -.05 and len(profile) > 2:  # pangkal lengan ditutup kubah, supaya bahu tidak bolong saat lengan terangkat
+        _, x, z = profile[0]
+        profile = [(-.195, 0, 0), (-.170, x * .80, z * .76), (-.110, x * 1.32, z * 1.22), *profile[1:]] if len(profile) > 5 else [(-.170, 0, 0), *profile[1:]]
     pts = [(a + (b - a) * t if t <= 1 else b + (c - b) * (t - 1)) for t, *_ in profile]
     bones = [two(f'{names[0]}_{k}', f'{names[1]}_{k}', smooth((t - .86) / .28)) for t, *_ in profile]
     return m.tube(np.array(pts) + [0, 0, off], [(r[1], r[2] if len(r) > 2 else r[1]) for r in profile], seg, axes=AX, bones=bones, **kw)
@@ -126,7 +129,13 @@ def neck(m, lod, seg):
 
 
 def tassel(m, center, length, r, bone, color, team=0.0, n=9, R=np.eye(3)):
-    m.lathe([(r * .5, 0), (r, -length * .35), (r * .75, -length)][::-1], n, center, bone, HAIR, R=R, color=color, team=team)
+    if n < 8:
+        m.lathe([(r * .5, 0), (r, -length * .35), (r * .75, -length)][::-1], n, center, bone, HAIR, R=R, color=color, team=team)
+        return
+    a = np.linspace(0, 2 * np.pi, 2 * n + 1)  # helai yang mengembang, berselang panjang dan pendek
+    lekuk, ujung = 1 - .30 * (np.arange(2 * n + 1) % 2), 1 - .10 * np.abs(np.sin(a * 2.5)) - .20 * (np.arange(2 * n + 1) % 2)
+    rows = [np.stack([r * q * (1 + (lekuk - 1) * w) * np.sin(a), -length * h * (1 + (ujung - 1) * w), r * q * (1 + (lekuk - 1) * w) * np.cos(a)], 1) for h, q, w in ((1.12, 1.22, 1), (.66, .94, .9), (.26, .60, .5), (0, .32, 0))]
+    m.grid(np.array(rows) @ np.asarray(R).T + np.asarray(center), (6, 1), flip=True, layer=HAIR, color=color, team=team, bones=bone, ao=[.72, .9, 1, .8])
 
 
 def rope(m, pts, r, bone, seg=3, **kw):

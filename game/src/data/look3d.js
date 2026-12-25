@@ -10,8 +10,8 @@ export const regionOf = d => FACE_OF[d.region] || FACE[d.culture] || 'nusantara'
 
 // [tingkat 1, tingkat 2, tingkat 3]
 const HATS = {
-  nusantara: ['destar', 'destar', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_ming'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
-  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'bulu', 'helm_mongol'],
+  nusantara: ['destar', 'destar', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_istana'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
+  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'helm_kulit', 'helm_mongol'],
 };
 const HAT_OF = { kalimantan: 'enggang', maluku: 'burung', filipina: 'ikat', daiviet: 'caping', cnbarat: 'ikat', champa: 'ikat', oirat: 'bulu', tibet: 'bulu_raja', ryukyu: 'ikat', malabar: 'ikat', turkestan: 'khud_serban', transoxiana: 'khud_serban', himalaya: 'bulu', rajputana: 'serban_faksi' };
 const GENERAL_HAT = { nusantara: 'makuta', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'serban_raja', persia: 'khud_emas', stepa: 'bulu_raja' };

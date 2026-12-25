@@ -51,7 +51,7 @@ export class NavalSim {
       men, startMen: men, heads, fight: aboard, hull: K.hull * skill, maxHull: K.hull * skill, sail: 1, fire: 0, spd: K.spd * (1 + SEAMAN.spd * sd.sea), half: (K.len - K.beam) / 2, rad: K.beam / 2,
       atk: def.atk + xp * 3 + (fx.atk || 0) + (fx.coastMor || 0) * 0.4, defn: def.def + xp * 3 + (fx.def || 0), arm: def.arm + zirah, mor: def.mor + xp * 4 + (fx.mor || 0) + (fx.coastMor || 0) + SEAMAN.mor * sd.sea + (sd.techs?.includes('formasi') ? 5 : 0),
       ranged, reach: ranged ? ranged.range * BOWS.scale : 0, acc: ranged ? ranged.acc * (1 + (fx.acc || 0)) : 0, ammo: ranged ? ranged.ammo : 0, load: 1 + this.rng() * 3,
-      guns: gunsOf(K, def, men, sd.techs, fx), gunLoad: [4 + this.rng() * 8, 4 + this.rng() * 8], heavy: sd.techs?.includes('meriam') || def.cls === 'art' && def.tier >= 3,
+      guns: gunsOf(K, def, men, sd.techs, fx), powder: GUNS.shots, gunLoad: [4 + this.rng() * 8, 4 + this.rng() * 8], heavy: sd.techs?.includes('meriam') || def.cls === 'art' && def.tier >= 3,
       x: 0, y: 0, a: 0, px: 0, py: 0, pa: 0, v: 0, tired: 0, trim: 0,
       state: 'ready', order: null, stance: 'tembak', run: false, flame: false, holds: 0, cut: 0, free: 0, ramT: 0, backT: 0, stunT: 0, nerve: 60, breakT: 0, foe: null, thinkT: this.rng(), 
       kills: 0, shock: 0, sinkT: 0, by: null, escaped: false, selected: false,
@@ -183,7 +183,7 @@ export class NavalSim {
   volley(s, t) {
     if (!t) return; const d = this.dist(s, t); if (d > s.reach || s.def.fire && this.rain && this.rng() < (s.def.rainFail || 0)) { if (d <= s.reach) s.load = s.def.reload; return; }
     const D = s.def, men = s.men * s.fight * (s.holds ? 0.45 : BOWS.share), shots = D.shots ? D.shots * (s.men / D.men) * 0.35 : men, fire = s.flame && !D.fire;
-    const p = clamp(s.acc * BOWS.hit * (1 - 0.55 * d / s.reach) * Math.max(0.3, 1 - BOWS.cover * t.ship.high) * (1 - (t.def.shield || 0) * 0.5), 0.02, 0.8), lethal = CM.lethality(D.mleth, t.arm), kill = lethal + (1 - lethal) * Math.min(1, CM.meanDamage(D.mdmg * D.rdmg, D.rap || 0, t.arm) / t.def.hp);
+    const p = clamp(s.acc * BOWS.hit * (1 + BOWS.wind * this.wind.v * Math.cos(Math.atan2(t.y - s.y, t.x - s.x) - this.wind.a)) * (1 - 0.55 * d / s.reach) * Math.max(0.3, 1 - BOWS.cover * t.ship.high) * (1 - (t.def.shield || 0) * 0.5), 0.02, 0.8), lethal = CM.lethality(D.mleth, t.arm), kill = lethal + (1 - lethal) * Math.min(1, CM.meanDamage(D.mdmg * D.rdmg, D.rap || 0, t.arm) / t.def.hp);
     const mean = shots * p * kill * (fire ? BOWS.fire.kills : 1), dead = Math.floor(mean * (0.7 + 0.6 * this.rng()) + this.rng()), fly = 0.35 + d / (D.fire ? 180 : 62);
     this.pending.push({ at: this.time + fly, s, t, dead, burn: (fire ? BOWS.fire.set : D.fire ? BOWS.fire.set * BOWS.gun : 0) * shots * p * 2.4 * (this.rain ? BOWS.fire.rain : 1), hull: 0 });
     this.ev({ t: 'volley', from: s.id, to: t.id, side: s.side, cls: D.cls, n: Math.round(shots), fire, secs: fly }); s.ammo--; s.load = D.reload * (0.9 + 0.2 * this.rng());
@@ -197,7 +197,7 @@ export class NavalSim {
       if (s.gunLoad[side] > 0) continue; const t = pick(side); if (!t) { s.gunLoad[side] = 0.4; continue; }
       const d = this.dist(s, t), p = (GUNS.near + (GUNS.far - GUNS.near) * d / GUNS.range) * clamp(t.ship.len / 30, 0.7, 1.25), dmg = GUNS.dmg * (s.heavy ? GUNS.heavy : 1); let hits = 0; for (let i = 0; i < s.guns; i++) if ((!this.rain || this.rng() < GUNS.rain) && this.rng() < p) hits++;
       const fly = 0.2 + d / 170; this.pending.push({ at: this.time + fly, s, t, dead: Math.floor(hits * GUNS.kills * (0.4 + 1.2 * this.rng()) + this.rng() * (hits ? 1 : 0)), burn: 0, hull: hits * dmg / t.ship.stout, sail: hits * GUNS.sail });
-      this.ev({ t: 'gun', from: s.id, to: t.id, side: s.side, port: oar ? 0 : side ? 1 : -1, n: s.guns, hits, secs: fly }); s.gunLoad[side] = GUNS.reload * (0.9 + 0.25 * this.rng()) / clamp(s.men / (s.startMen * 0.5), 0.5, 1);
+      this.ev({ t: 'gun', from: s.id, to: t.id, side: s.side, port: oar ? 0 : side ? 1 : -1, n: s.guns, hits, secs: fly }); s.gunLoad[side] = GUNS.reload * (0.9 + 0.25 * this.rng()) / clamp(s.men / (s.startMen * 0.5), 0.5, 1); if (!--s.powder) { s.guns = 0; return; } // mesiu habis: tinggal panah dan senjata tangan
     }
   }
   land() { for (let i = this.pending.length - 1; i >= 0; i--) { const q = this.pending[i]; if (q.at > this.time) continue; this.pending.splice(i, 1); const t = q.t; if (!this.alive(t)) continue; this.lose(t, q.dead, q.s); t.hull -= q.hull; t.fire = Math.min(1, t.fire + q.burn); t.sail = Math.max(0.1, t.sail - (q.sail || 0)); if (q.hull) t.shock += 1.2; this.check(t, q.s); } }

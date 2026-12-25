@@ -605,6 +605,8 @@ export const EN_DICT = {
   "Zirah": "Armour",
   "{0} dari {1}": "{0} of {1}",
   "Amunisi": "Ammunition",
+  "Mesiu": "Gunpowder",
+  "{0} salvo": "{0} volleys",
   "Melawan {0}": "Fighting {0}",
   "Peluang kena": "Chance to hit",
   "Serang lawan tahan": "Attack vs defence",

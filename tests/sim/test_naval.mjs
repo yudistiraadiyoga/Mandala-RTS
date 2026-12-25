@@ -1,7 +1,7 @@
 // Pertempuran laut: aturan angin, tubruk, naik kapal, meriam, dan panah api; seed yang sama memberi laga yang sama. Tanpa WebAssembly.
 import assert from 'node:assert/strict';
 import { NavalSim, hullGap, playNaval, shipKey, windPush } from '../../game/src/battle/naval.js';
-import { FLEETS, SHIPS, STANCES, WIND } from '../../game/src/data/naval.js';
+import { FLEETS, GUNS, SHIPS, STANCES, WIND } from '../../game/src/data/naval.js';
 import { UNITS, GENERAL_UNIT } from '../../game/src/data/units.js';
 import { CULTURES } from '../../game/src/data/factions.js';
 
@@ -26,7 +26,7 @@ const TESTS = {
     const go = (t, h) => { const d = duel(t, 'nus_pemanah'); d.put(d.x, 750, 550, h); d.put(d.y, 60, 60, 0); d.s.ships.forEach(q => { q.ammo = 0; q.guns = 0; }); d.s.orderMove(d.x, 750 + Math.cos(h) * 600, 550); d.run(40); return Math.abs(d.x.x - 750); };
     assert.ok(go('nus_pemanah', 0) > go('nus_pemanah', Math.PI) * 1.8, 'kapal layar'); const a = go('nus_keris', 0), b = go('nus_keris', Math.PI); assert.ok(Math.abs(a - b) < 6, `kapal dayung tidak terpengaruh angin: ${a} ${b}`);
   },
-  mata_angin_menguntungkan() { const A = side('majapahit', mix), up = wins(A, A, wind(UP), 30), down = wins(A, A, wind(-UP), 30); assert.ok(up > down + 4, `datang dari arah angin menang ${up}, melawan angin ${down}`); const mid = wins(A, A, wind(0), 20); assert.ok(mid >= 5 && mid <= 15, `laga cermin dengan angin samping ${mid}/20`); },
+  mata_angin_menguntungkan() { const A = side('majapahit', mix), L = side('ming', many(6, 'chn_pemanah')), up = wins(L, L, wind(UP), 30), down = wins(L, L, wind(-UP), 30); assert.ok(up > down + 4, `datang dari arah angin menang ${up}, melawan angin ${down}`); const mid = wins(A, A, wind(0), 20); assert.ok(mid >= 5 && mid <= 15, `laga cermin dengan angin samping ${mid}/20`); },
   cermin_adil_dari_segala_angin() { // dua armada nau yang sama: dulu selalu berbelok ke lambung yang sama dan satu pihak menang 97%
     const A = { ...side('portugis', [...many(5, 'por_marujo'), 'por_besteiro', 'por_espingardeiro'], { techs: ['mesiu', 'meriam'] }), fx: {} }; for (const a of [0, Math.PI]) { const w = wins(A, A, wind(a), 30); assert.ok(w >= 6 && w <= 24, `angin ${a.toFixed(1)}: ${w}/30`); }
   },
@@ -46,8 +46,13 @@ const TESTS = {
   },
   meriam_dan_api() {
     const fire = (o, rain) => { const d = duel('nus_cetbang', 'nus_pemanah', { naval: { ...wind(0), rain } }); d.y.ammo = 0; d.y.guns = 0; d.put(d.x, 700, 500, 0); d.put(d.y, 700, 600, 0); o?.(d); d.run(60); return d; };
-    assert.ok(fire().y.hull < fire().y.maxHull - 150); assert.equal(fire(d => { d.x.a = Math.PI / 2; d.x.guns = 4; d.s.sides[0].techs = []; }).y.hull, fire().y.maxHull, 'meriam lambung tidak menembak ke depan');
+    assert.ok(fire().y.hull < fire().y.maxHull - 60); assert.equal(fire(d => { d.x.a = Math.PI / 2; d.x.guns = 4; d.s.sides[0].techs = []; }).y.hull, fire().y.maxHull, 'meriam lambung tidak menembak ke depan');
     const burn = rain => { const d = duel('nus_pemanah', 'nus_pemanah', { naval: { ...wind(0), rain } }); for (const q of d.s.ships) q.guns = 0; d.y.ammo = 0; d.x.flame = true; d.put(d.x, 700, 500, 0); d.put(d.y, 700, 560, 0); d.run(90); return d.y.maxHull - d.y.hull; }; const dry = burn(false), wet = burn(true); assert.ok(dry > 20 && dry > wet * 2, `panah api kering ${dry}, hujan ${wet}`);
+  },
+  mesiu_terbatas() { // meriam berhenti saat mesiu habis, dan armada layar bermeriam bukan jaminan menang
+    const d = duel('nus_cetbang', 'nus_pemanah'); d.y.ammo = 0; d.y.guns = 0; d.put(d.x, 700, 500, 0); d.put(d.y, 700, 600, 0); d.y.hull = d.y.maxHull = 1e6; let n = 0; for (let i = 0; i < 4000; i++) { d.y.hull = 1e6; d.s.step(); for (const e of d.s.events) if (e.t === 'gun' && e.from === d.x.id) n++; d.s.events.length = 0; }
+    assert.equal(n, GUNS.shots); assert.equal(d.x.guns, 0);
+    const T = { techs: ['mesiu', 'meriam'] }, w = wins(side('majapahit', many(11, 'nus_pemanah'), T), side('majapahit', many(8, 'nus_keris'), T), wind(0), 24); assert.ok(w >= 4 && w <= 23, `layar bermeriam menang ${w}/24`);
   },
   tiga_cara_saling_mengalahkan() {
     const inf = side('majapahit', many(8, 'nus_keris')), arc = side('majapahit', many(8, 'nus_pemanah')), cav = side('majapahit', many(8, 'nus_kav'));

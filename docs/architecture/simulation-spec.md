@@ -8,8 +8,9 @@ Simulasi menentukan apa yang terjadi. Tampilan memperlihatkannya. Simulasi bisa 
 | --- | --- | --- |
 | Data | `game/src/data/` | `i18n/` |
 | Simulasi kampanye | `game/src/core/` | `data/`, `i18n/`, dan rumus murni `battle/combat-math.js` |
+| Simulasi laut | `game/src/battle/naval.js`, `naval-ai.js` | `data/`, `core/util.js`, `i18n/`, `combat-math.js` |
 | Simulasi tempur | `game/src/battle/sim.js`, `combat-math.js`, `formations.js`, `morale.js`, `steering.js`, `ai.js`, `terrain.js` | `data/`, `core/util.js`, `i18n/`, dan sesama berkas di baris ini |
-| Tampilan | `game/src/ui/`, `game/src/battle/view.js`, `scene.js`, `projection.js`, `sprites.js`, `sprite-cache.js`, `terrainart.js`, `townart.js` | Semua lapisan di atas, `audio.js`, `storage.js` |
+| Tampilan | `game/src/ui/`, `game/src/battle/view.js`, `scene.js`, `projection.js`, `sprites.js`, `sprite-cache.js`, `terrainart.js`, `townart.js`, `naval-view.js`, `sea-scene.js` | Semua lapisan di atas, `audio.js`, `storage.js` |
 | Perangkat | `game/src/main.js`, `audio.js`, `storage.js` | Semua |
 
 Simulasi tidak pernah mengimpor tampilan. `npm run check:headless` menolak pelanggarannya.
@@ -23,7 +24,7 @@ Pengecualian lama yang masih ada. Jangan menambah yang baru:
 
 | Masuk | Keluar |
 | --- | --- |
-| `newGame(faksi, { seed, difficulty })` | State `s` yang bisa di-JSON-kan |
+| `newGame(faksi, { seed, difficulty, options })` | State `s` yang bisa di-JSON-kan |
 | `await endTurn(s, hooks)` | `s` satu giliran kemudian |
 | `serialize(s)`, `deserialize(teks)` | Simpanan |
 
@@ -60,6 +61,10 @@ while (!sim.over) sim.step();   // satu langkah = DT = 0,05 detik permainan
 
 Setiap aturan baru di `sim.js` diperiksa padanannya di `autoResolve()` (`game/src/core/military.js`), supaya hasil otomatis tetap jujur.
 
+### Laut
+
+`core/naval.js` menyiapkan laga dari dua armada (`windAt()`, `autoNaval()`), `NavalSim` di `battle/naval.js` menjalankannya dengan langkah 0,1 detik, dan `applyBattle()` menerima hasil yang bentuknya sama dengan laga darat. Hasil otomatis memakai simulasi yang sama.
+
 ## Determinisme
 
 - Di pertempuran semua acak lewat `this.rng`. Di kampanye, RNG diturunkan dari `s.seed`, `s.turn`, dan id.
@@ -73,9 +78,10 @@ Setiap aturan baru di `sim.js` diperiksa padanannya di `autoResolve()` (`game/sr
 | `core/turn.js`, `core/ai.js` | Urutan giliran dan keputusan AI |
 | `core/rules.js` | Pendapatan, ketertiban, lingkar Mandala, dan cache aturan |
 | `core/geo.js` | Peta kontinu: gerak AP, Zone of Control, penglihatan, bangunan ekonomi. Aktif bila `s.geo` |
+| `core/naval.js` | Kapal tiap unit, angin, nilai armada, dan hasil otomatis laut |
 | `core/formulas.js` | Rumus angka murni, dengan padanan Rust di `campaign_sim/rules.rs` |
 | `core/population.js` | Bangsawan, Rakyat, Lokal: batas, pertumbuhan, wajib militer, isi ulang |
-| `core/diplomacy.js` | Hubungan, `dealValue()`, Keandalan, perjanjian |
+| `core/diplomacy.js` | Hubungan, `dealValue()`, Keandalan, perjanjian, pernikahan, klaim takhta |
 | `core/politics.js` | Gubernur, Loyalitas, persekongkolan, pemisahan |
 | `core/agents.js` | Kuota, gerak, dan aksi agen, serta kabut (`visible()`) |
 | `core/siege.js`, `core/military.js`, `core/generals.js`, `core/figures.js`, `core/events.js` | Pengepungan, pasukan, panglima, tokoh, peristiwa |

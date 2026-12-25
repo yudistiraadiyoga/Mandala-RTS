@@ -13,6 +13,8 @@ Data MANDALA berupa modul JavaScript di `game/src/data/`, bukan berkas JSON, sup
 | Populasi | `game/src/data/population.js` | [Populasi](#populasi-gamesrcdatapopulationjs) |
 | Diplomasi | `game/src/data/diplomacy.js` | [Diplomasi](#diplomasi-gamesrcdatadiplomacyjs) |
 | Politik internal | `game/src/data/politics.js` | [Politik](#politik-internal-gamesrcdatapoliticsjs) |
+| Laut | `game/src/data/naval.js` | [Laut](#laut-gamesrcdatanavaljs) |
+| Portugis | `game/src/data/portugis.js` | Komentar di berkasnya |
 | Agen | `game/src/data/agents.js` | [Agen](#agen-gamesrcdataagentsjs) |
 | Peta | `game/src/data/map.js` | [Peta](#peta-map-di-gamesrcdatamapjs) |
 | Peristiwa | `game/src/core/events.js` | [Peristiwa](#peristiwa-events-di-gamesrccoreeventsjs) |
@@ -23,7 +25,9 @@ Data MANDALA berupa modul JavaScript di `game/src/data/`, bukan berkas JSON, sup
 | Field | Arti |
 | --- | --- |
 | `name`, `color`, `culture`, `religion` | Identitas. `culture` dan `religion` harus ada di `CULTURES` dan `RELIGIONS` |
-| `playable`, `minor` | Bisa dimainkan, atau kerajaan kecil milik AI |
+| `playable`, `minor`, `event` | Bisa dimainkan, kerajaan kecil milik AI, atau baru muncul lewat peristiwa |
+| `seaborne` | Tidak runtuh tanpa kota selama masih punya pasukan, dan hanya mengincar pelabuhan |
+| `marry: false` | Tidak ikut pernikahan politik |
 | `personality` | `ekspansionis`, `pedagang`, `bertahan`, atau `oportunis` |
 | `gold`, `wibawa`, `techs` | Keadaan awal |
 | `capitalBuildings`, `startBuildings` | Bangunan tambahan di ibu kota atau di provinsi tertentu |
@@ -164,6 +168,8 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | `armies[a]` | `faction`, `prov`, `general` (`name`, `stars`, `traits`, `rec`, `loyal`, `amb`, `plot`), `units` (`t`, `men`, `xp`), `moves`, `from` |
 | `sieges[p]` | Kota yang sedang dikepung, lihat "Pengepungan" |
 | `wars`, `alliances`, `trade`, `vassals`, `truces`, `tributeMing` | Hubungan. Pasangan memakai kunci `a\|b` dari `pairKey()`; `vassals` berisi vassal ke tuannya |
+| `options` | Pilihan kampanye baru, misalnya `portugis` |
+| `marriages`, `claims` | Ikatan (`a\|b` ke `since`, `crown`) dan klaim takhta (`a>b` ke giliran berakhirnya) |
 | `naps`, `access`, `payments`, `resDeals`, `cool` | Pakta non-agresi, akses militer (`pemberi>pemakai`), emas per giliran, sewa sumber daya, dan jeda |
 | `agents[id]`, `nextAgentId` | Agen di peta |
 | `log`, `popups`, `offers`, `fired` | Catatan, dialog menunggu, tawaran, dan peristiwa yang sudah terjadi |
@@ -217,6 +223,7 @@ Kesepakatan adalah satu objek. Nilainya dihitung `dealValue(s, d)` dari sisi `to
 | `ITEMS` | Jenis butir: `both` = ditandatangani kedua pihak, `promise` = janji yang bergantung pada Keandalan, `amount` = langkah tombol emas, `max` |
 | `DEAL` | Lama perjanjian, nilai emas, provinsi, sumber daya, syarat vassal, dan pengaman terhadap eksploitasi |
 | `TRUST` | Keandalan: awal, pemulihan, hukuman, dan nama tingkatnya |
+| `MARRY` | Pernikahan: lama, batas, nilai bagi tiap istana, klaim takhta, dan kebiasaan AI |
 | `AI_DIPLO`, `AI_PEACE`, `COALITION` | Kebiasaan tiap kepribadian, kegelisahan setelah lama damai, dan koalisi |
 
 ## Politik internal: `game/src/data/politics.js`
@@ -247,6 +254,18 @@ s.factions.ming.governors.cnselatan = { name: 'Luo Zhiyuan', loyal: 61, amb: 44,
 s.agents.g7 = { id: 'g7', faction: 'majapahit', kind: 'duta', name: 'Dang Cempaka', prov: 'ayutthaya', skill: 1, xp: 2, moves: 3, acted: 14 }
 ```
 
+## Laut: `game/src/data/naval.js`
+
+| Isi | Arti |
+| --- | --- |
+| `SHIPS` | 14 kapal: `rig` (`layar` atau `dayung`), ukuran, daya tahan, laju, meriam, tenaga tubruk |
+| `FLEETS`, `ROWERS` | Dua kapal tiap budaya, dan kelas unit yang naik kapal kedua |
+| `WIND`, `OARS`, `GUNS`, `BOWS`, `FIRE`, `RAM`, `BOARD`, `NERVE` | Angka aturan laga |
+| `FLEET` | Zone of Control, blokade, badai, dan AI di peta kampanye |
+| `FLEET_WORTH` | Taksiran kekuatan armada untuk AI dan layar sebelum laga |
+
+Budaya baru di `CULTURES` wajib punya baris di `FLEETS`.
+
 ## Validasi
 
 | Perintah | Yang diperiksa |
@@ -256,5 +275,7 @@ s.agents.g7 = { id: 'g7', faction: 'majapahit', kind: 'duta', name: 'Dang Cempak
 | `node tests/sim/test_movement.mjs` | Wheeling, balik kanan, lewat gerbang, kiting, dan data perisai |
 | `node tests/sim/test_combat.mjs` | Rumus tempur lawan hitungan tangan, angka tempur semua unit, dan adegan uji (bracing, longgar, perisai, garis tembak, amuk, moral, doktrin) |
 | `node tests/sim/test_siege.mjs` | Pangan, eskalasi, alat, menyerah, bantuan, simpanan; benteng, panjat, minyak, titik rebut, api, penyerbuan AI |
+| `node tests/sim/test_naval.mjs` | Laga laut: angin, tubruk, naik kapal, api, laga cermin, hasil otomatis |
+| `node tests/sim/test_portugis.mjs` | Peristiwa 1509 dan 1511, bala bantuan, kepulangan, pilihan mati |
 | `node tests/sim/test_statecraft.mjs` | Populasi, Deal Value, Keandalan, uji eksploitasi emas, istana, pemisahan, agen, kuota AI, simpan-muat tiap giliran |
 | `npm run check:headless` | State bolak-balik lewat JSON tanpa berubah |

@@ -6,6 +6,15 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Perang laut, pernikahan politik, dan Portugis 1511
+
+- Di peta 3D, pasukan yang menyeberang menjadi armada. Armada menjaga perairan di sekitarnya, mencegat lawan yang lewat, memblokade pelabuhan, dan bisa dihantam badai musim.
+- Pertempuran laut bisa dimainkan di 2.5D dan 3D dengan 14 jenis kapal: kapal layar yang bergantung pada angin dan kapal dayung yang bisa lelah. Pilih menembak, menubruk, atau naik ke kapal lawan; panah api membakar layar.
+- Hasil otomatis di laut menjalankan pertempuran yang sama tanpa gambar.
+- Pernikahan politik ada di meja perundingan. Saat penguasa berganti, besannya mendapat klaim atas takhta selama enam tahun, dan memerangi besan merusak nama baik.
+- Portugis singgah di Malaka tahun 1509 dan kembali dengan armada perang tahun 1511, lengkap dengan 8 pasukan, 3 tokoh, wajah, dan kapalnya sendiri. Bisa dimatikan di menu kampanye baru, dan bisa dimainkan di pertempuran kustom.
+- Perang laut belum ada di kampanye 2.5D, karena pasukan di sana berpindah langsung antarprovinsi.
+
 ### Prajurit enam budaya dan benteng pengepungan
 
 - Prajurit Asia Tenggara, Ming, Joseon, India, Persia, dan stepa, serta Dayak dan pesisir, sekarang sedetail Majapahit dan Ashikaga: pelat dan lapisan zirah, sabuk, helm terbuka, perisai khas, dan hiasan pangkatnya.

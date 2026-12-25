@@ -21,7 +21,7 @@ Pilihan 2.
 - `game/src/battle/naval.js` adalah aturannya, `battle/naval-ai.js` taktiknya, `core/naval.js` hubungannya dengan peta kampanye, dan `data/naval.js` semua angkanya. Semuanya headless dan memakai seed.
 - Satu unit menumpang satu kapal. Unit tombak dan pedang naik kapal dayung budayanya, selain itu kapal layar.
 - Hasil otomatis menjalankan simulasi yang sama dengan AI di kedua pihak (sekitar 0,1 detik), jadi tidak ada rumus kedua yang harus dicocokkan.
-- Angin ikut musim: Musim Timur bertiup ke barat, Musim Barat ke timur. Sudutnya dihitung terhadap arah serangan di peta, sehingga memilih arah datang adalah keputusan pemain.
+- Angin ikut musim dan lintang: di sekitar khatulistiwa Musim Timur bertiup ke barat dan Musim Barat ke timur; di utara 7° berlaku monsun barat daya dan timur laut. `monsoonBonus()` untuk jarak berlayar di peta tetap timur-barat. Sudutnya dihitung terhadap arah serangan di peta, sehingga memilih arah datang adalah keputusan pemain.
 - Bentuk hasilnya sama dengan `BattleSim.result()`, ditambah kapal rampasan, sehingga `applyBattle()` tetap satu.
 - Dua tampilan hanya membaca simulasi: `battle/naval-view.js` (2.5D) dan `battle3d/sea3d.js` (3D).
 

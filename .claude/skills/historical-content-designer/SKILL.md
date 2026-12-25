@@ -17,7 +17,7 @@ Konten yang berdasar, berupa data, setara untuk semua budaya, dan membuka jalan 
 
 - `game/src/data/factions.js`: `FACTIONS`, `FACTION_TRAITS`, `START_WARS`, `START_VASSALS`, `START_TRADE`, `GENERAL_NAMES`.
 - `game/src/data/traits.js`: `FX`, `GEN_TRAITS`, `FIG_SIGNATURE`, `BORN_BY_CULTURE`.
-- `game/src/data/figures.js`: `FIGURES`, `REALM_TRAITS` (164 tokoh, 27 kerajaan).
+- `game/src/data/figures.js`: `FIGURES`, `REALM_TRAITS` (167 tokoh, 28 kerajaan).
 - `game/src/data/units.js`: `ru()` untuk 74 unit AOR. `game/src/data/regions.js`: 41 wilayah.
 - `game/src/core/events.js`: `EVENTS`, satu-satunya tempat aturan yang boleh menyebut faksi tertentu.
 - `tools/provinces_src.mjs`: sumber peta; `game/src/data/map.js` dihasilkan `tools/genmap.mjs`, jangan diedit.

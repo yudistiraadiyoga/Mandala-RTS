@@ -10,7 +10,7 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 ## Trigger/Kapan dipakai
 
 - Mengerjakan Tahap 4, atau permintaan tentang tembok, gerbang, menara, dan api.
-- Permintaan tentang kapal, blokade, atau pendaratan. Pertempuran laut real-time **tidak ada** di tabel tahap 1–5; pastikan pemilik proyek memang memintanya.
+- Permintaan tentang kapal, armada, blokade, atau pendaratan. Pertempuran laut sudah ada sejak Wave 3 (ADR-004).
 
 ## File Kunci Proyek
 
@@ -27,7 +27,8 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 - Sudah ada sejak Tahap 4: `core/siege.js` (pangan, eskalasi, alat, menyerah, keluar menyerang), `battle/siege.js` (HP ruas, panjat, minyak, menara, titik rebut, api), dan `battle/siege-ai.js`. Semua angkanya di `data/siege.js`.
 - `s.sieges[pid]` menyimpan pengepungan, `T.parts` menyimpan ruas benteng. `wallPower()` dan `wallWorth()` menilai tembok untuk AI dan hasil otomatis; cocokkan ulang `WALL_GAIN` setelah mengubah HP tembok.
 - Tes: `node tests/sim/test_siege.mjs`.
-- Tidak ada kapal: `seaRange()` dan `monsoonBonus()` hanya mengatur jarak pasukan menyeberang.
+- Laut sejak Wave 3: `battle/naval.js` (aturan), `battle/naval-ai.js`, `core/naval.js` (angin, taksiran, hasil otomatis), `data/naval.js` (semua angka), `core/geo.js` (Zone of Control, blokade, badai). Tampilan: `battle/naval-view.js` dan `battle3d/sea3d.js`. Tes: `node tests/sim/test_naval.mjs`.
+- Armada hanya ada bila `s.geo` aktif (peta 3D).
 
 ## Langkah Kerja Wajib
 
@@ -51,10 +52,10 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 
 ### Laut dan amfibi
 
-1. Kerjakan **blokade** lebih dulu: pasukan musuh di laut dekat pelabuhan memotong `portIncome` dan pasokan kota yang dikepung. Ini berguna tanpa pertempuran laut.
+1. Ubah angka di `data/naval.js` lebih dulu, bukan rumusnya. Setelah mengubah kapal atau meriam, cocokkan ulang `FLEET_WORTH` dengan hasil laga.
 2. Pendaratan: serangan lewat laut memulai di pantai (`coastal`) dengan kelelahan awal.
-3. Pertempuran laut butuh ADR lebih dulu (kapal sebagai unit di `BattleSim`, atau simulasi terpisah).
-4. Arah angin diambil dari musim yang sama dengan `monsoonBonus()`: musim barat ke timur, musim timur ke barat. Kapal layar terpengaruh; kapal dayung tidak, tetapi cepat lelah.
+3. Hasil otomatis menjalankan `NavalSim` yang sama. Jangan membuat rumus kedua.
+4. Arah angin datang dari `windAt(x, y, musim)`: timur-barat di sekitar khatulistiwa, barat daya-timur laut di utara 7°. Kapal layar terpengaruh; kapal dayung tidak, tetapi cepat lelah.
 5. Tiga cara menang: menabrak, menembak, merapat. Masing-masing punya lawan yang jelas.
 
 ## Anti-Pattern yang Dilarang

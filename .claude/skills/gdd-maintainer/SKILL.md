@@ -39,7 +39,7 @@ Dokumen berada langsung di `docs/`, tidak ada folder `docs/design/`.
    | Jenis | Contoh | Tindakan |
    | --- | --- | --- |
    | Kode berubah dengan sengaja | Rumus kena baru dari Tahap 3 | Ubah GDD di PR yang sama |
-   | Rencana belum dikerjakan | Agen, pertempuran laut | Biarkan; pastikan statusnya tertulis belum ada |
+   | Rencana belum dikerjakan | Multiplayer, galangan kapal | Biarkan; pastikan statusnya tertulis belum ada |
    | Berselisih, tidak jelas mana yang benar | 55 atau 60 provinsi untuk menang | Tambah ke `references/selisih.md`, tanyakan ke pemilik proyek |
 
 4. Untuk keputusan baru, ubah "Keputusan desain inti" lebih dulu, lalu bagian rinci di bawahnya, supaya keduanya tidak bertentangan.

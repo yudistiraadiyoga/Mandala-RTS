@@ -57,5 +57,5 @@ Setiap aset lahir dari skrip yang bisa dijalankan ulang dan memberi berkas yang 
 - [ ] Menjalankan skrip dua kali memberi berkas yang sama.
 - [ ] Segitiga tiap LOD di dalam anggaran, dicetak oleh skrip.
 - [ ] Lembar kontak dilampirkan; dua puluh prajurit berdampingan tidak tampak kembar.
-- [ ] `npm run test:3d` lolos: 158 unit punya potongan, kepala, dan gerak; 164 tokoh punya potret.
+- [ ] `npm run test:3d` lolos: 166 unit punya potongan, kepala, dan gerak; 167 tokoh punya potret.
 - [ ] Ukuran total aset dicatat; launcher memuat semuanya ke dalam satu berkas.

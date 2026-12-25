@@ -74,7 +74,7 @@ Rekrutmen dan pemulihan prajurit mengurangi populasi kelas terkait secara nyata.
 - Tiap provinsi punya batas per kelas dari ukuran kota dan bangunannya (pemerintahan untuk Bangsawan, pertanian untuk Rakyat, ibadah untuk Lokal). Kelas yang kosong pulih 1,5% (Bangsawan), 3% (Rakyat), dan 2,5% (Lokal) dari batasnya tiap giliran.
 - Unit yang gugur hanya bisa diisi lagi dari kelas yang sama. Di luar negeri, isi ulang datang dari provinsi asal dengan setengah kecepatan. Pasukan khas wilayah hanya bisa diisi dari wilayah asalnya.
 - Rakyat yang habis mengurangi pajak sampai 35%. Kota yang kelaparan atau dikepung kehilangan 4% rakyat tiap giliran. Unit yang dibubarkan memulangkan 90% orangnya.
-- Unit garnisun tidak memakai populasi. Angka lengkap ada di `game/src/data/population.js`.
+- Garnisun terdiri dari 1 unit, ditambah 1 per tingkat pemerintahan dan 2 per tingkat tembok. Ibu kota punya 3 unit pengawal istana lagi. Unit garnisun tidak memakai populasi. Angka garnisun ada di `game/src/data/siege.js`, sisanya di `game/src/data/population.js`.
 
 ### 4. Spionase: agen di peta
 
@@ -99,7 +99,10 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | Slice 2 | Skrip Blender: wajah dan prajurit modular untuk dua faksi, potret 3D | Selesai |
 | Slice 3 | Pertempuran 3D: duel, rumus tempur di Rust, gore, formasi budaya | Selesai |
 | Slice 4 | Peta kampanye 3D kontinu | Selesai |
-| Slice 5 | Delapan budaya, 158 unit, 164 tokoh, uji beban akhir | Selesai dikerjakan, menunggu konfirmasi |
+| Slice 5 | Delapan budaya, 158 unit, 164 tokoh, uji beban akhir | Selesai |
+| Wave 1–2 | Audit 2026-12-25: performa hutan, pelabuhan, gore, prajurit enam budaya, dan benteng skala medan laga | Selesai |
+| Wave 3 | Laut: Zone of Control armada, pertempuran laut 2.5D dan 3D, pernikahan politik, dan Portugis 1511 | Selesai |
+| Wave 4 | Sapuan banyak benih, keseimbangan kerajaan dan armada, status ADR-003, dan dokumen 3D | Selesai dikerjakan, menunggu konfirmasi |
 
 ## Status prototipe (v0.4)
 
@@ -112,7 +115,7 @@ Prototipe yang bisa dimainkan sudah ada di versi 0.4: file Mandala.exe untuk Win
 | v0.2 | Gerakan prajurit lebih halus, UI baru bergaya naskah lontar dan prada emas, musik latar per budaya, efek suara, narator dan jawaban pasukan |
 | v0.1 | Kampanye 153 provinsi dengan 12 kerajaan yang bisa dimainkan, pertempuran real-time 2D, AI, simpan/muat, pertempuran kustom |
 
-Belum ada: pertempuran laut real-time, event kedatangan Portugis, dan multiplayer.
+Sesudah v0.4, dan belum dirilis: versi 3D, pertempuran laut, pernikahan politik, dan kedatangan Portugis. Belum ada: multiplayer.
 
 ## Latar & era
 
@@ -148,7 +151,17 @@ Event di bawah dipicu oleh kondisi, bukan tanggal pasti. Jika pemain sudah mengu
 | 1467 | Perang Ōnin | Jepang pecah menjadi klan-klan; faksi baru muncul |
 | 1475 | Bangkitnya Demak | Pesisir utara Jawa memberontak dari pusat Majapahit |
 | 1526 | Babur menyeberang ke India | Faksi Mughal muncul di utara jika India Utara lemah |
-| 1511 (opsional) | Kedatangan armada Portugis | Ancaman dari luar di Selat Malaka; bisa dimatikan agar game murni Asia |
+| 1511 (opsional) | Kedatangan armada Portugis | Ancaman dari luar di Selat Malaka; bisa dimatikan di menu kampanye baru agar game murni Asia. Lihat [Kedatangan Portugis](#kedatangan-portugis) |
+
+### Kedatangan Portugis
+
+Tahun 1509 kapal Portugis singgah di Malaka, dan tahun 1511 armada perang datang di bawah Afonso de Albuquerque. Angkanya di `game/src/data/portugis.js`; pilihan "Portugis 1511" ada di menu kampanye baru.
+
+- Sasarannya Malaka, siapa pun penguasanya saat itu. Bila kota itu sedang dikepung pihak lain, armada menunggu.
+- Mereka hanya mengincar kota pelabuhan dan hidup dari armadanya. Selama memegang pelabuhan, bala bantuan kecil datang setiap tahun.
+- Setelah 8 giliran tanpa kota, armadanya pulang dan lawan-lawannya mendapat Wibawa. Armada kedua datang sekali lagi 12 giliran kemudian.
+- Bila Malaka jatuh, saudagar Muslim memindahkan dagangannya ke bandar kesultanan lain.
+- Tanpa intervensi pemain, mereka merebut pelabuhan dalam 10 dari 16 benih uji (2026-12-25).
 
 ## Faksi
 
@@ -191,7 +204,8 @@ Peta kampanye terbagi menjadi 153 provinsi dan punya dua tampilan: peta 3D konti
 - **Gerak:** satu langkah peta 2.5D bernilai 100 Action Points. Biaya per jarak mengikuti medan, jalan, angin, lumpur, dan salju. Sungai besar hanya bisa diseberangi di jembatan atau arungan.
 - **Zone of Control:** pasukan musuh di darat dan kota musuh yang bergarnisun menahan gerak di sekitarnya.
 - **Bangunan ekonomi:** sawah, pelabuhan, tambang, tempat ibadah, dan pos dagang berdiri di luar kota. Menjarah memberi emas dan menghentikan bangunan 3 giliran; membakar memberi lebih sedikit emas, menghentikannya 7 giliran, dan menurunkan satu tingkat.
-- **Batasan:** belum ada pertempuran laut. Semua provinsi pesisir punya tempat pelabuhan; Mazandaran memakai Laut Kaspia yang tertutup, jadi kapalnya tidak bisa mencapai laut lain.
+- **Armada di laut:** pasukan yang menyeberang berhenti di laut sebagai armada. Armada musuh menjaga perairan dalam radius 18 satuan peta: yang masuk ke dalamnya berhenti dan bisa dicegat. Armada kawan dalam radius 24 ikut bertempur.
+- **Pelabuhan:** semua provinsi pesisir punya tempat pelabuhan; Mazandaran memakai Laut Kaspia yang tertutup, jadi kapalnya tidak bisa mencapai laut lain.
 
 Angkanya ada di `game/src/data/geo.js`. Bentuk alamnya disusun dari daftar pegunungan, sungai, dan gunung api, bukan dari data elevasi satelit.
 
@@ -215,14 +229,17 @@ Angkanya ada di `game/src/data/geo.js`. Bentuk alamnya disusun dari daftar pegun
 
 - Satu pasukan berisi maksimal 20 unit dan wajib dipimpin jenderal. Satu armada berisi maksimal 20 kapal.
 - **Sikap pasukan:** berbaris biasa, berbaris paksa (gerak +40%, tidak bisa menyerang), menyergap, menjarah, dan berkemah berbenteng.
-- Pasukan bisa naik kapal di pelabuhan. Pasukan di laut tanpa armada pengawal sangat rentan.
+- Pasukan naik kapal di pelabuhan, satu unit satu kapal. Tidak ada kapal yang direkrut terpisah: budaya dan kelas unit menentukan kapalnya.
+- **Blokade:** armada musuh dalam radius 22 satuan dari pelabuhan menghentikan pendapatan pelabuhan dan pasokan kota yang dikepung.
+- Perang laut, blokade, dan badai hanya ada di kampanye dengan peta 3D. Kampanye 2.5D bergerak per provinsi, jadi pasukannya tidak pernah berhenti di laut.
 
 ### Musim monsun
 
 - **Musim Barat (Okt–Mar):** angin ke timur. Hujan lebat di Jawa dan Asia Tenggara daratan; musim dingin di Asia Timur dan stepa.
 - **Musim Timur (Apr–Sep):** angin ke barat. Musim kering di Nusantara; banjir sungai besar di Asia Tenggara daratan dan India.
 - Berlayar searah angin menambah jarak tempuh 50%; melawan angin mengurangi 50%.
-- Badai musiman bisa merusak armada di zona laut terbuka.
+- Di utara lintang 7° (Laut Arab, Teluk Benggala, Laut Tiongkok), angin pertempuran laut mengikuti monsun barat daya pada April–September dan timur laut pada Oktober–Maret. Tambahan jarak berlayar di peta tetap memakai aturan timur-barat yang sederhana di atas.
+- Pada musim Timur, badai bisa merusak armada yang berhenti di Laut Arab, Teluk Benggala, dan Pasifik barat. Pelaut ulung lebih tahan.
 
 ### Logistik & atrisi
 
@@ -315,7 +332,8 @@ Jarak diukur dalam giliran gerak dari ibu kota, bukan garis lurus. Jalur laut da
 - **Pengaman:** janji emas per giliran paling banyak 25% pendapatan, tanda tangan saja tidak bisa dijual mahal, perjanjian yang baru dibatalkan tidak bisa langsung ditandatangani lagi, dan ibu kota tidak bisa dijual.
 - Kerajaan jauh enggan menjadi vassal atau sekutu. Kerajaan besar hanya tunduk jika tuannya jauh lebih kuat.
 - **Koalisi:** kerajaan yang menguasai 30 provinsi atau lebih bisa diserang bersama oleh para tetangganya, paling sering sekali tiap 24 giliran.
-- Pernikahan politik belum ada.
+- **Pernikahan politik** adalah butir di meja perundingan. Kedua pihak mendapat +18 hubungan dan +2 Wibawa selama 60 giliran; satu kerajaan paling banyak punya 3 ikatan. Istana menilai lebih rendah lamaran dari kerajaan jauh, lemah, atau berbeda agama. Memerangi besan mengurangi Keandalan 30 dan Wibawa 8.
+- **Klaim takhta:** saat penguasa berganti, besannya mendapat klaim selama 12 giliran. Klaim menambah nilai tuntutan menjadi vassal (+35), dan kota yang direbut lebih tenang (+3 ketertiban selama 10 giliran). AI yang punya klaim lebih berani berperang. Ming dan Portugis tidak ikut pernikahan politik.
 - Sikap setiap faksi terhadap pemain terlihat sebagai angka dengan daftar alasan (misalnya “+20 mitra dagang”, “−30 merebut kota kami”), supaya keputusan AI bisa dibaca.
 - **Misi upeti ke Ming:** faksi mana pun bisa mengirim misi upeti ke Ming. Hasilnya bonus dagang besar dengan Tiongkok, tetapi Wibawa sendiri turun. Ming mendapat Wibawa setiap misi yang diterima.
 
@@ -463,8 +481,15 @@ Angka lengkap ada di `game/src/data/siege.js`.
 
 ### Pertempuran laut
 
-- Arah angin memengaruhi kecepatan kapal layar; kapal dayung tidak terpengaruh tetapi cepat lelah.
-- Taktik: menabrak, memanah atau menembak dari jauh, dan merapat untuk pertempuran di atas dek.
+Pertempuran laut memakai simulasi sendiri ([ADR-004](../adr/004-pertempuran-laut.md)) dan bisa dimainkan di 2.5D maupun 3D. Angkanya di `game/src/data/naval.js`.
+
+- **Kapal:** 14 jenis. Tiap budaya punya satu kapal layar dan satu kapal dayung, misalnya jong dan lancaran (Nusantara) atau maengseon dan geomseon (Joseon). Unit tombak dan pedang naik kapal dayung; pemanah, meriam, kavaleri, dan panglima naik kapal layar. Portugis memakai nau dan karavel, keduanya kapal layar. Bangsa stepa menyewa dau dan terrada.
+- **Angin:** kapal layar melaju 1,5 kali lebih cepat dengan angin dari belakang dan melambat saat melawan angin. Kapal dayung tidak terpengaruh, tetapi pendayungnya lelah. Panah yang terbang searah angin lebih sering kena daripada yang melawan angin. Arah angin mengikuti musim, wilayah, dan arah datangnya serangan di peta.
+- **Tiga sikap:** Tembak (Z), Tubruk (X), dan Naik kapal (C). Tubrukan paling kuat ke lambung samping. Saat naik kapal, geladak yang lebih tinggi untung, dan pasukan di atasnya bertempur dengan rumus jarak dekat yang sama seperti di darat.
+- **Meriam kapal** zaman ini kecil: tiap kapal membawa mesiu untuk 8 salvo, dan pelurunya merobek layar serta menggerus lambung, bukan menenggelamkan sekali tembak. Setelah mesiu habis, kapal kembali mengandalkan panah dan geladak.
+- **Panah api** membakar layar dan geladak, tetapi membunuh lebih sedikit orang dan lemah saat hujan.
+- **Akhir laga:** kapal bisa tenggelam, direbut, atau lari. Kapal rampasan memberi emas, dan sebagian awak kapal karam selamat.
+- **Hasil otomatis** menjalankan simulasi yang sama dengan AI di kedua pihak, jadi tidak ada rumus terpisah.
 
 ### Penyelesaian otomatis
 
@@ -472,7 +497,7 @@ Pertempuran bisa diselesaikan otomatis. Hasil dihitung dari kekuatan unit (biaya
 
 ## Roster unit
 
-Unit dikelompokkan ke 8 kelompok budaya. Setiap kelompok punya 12–16 unit darat dan 4–6 kapal, terbagi ke tiga tingkat: milisi, reguler, dan elite. Faksi dalam satu kelompok berbagi sebagian besar unit, ditambah 2–3 unit khusus faksi.
+Unit dikelompokkan ke 8 kelompok budaya Asia, ditambah Portugis sebagai kelompok kesembilan yang datang tahun 1511. Setiap kelompok Asia punya 12–16 unit darat dan 2 jenis kapal. Unitnya terbagi ke tiga tingkat: milisi, reguler, dan elite. Faksi dalam satu kelompok berbagi sebagian besar unit, ditambah 2–3 unit khusus faksi.
 
 | Kelompok budaya | Faksi | Inti pasukan | Unit khas | Kelemahan |
 | --- | --- | --- | --- | --- |
@@ -483,7 +508,8 @@ Unit dikelompokkan ke 8 kelompok budaya. Setiap kelompok punya 12–16 unit dara
 | Jepang | Ashikaga, klan-klan | Ashigaru tombak dan pemanah | Samurai pedang, samurai pemanah berkuda, senapan teppo (setelah 1543) | Jumlah pasukan kecil, upkeep mahal |
 | India Selatan & Dekkan | Vijayanagara, Bahmani | Infanteri pedang dan perisai, pemanah | Gajah berzirah, kavaleri bayaran Persia dan Arab | Kuda harus diimpor |
 | Persia–Turkik | Timuriyah, Mughal | Kavaleri berat dan pemanah berkuda | Ahli pengepungan, meriam dan senapan Mughal | Infanteri lemah; armada nyaris tidak ada |
-| Stepa | Mongol Utara, Oirat | Pemanah berkuda ringan | Kavaleri bangsawan berat, pengintai stepa | Tidak bisa mengepung kota dengan baik; tanpa kapal |
+| Stepa | Mongol Utara, Oirat | Pemanah berkuda ringan | Kavaleri bangsawan berat, pengintai stepa | Tidak bisa mengepung kota dengan baik; hanya kapal sewaan |
+| Portugis | Portugis (Estado da Índia) | Pikeman, rodeleiro, dan espingardeiro | Fidalgo berzirah pelat, meriam falcão, nau dan karavel | Hanya mengincar pelabuhan; bala bantuan sedikit dan jauh; tidak bisa dimainkan di kampanye |
 
 ### Prinsip keseimbangan
 
@@ -492,9 +518,45 @@ Unit dikelompokkan ke 8 kelompok budaya. Setiap kelompok punya 12–16 unit dara
 - Angka statistik disimpan di file data, bukan di kode, supaya penyeimbangan bisa diubah tanpa membangun ulang game.
 - Nama unit memakai istilah asli dengan keterangan bahasa Indonesia dan Inggris di tooltip.
 
+### Ukuran kesehatan kampanye
+
+Semua kerajaan dijalankan AI. "Sebelum" adalah versi Wave 3, "Sesudah" versi Wave 4 (2026-12-25). Dengan 16 benih, selisih di bawah sekitar 20 poin persen belum tentu nyata.
+
+| 16 benih, 300 giliran, peta 3D | Sebelum | Sesudah |
+| --- | --- | --- |
+| Ayutthaya bertahan, giliran 100 | 38% | 69% |
+| Ayutthaya bertahan, giliran 200 | 38% | 44% |
+| Ming bertahan, giliran 100 | 88% | 100% |
+| Ming bertahan, giliran 200 | 44% | 100% |
+| Majapahit bertahan, giliran 100 | 100% | 100% |
+| Majapahit bertahan, giliran 200 | 69% | 100% |
+| Kerajaan hidup, giliran 100 | 17.4 | 36.4 |
+| Kerajaan hidup, giliran 200 | 9.8 | 32.8 |
+| Kerajaan hidup, giliran 300 | 7.4 | 29.6 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 100 | 39 / 65 | 34 / 50 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 200 | 64 / 93 | 39 / 57 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 300 | 77 / 113 | 42 / 61 |
+| Perang per kampanye | 197 | 226 |
+| Pertempuran darat per kampanye | 1943 | 924 |
+| Pertempuran laut per kampanye | 6 | 30 |
+| Blokade per kampanye | 89 | 125 |
+| Malaka bertahan, giliran 100 | 19% | 44% |
+| Đại Việt bertahan, giliran 100 | 25% | 25% |
+| Ava bertahan, giliran 100 | 31% | 69% |
+| Joseon bertahan, giliran 100 | 63% | 69% |
+| Vijayanagara bertahan, giliran 100 | 69% | 88% |
+| Timuriyah bertahan, giliran 100 | 88% | 100% |
+| Ashikaga bertahan, giliran 100 | 81% | 100% |
+| Bahmani bertahan, giliran 100 | 31% | 63% |
+| Mongol Utara bertahan, giliran 100 | 13% | 25% |
+
+- Ming menjadi kerajaan terbesar di 11 dari 16 kampanye, rata-rata dengan kurang dari sepertiga peta.
+- Pertempuran darat berkurang karena kerajaan yang kalah menjadi vassal, bukan dikejar sampai kota terakhir. Jumlah perang justru naik.
+- Masih lemah: Đại Việt, Malaka, dan Mongol Utara, ketiganya bertetangga dengan kekuatan besar.
+
 ### Pasukan khas wilayah
 
-Peta dibagi menjadi 41 wilayah rekrutmen, mengikuti sistem Rome 2. Setiap wilayah punya 1–2 prajurit khas, total 74 unit, sehingga roster lengkap berisi 158 unit (84 unit inti budaya dan 74 unit khas wilayah).
+Peta dibagi menjadi 41 wilayah rekrutmen, mengikuti sistem Rome 2. Setiap wilayah punya 1–2 prajurit khas, total 74 unit, sehingga roster lengkap berisi 166 unit (84 unit inti budaya, 74 unit khas wilayah, dan 8 unit Portugis).
 
 - Siapa pun yang menguasai provinsi di wilayah itu bisa merekrut prajurit khasnya, termasuk kerajaan penakluk. Contohnya, Majapahit yang merebut Palembang dapat merekrut Pendekar Silek Minang dan Gajah Sumatra.
 - Unit khas tidak membutuhkan sumber daya strategis, tetapi tetap membutuhkan bangunan dan teknologi yang sesuai.
@@ -516,7 +578,7 @@ Karakter adalah tokoh yang menua, mendapat sifat, dan bisa berkhianat. Tokoh sej
 
 ### Tokoh sejarah
 
-Setiap kerajaan memiliki tokoh sejarah nyata: 164 tokoh untuk 27 kerajaan, terdiri dari 125 raja, 31 panglima, dan 14 penasihat (beberapa tokoh memegang lebih dari satu peran). Contohnya Wikramawardhana, Suhita, dan Raden Gajah (Majapahit); Yongle, Zheng He, dan Zhang Fu (Ming); Sejong (Joseon); Shah Rukh dan Ulugh Beg (Timuriyah); Lê Lợi (Đại Việt); Deva Raya II (Vijayanagara); serta Mahmud Gawan (Bahmani).
+Setiap kerajaan memiliki tokoh sejarah nyata: 167 tokoh untuk 28 kerajaan, terdiri dari 127 raja, 32 panglima, dan 14 penasihat (beberapa tokoh memegang lebih dari satu peran). Contohnya Wikramawardhana, Suhita, dan Raden Gajah (Majapahit); Yongle, Zheng He, dan Zhang Fu (Ming); Sejong (Joseon); Shah Rukh dan Ulugh Beg (Timuriyah); Lê Lợi (Đại Việt); Deva Raya II (Vijayanagara); serta Mahmud Gawan (Bahmani).
 
 - Raja naik takhta dan mangkat sesuai tahun sejarahnya. Jika raja historis sudah wafat atau kerajaannya runtuh, suksesi berpindah ke tokoh berikutnya.
 - Panglima muncul di istana pada tahun sejarahnya, lalu memimpin pasukan dengan bakatnya sendiri. Panglima bisa gugur dalam pertempuran dan tidak kembali.
@@ -547,7 +609,7 @@ Setiap kerajaan memiliki tokoh sejarah nyata: 164 tokoh untuk 27 kerajaan, terdi
 ### Penguasa & suksesi
 
 - Penguasa punya keluarga dengan pewaris. Aturan suksesi berbeda per budaya: anak tertua, pilihan dewan bangsawan, atau suksesi terbuka ala stepa yang rawan perang saudara.
-- Pernikahan politik dengan faksi lain memperkuat hubungan dan bisa memberi klaim atas takhta mereka.
+- Pernikahan politik dengan faksi lain memperkuat hubungan, dan pergantian penguasa memberi klaim atas takhta mereka. Aturannya ada di bagian diplomasi.
 
 ### Jenderal
 
@@ -584,7 +646,8 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - **Kepribadian faksi:** ekspansionis, pedagang, bertahan, atau oportunis. Contoh: Malaka condong pedagang, Timuriyah ekspansionis.
 - AI diplomasi memakai daftar alasan sikap yang sama dengan yang dilihat pemain, jadi keputusannya bisa dipahami.
 - AI kaya yang sudah tidak punya proyek menurunkan pajak, lalu membelanjakan emas di atas kira-kira dua giliran pendapatan untuk monumen dan perayaan (Wibawa +0,5).
-- AI menghormati Sistem Mandala: AI kerajaan besar lebih suka menjadikan kota jauh sebagai vassal.
+- **AI menghormati Sistem Mandala.** Kota di lingkar luar menambah korupsi dan menurunkan ketertiban, jadi pasukan AI hanya sesekali mengejarnya, dan AI jarang memulai perang melawan kerajaan yang seluruhnya berada di lingkar itu. Tanah miskin milik bangsa lain juga kurang menarik. Angkanya `AI_REACH` di `game/src/data/diplomacy.js`.
+- **Tunduk daripada lenyap.** Kerajaan AI yang kalah jauh menawarkan diri menjadi vassal bila syaratnya bisa ia terima, dengan Deal Value yang sama seperti saat pemain memintanya. Biasanya setelah empat giliran perang. Syaratnya lebih longgar, dan bisa seketika, bila tersisa 2 provinsi atau ibu kotanya baru jatuh; juga setelah empat giliran melawan pihak yang enam kali lebih kuat. Vassalnya ikut berpindah ke penguasa baru. Tawaran yang sama bisa datang kepada pemain.
 
 ### AI pertempuran
 
@@ -712,7 +775,7 @@ Musik, suara, dan penulisan event bisa dialihdayakan per paket.
 ### Setelah rilis 1.0
 
 - Multiplayer pertempuran dan kampanye dua pemain.
-- Pertempuran laut real-time yang lebih lengkap.
+- Pertempuran laut lanjutan: armada yang direkrut terpisah, galangan, dan perang laut di kampanye 2.5D.
 - Alat modding: editor peta provinsi dan editor unit.
 - Paket kawasan tambahan, misalnya Asia Barat atau Filipina dan Ryukyu.
 
@@ -735,7 +798,7 @@ Risiko terbesar adalah cakupan: game seperti ini biasanya dibuat tim besar selam
 ### Keputusan terbuka
 
 - [ ] Engine untuk rilis luas: lanjut dengan HTML5 + launcher Go seperti prototipe, atau pindah ke Godot 4. Usulannya ada di [ADR-001](../adr/001-engine-choice.md).
-- [ ] Event kedatangan Portugis: aktif secara default, opsional, atau dihapus agar murni Asia.
+- [x] Event kedatangan Portugis: opsional di pengaturan kampanye baru, aktif secara bawaan (2026-12-25).
 - [ ] Tahun akhir kampanye: 1555 atau diperpanjang sampai 1600.
 - [ ] Waktu pengerjaan multiplayer: saat rilis atau setelah rilis.
 - [ ] Nama final game: MANDALA atau alternatif lain.

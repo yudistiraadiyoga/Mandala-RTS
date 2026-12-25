@@ -1,7 +1,7 @@
 //! Panggung sebagai sumber gambar untuk `RenderBuf`.
 
 use super::{Act, Theatre};
-use crate::battle_sim::sunk;
+use crate::combat::pose::sunk;
 use crate::math::{angle_diff, cos, sin};
 use crate::render_buf::{Cast, Place};
 

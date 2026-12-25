@@ -14,10 +14,10 @@ mod fly;
 mod ground;
 pub mod missiles;
 
-use crate::battle_sim::{Clip, DT, FALL_HIT, FALL_TICKS, Face, LAST, RUN_STRIDE, STRIDE};
 use crate::combat::duel::{Duel, NONE, State};
 use crate::combat::events::{Event, Events, Kind};
-use crate::combat::fight::flair;
+use crate::combat::pose::flair;
+use crate::combat::pose::{Clip, DT, FALL_HIT, FALL_TICKS, Face, LAST, RUN_STRIDE, STRIDE};
 use crate::grid::Grid;
 use crate::math::{angle_diff, atan2, cos, sin, turn_toward};
 use crate::render_buf::KindSize;

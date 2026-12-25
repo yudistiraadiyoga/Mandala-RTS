@@ -4,6 +4,7 @@
 import { MAP } from '../data/map.js';
 import { MOVE, ZOC, SIGHT, NODES, NODE_KINDS, RAID } from '../data/geo.js';
 import { BUILDINGS, RESOURCES, TERRAIN } from '../data/buildings.js';
+import { FLEET } from '../data/naval.js';
 import { FACTIONS } from '../data/factions.js';
 import { UNITS } from '../data/units.js';
 import { PROV, PROV_IDS } from './world.js';
@@ -19,6 +20,8 @@ export const hasEngine = () => !!engine;
 const { lonMin, lonMax, latMin, latMax } = MAP.lonlat, merc = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360));
 // Bujur dan lintang ke satuan peta, proyeksi yang sama dengan tools/genmap.mjs.
 export const project = ([lon, lat]) => [(lon - lonMin) / (lonMax - lonMin) * MAP.w, (merc(latMax) - merc(lat)) / (merc(latMax) - merc(latMin)) * MAP.h];
+
+export const lonlat = (x, y) => [lonMin + x / MAP.w * (lonMax - lonMin), Math.atan(Math.sinh(merc(latMax) - y / MAP.h * (merc(latMax) - merc(latMin)))) * 180 / Math.PI];
 
 // ---------- tempat ----------
 const IDX = Object.fromEntries(MAP.provinces.map((p, i) => [p.id, i])), AT = MAP.provinces;
@@ -60,7 +63,7 @@ export function encamp(s, a, pid) {
 }
 // Simpanan dibuka: beri tempat kepada yang belum punya, atau kembali ke aturan per provinsi bila mesin 3D tidak ada.
 export function ready(s, on = true) {
-  if (!on) { s.geo = false; return; }
+  if (!on) { leave(s); return; }
   s.geo = true; for (const u of [...Object.values(s.armies), ...Object.values(s.agents || {})]) if (!Number.isFinite(u.x)) settle(s, u, u.prov);
 }
 export function leave(s) { s.geo = false; for (const u of [...Object.values(s.armies), ...Object.values(s.agents || {})]) { delete u.x; delete u.y; delete u.at; delete u.sea; delete u.goal; } R.touch(s); }
@@ -68,9 +71,9 @@ export function leave(s) { s.geo = false; for (const u of [...Object.values(s.ar
 // ---------- gerak ----------
 const gates = (s, f) => R.cached(s, 'gate:' + f, () => Uint8Array.from(AT, p => { if (p.wild) return 0; const o = s.provinces[p.id].owner; return o === f || R.canPass(s, f, o) ? 1 : R.atWar(s, f, o) ? 2 : 0; }));
 const roads = s => R.cached(s, 'roads', () => Float32Array.from(AT, p => p.wild ? 1 : MOVE.road[Math.min(3, s.provinces[p.id].buildings.jalan || 0)]));
-// Cincin penjagaan yang menahan f: pasukan musuh di darat dan kota musuh yang bergarnisun. Dipakai mesin gerak dan digambar di peta.
+// Cincin penjagaan yang menahan f: pasukan musuh di darat, armadanya di laut (hanya menahan kapal), dan kota musuh yang bergarnisun. Dipakai mesin gerak dan digambar di peta.
 export const zones = (s, f) => R.cached(s, 'zoc:' + f, () => {
-  const out = []; for (const a of Object.values(s.armies)) if (!a.sea && R.atWar(s, f, a.faction)) out.push({ x: a.x, y: a.y, r: ZOC.army, army: a.id, faction: a.faction });
+  const out = []; for (const a of Object.values(s.armies)) if (R.atWar(s, f, a.faction)) out.push({ x: a.x, y: a.y, r: a.sea ? FLEET.zoc : ZOC.army, sea: !!a.sea, army: a.id, faction: a.faction });
   for (const p of PROV_IDS) { const o = s.provinces[p].owner; if (R.atWar(s, f, o) && R.garrisonUnits(s, p).length) out.push({ x: PROV[p].ax, y: PROV[p].ay, r: ZOC.city, city: p, faction: o }); }
   return out;
 });
@@ -78,7 +81,7 @@ export function explore(s, u, budget, agent = false, until = NO_ZONES) {
   const f = u.faction, cul = FACTIONS[f]?.culture, horse = agent ? 0 : u.units.filter(x => UNITS[x.t]?.mount === 'horse').length / Math.max(1, u.units.length);
   const flags = (s.turn % 2 ? 1 : 0) | (agent ? 2 : 0) | (R.fmod(f, 'steppeStride') && horse >= 0.6 ? 4 : 0) | (MOVE.mudProof.includes(cul) ? 8 : 0) | (MOVE.snowProof.includes(cul) ? 16 : 0);
   const sea = agent ? 1 : 3 / (1 + R.seaRange(s, f, u.prov, u)) * (f !== 'rebels' && R.hasTech(s, f, 'armada') ? MOVE.armada : 1);
-  engine.explore(u.x, u.y, budget, sea, flags, gates(s, f), roads(s), agent ? NO_ZONES : R.cached(s, 'zocf:' + f, () => Float32Array.from(zones(s, f).flatMap(z => [z.x, z.y, z.r]))), until);
+  engine.explore(u.x, u.y, budget, sea, flags, gates(s, f), roads(s), agent ? NO_ZONES : R.cached(s, 'zocf:' + f, () => Float32Array.from(zones(s, f).flatMap(z => [z.x, z.y, z.r, z.sea ? 1 : 0]))), until);
 }
 const NO_ZONES = new Float32Array();
 const shutIn = (s, a) => { const sg = a.at && R.siegeOf(s, a.at); return sg && sg.by !== a.faction && R.atWar(s, a.faction, sg.by); };
@@ -92,7 +95,7 @@ export function survey(s, a) {
     if (p !== a.at) { const c = engine.cost_at(PROV[p].ax, PROV[p].ay); if (c >= 0) out.cities[p] = { left: (ap - c) / AP, cost: c, steps: 1 + c / AP, path: [a.prov, p], route: [a.prov, p], sea: false, hostile: o !== f && !R.canPass(s, f, o) }; }
     if (foe) for (const n of nodesOf(s, p)) if (!n.left) { const c = engine.cost_at(n.x, n.y); if (c >= 0) out.nodes.push({ ...n, pid: p, cost: c }); }
   }
-  for (const e of Object.values(s.armies)) if (!e.sea && !e.at && R.atWar(s, f, e.faction) && armySeen(s, f, e)) { const c = engine.cost_at(e.x, e.y); if (c >= 0) out.foes.push({ army: e, cost: c }); }
+  for (const e of Object.values(s.armies)) if (!e.at && R.atWar(s, f, e.faction) && armySeen(s, f, e)) { const c = engine.cost_at(e.x, e.y); if (c >= 0) out.foes.push({ army: e, cost: c }); }
   return out;
 }
 // Berjalan menuju tujuan sejauh AP cukup. contact: sudah berhadapan dengan sasaran yang harus dilawan atau direbut.
@@ -109,9 +112,9 @@ export function advance(s, a, goal, agent = false) {
   for (let i = 0; i < t.length; i += 3) {
     if (t[i + 2] > ap) break;
     path.push([t[i], t[i + 1]]); cost = t[i + 2];
-    if (fight && !engine.at_sea(t[i], t[i + 1]) && Math.hypot(t[i] - to.x, t[i + 1] - to.y) <= stop) { contact = true; break; }
+    if (fight && engine.at_sea(t[i], t[i + 1]) === !!foe?.sea && Math.hypot(t[i] - to.x, t[i + 1] - to.y) <= stop) { contact = true; break; }
   }
-  const done = contact || path.length * 3 === t.length, end = path[path.length - 1];
+  if (foe?.sea) a.cameFrom = path[Math.max(0, path.length - 12)] || null; const done = contact || path.length * 3 === t.length, end = path[path.length - 1];
   if (path.length > 1) { place(s, a, ...end); a.moves = Math.round((a.moves - cost / AP) * 100) / 100; if (a.moves < 0.01) a.moves = 0; }
   if (contact) a.at = null; // di depan kota, belum di dalamnya
   if (done && goal.city && !fight) { contact = !agent; if (agent) settle(s, a, goal.city); }
@@ -129,10 +132,11 @@ export function marchOn(s, f, march) {
 const closeTo = (s, a, g) => gap(a, s.armies[g.foe]) < ZOC.army + 60;
 // Yang kalah mundur menjauhi musuh, lebih suka ke tanah sendiri. Tanpa jalan keluar, pasukan menyerah (null).
 export function retreat(s, a) {
-  const f = a.faction, foes = Object.values(s.armies).filter(e => !e.sea && R.atWar(s, f, e.faction) && gap(a, e) < 90), was = { x: a.x, y: a.y };
-  explore(s, a, 110); let best = null, top = -Infinity;
-  for (const [dx, dy] of RING) for (const r of [ZOC.retreat, 23, 13]) {
-    const x = a.x + dx * r, y = a.y + dy * r; if (!(engine.cost_at(x, y) > 0) || engine.at_sea(x, y)) continue;
+  const f = a.faction, foes = Object.values(s.armies).filter(e => !e.sea === !a.sea && R.atWar(s, f, e.faction) && gap(a, e) < 90), was = { x: a.x, y: a.y };
+  explore(s, a, 110); let best = null, top = -Infinity; const sea = !!a.sea;
+  for (const [dx, dy] of RING) for (const r of [sea ? FLEET.retreat : ZOC.retreat, 23, 13]) {
+    const x = a.x + dx * r, y = a.y + dy * r; if (!(engine.cost_at(x, y) > 0) || engine.at_sea(x, y) !== sea) continue;
+    if (sea) { const v = Math.min(60, ...foes.map(e => Math.hypot(e.x - x, e.y - y))) + r * 0.2; if (v > top) { top = v; best = [x, y]; } continue; }
     const o = s.provinces[AT[engine.province_at(x, y)]?.id]?.owner; if (!o) continue;
     const v = Math.min(45, ...foes.map(e => Math.hypot(e.x - x, e.y - y))) + (o === f ? 14 : R.friendly(s, f, o) ? 7 : 0) + r * 0.2; if (v > top) { top = v; best = [x, y]; }
   }
@@ -166,6 +170,18 @@ export function armySeen(s, f, a) {
 }
 
 // ---------- bangunan di luar kota ----------
+// Armada musuh yang menutup pelabuhan pid dari laut, atau null. Armada kawan yang ada di perairan yang sama membukanya lagi.
+const fleets = s => R.cached(s, 'fleets', () => Object.values(s.armies).filter(a => a.sea));
+export function portClosed(s, pid) {
+  if (!s.geo || !engine) return null; const L0 = fleets(s); if (!L0.length || !PROV[pid].coastal) return null; const [x, y] = siteXY(pid, 'pelabuhan') || [PROV[pid].ax, PROV[pid].ay], o = s.provinces[pid].owner, near = L0.filter(a => Math.hypot(a.x - x, a.y - y) <= FLEET.blockade);
+  return near.some(a => R.friendly(s, a.faction, o)) ? null : near.find(a => R.atWar(s, a.faction, o)) || null;
+}
+// Titik laut di depan pelabuhan pid yang terjangkau giliran ini, untuk memblokade. Dipanggil sesudah survey() pasukan yang sama.
+export function offshore(s, pid) {
+  const at = PROV[pid].coastal && siteXY(pid, 'pelabuhan'); if (!at) return null; let best = null, low = Infinity;
+  for (const [dx, dy] of RING) for (const r of [FLEET.blockade * 0.4, FLEET.blockade * 0.75]) { const x = at[0] + dx * r, y = at[1] + dy * r, c = engine.passable(x, y) && engine.at_sea(x, y) ? engine.cost_at(x, y) : -1; if (c >= 0 && c < low) { low = c; best = { x, y, cost: c }; } }
+  return best;
+}
 const siteXY = (pid, kind) => { const v = (engine.siteList ??= engine.sites()), i = (IDX[pid] * NODE_KINDS.length + NODE_KINDS.indexOf(kind)) * 2; return Number.isNaN(v[i]) ? null : [v[i], v[i + 1]]; };
 export const idleNode = (s, pid, kind) => !!s.geo && (s.provinces[pid].raid?.[kind]?.left || 0) > 0;
 export const raidedNodes = (s, pid) => s.geo && s.provinces[pid].raid ? Object.values(s.provinces[pid].raid).filter(r => r.left > 0).length : 0;

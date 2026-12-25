@@ -17,7 +17,7 @@ const SFX_NAMES = Object.keys(TRIM);
 const MIN_GAP = { ui_hover: 0.05, clash0: 0.05, clash1: 0.05, clash2: 0.05, clash3: 0.05, hit0: 0.04, hit1: 0.04, hit2: 0.04, arrows: 0.12, arrow_hits: 0.1, guns: 0.15, cannon: 0.1, select: 0.08 };
 
 // Music for each culture region.
-export const REGION_MUSIC = { nusantara: 'nusantara', tenggara: 'tenggara', tiongkok: 'timur', korea: 'timur', jepang: 'timur', india: 'selatan', persia: 'selatan', stepa: 'stepa' };
+export const REGION_MUSIC = { nusantara: 'nusantara', tenggara: 'tenggara', tiongkok: 'timur', korea: 'timur', jepang: 'timur', india: 'selatan', persia: 'selatan', stepa: 'stepa', portugal: 'selatan' };
 
 class AudioEngine {
   constructor() {

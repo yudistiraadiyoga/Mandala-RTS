@@ -36,7 +36,7 @@ export class Woods extends THREE.Mesh {
     }));
     this.film = film; this.at = at; this.look = look; this.room = room; this.n = 0; this.frustumCulled = false; this.matrixAutoUpdate = false; this.facing = new THREE.Vector3(); this.cell = new Map(kinds.map(({ shape, hue }, i) => [shape + hue, i * TURNS]));
     // Studio foto: semua pohon berjajar di bidang gambar.
-    this.kinds = kinds; this.studio = new THREE.Scene(); this.models = new Stock(pieces, { ...uniforms, lihat: { value: new THREE.Vector4() } }, { trees: true, shadow: false }); this.studio.add(this.models);
+    this.kinds = kinds; this.studio = new THREE.Scene(); this.models = new Stock(pieces, { ...uniforms, lihat: { value: new THREE.Vector4(0, 0, 0, 0) } }, { trees: true, shadow: false }); this.studio.add(this.models);
     const w = COLS * WIDE / 2, h = rows * WIDE / 2; this.rows = rows; this.lens = new THREE.OrthographicCamera(-w, w, h, -h, 1, 400);
   }
   begin() { this.n = 0; }

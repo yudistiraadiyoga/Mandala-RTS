@@ -7,6 +7,7 @@ import { upgradeGenerals } from './core/generals.js';
 import { CampaignUI } from './ui/campaign.js';
 import { MainMenu, helpContent } from './ui/menu.js';
 import { BattleView } from './battle/view.js';
+import { NavalView } from './battle/naval-view.js';
 import { modal, setModalLayer, alertBox, toast } from './ui/modal.js';
 import { loadGame, saveGame, heartbeat } from './storage.js';
 import { FACTIONS } from './data/factions.js';
@@ -56,8 +57,8 @@ class App {
     const s = this.campaign.state, engine = await this.engine3d(to3d); if (to3d && !engine) return; setMapChoice(to3d ? '3d' : '2.5d'); if (engine) ready(s); else leave(s);
     this.clear(); this.campaign = new CampaignUI(this.root, s, this, engine);
   }
-  async newCampaign(faction, difficulty, map = mapChoice()) {
-    const engine = await this.engine3d(map === '3d'), s = newGame(faction, { difficulty, geo: !!engine });
+  async newCampaign(faction, difficulty, map = mapChoice(), options = {}) {
+    const engine = await this.engine3d(map === '3d'), s = newGame(faction, { difficulty, geo: !!engine, ...options });
     updateFigures(s, true);
     runEvents(s);
     this.clear();
@@ -84,7 +85,7 @@ class App {
       const camp = this.campaign?.wrap;
       if (camp) camp.style.display = 'none';
       const host = el('div', { class: 'battle-host' }); this.root.append(host);
-      const view = new (kit?.View || BattleView)(host, setup, {
+      const view = new (setup.naval ? NavalView : kit?.View || BattleView)(host, setup, {
         title: setup.title, settings: () => openSettings({ inBattle: true }),
         confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), buttons: [{ text: T("Batal"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
         onEnd: async (res, info) => {
@@ -107,7 +108,7 @@ class App {
     const kit = await openBattle3D(setup); this.menu?.destroy(); this.menu = null;
     const host = el('div', { class: 'battle-host' }); this.root.append(host);
     await new Promise(resolve => {
-      const view = new (kit?.View || BattleView)(host, setup, {
+      const view = new (setup.naval ? NavalView : kit?.View || BattleView)(host, setup, {
         title: setup.title, settings: () => openSettings({ inBattle: true }),
         confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), buttons: [{ text: T("Batal"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
         onEnd: async (res, info) => {

@@ -489,6 +489,59 @@ def persia_3(m, lod, S):
     tepi_rok(m, lod, S, (SILK, (.92, .70, .30), 0), .034)
 
 
+# ---------- Portugis ----------
+def kerah_kemeja(m, S):
+    rings(m, [(1.466, .080, .074, -.010), (1.496, .068, .066, -.010), (1.512, .072, .070, -.009)], 16, 'chest', layer=CLOTH, color=WHITE)
+
+
+def portugal_1(m, lod, S):
+    if lod == 0:  # rompi pelaut bertali di depan, kemeja linen di bawahnya
+        kerah_kemeja(m, S)
+        tegak(m, lod, S, 0, 1.02, 1.42, .030, (CLOTH, WHITE, 0), .012)
+        for y in (1.08, 1.16, 1.24, 1.32, 1.39):
+            a = .16
+            rope(m, [titik(S, y, -a, .018), titik(S, y + .035, a, .018)], .0035, 'chest', 3, layer=LEATHER, color=(.30, .18, .11))
+        kantong(m, S, -1.25)
+        belati(m, lod, S, .8, .5, (LEATHER, (.24, .14, .09), 0), (WOOD, (.44, .27, .16), 0), .24)
+        for k in 'LR':
+            limb(m, k, LENGAN, [(1.84, .040, .044), (1.90, .045, .049), (1.97, .041, .045)], 9, uv_scale=(4, .5), layer=CLOTH, color=WHITE)
+
+
+def dada_baja(m, lod, S, lis):
+    """Rusuk tengah, lis berpaku, dan kerah baja pada pelat dada Eropa."""
+    if lod:
+        return
+    kerah_kemeja(m, S)
+    m.tube([titik(S, y, 0, .003) for y in (1.03, 1.12, 1.22, 1.31, 1.37)], [(.004, .003), (.010, .010), (.014, .016), (.011, .011), (.004, .003)], 6, bones='chest', layer=IRON, color=STEEL, axes=AX)
+    rings(m, [(1.405, .158, .104, -.003), (1.432, .128, .096, -.006), (1.484, .077, .074, -.010)], 16, 'chest', layer=IRON, color=STEEL, uv_scale=(6, 1))
+    for y in (1.020, 1.372):
+        lingkar(m, lod, S, y - .008, y + .008, lis, .006)
+    for a in (-.75, -.45, .45, .75):
+        kancing(m, S, a, (1.045, 1.345), .007, (IRON, IRONC), .008)
+
+
+def portugal_2(m, lod, S):
+    dada_baja(m, lod, S, (LEATHER, (.32, .18, .11), 0))
+    if lod == 0:
+        for k in 'LR':  # lengan jubah bergelembung dengan belahan
+            limb(m, k, LENGAN, [(.10, .066, .070), (.30, .082, .086), (.52, .078, .082), (.68, .060, .064)], 11, uv_scale=(5, 2), **isi(S['baju']))
+        kantong(m, S, -1.35)
+        belati(m, lod, S, .85, .5, (LEATHER, (.24, .14, .09), 0), (IRON, IRONC, 0), .28)
+    ujung_sabuk(m, lod, S, .55, .24, .050, (CLOTH, (1, .96, .92), .95), dua=False)
+
+
+def portugal_3(m, lod, S):
+    dada_baja(m, lod, S, EMAS)
+    if lod == 0:
+        for k in 'LR':  # siku dan lutut baja
+            limb(m, k, LENGAN, [(.92, .056, .060), (1.00, .066, .072), (1.10, .056, .060)], 8, uv_scale=(3, .6), **isi(BAJA))
+            cincin(m, k, lod, .30, .86, (.070, .074), (.060, .064), 1, BAJA)
+        lutut(m, lod)
+        belati(m, lod, S, .85, .5, (LEATHER, (.24, .14, .09), 0), EMAS, .30)
+    tali_dada(m, lod, S, .95, 1.40, -.95, 1.05, .034, (SILK, (1, .95, .90), 1.)) if lod < 2 else None  # selempang warna kerajaan
+    ujung_sabuk(m, lod, S, -.85, .26, .054, (SILK, (1, .95, .90), .95), EMAS)
+
+
 # ---------- stepa ----------
 def stepa_1(m, lod, S):
     lis = (CLOTH, (.40, .16, .10), .25)
@@ -572,4 +625,4 @@ def pesisir(m, lod, S):
     tepi_rok(m, lod, S, emas, .040)
 
 
-HIAS = {f.__name__: f for f in (tenggara_1, tenggara_2, tenggara_3, tiongkok_1, tiongkok_2, tiongkok_3, korea_1, korea_2, korea_3, india_1, india_2, india_3, persia_1, persia_2, persia_3, stepa_1, stepa_2, stepa_3, dayak, pesisir)}
+HIAS = {f.__name__: f for f in (tenggara_1, tenggara_2, tenggara_3, tiongkok_1, tiongkok_2, tiongkok_3, korea_1, korea_2, korea_3, india_1, india_2, india_3, persia_1, persia_2, persia_3, portugal_1, portugal_2, portugal_3, stepa_1, stepa_2, stepa_3, dayak, pesisir)}

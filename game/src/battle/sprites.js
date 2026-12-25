@@ -10,7 +10,7 @@ export const DIRS = 16;
 export const FRAMES = 10; // 0 idle · 1–4 walk or gallop · 5–6 strike · 7 guard/aim · 8 falling · 9 fallen
 const TAU = Math.PI * 2;
 const OUT = '#1e1713', GOLD = '#e2b64e', DGOLD = '#a67c2a', METAL = '#c3c8cf', IRON = '#767b84', WOOD = '#6a4626', LEATHER = '#7a4f2c', HAIR = '#1d1613';
-const SKIN = { nusantara: '#b9804f', tenggara: '#bd8755', tiongkok: '#dcb184', korea: '#dfb58a', jepang: '#dfb58a', india: '#a56f45', persia: '#d0a077', stepa: '#cf9d70' };
+const SKIN = { nusantara: '#b9804f', tenggara: '#bd8755', tiongkok: '#dcb184', korea: '#dfb58a', jepang: '#dfb58a', india: '#a56f45', persia: '#d0a077', stepa: '#cf9d70', portugal: '#dba783' };
 
 export function frameOf(sp, s, guard = false) {
   if (s.lunge > 0.25) return s.lunge > 0.65 ? 6 : 5;
@@ -32,7 +32,7 @@ export function lookOf(u, col) {
 // Hand weapon by class, people and troop type.
 function armsOf(d) {
   const id = d.id, cul = d.culture;
-  if (d.cls === 'gen') return cul === 'jepang' ? 'katana' : cul === 'nusantara' ? 'keris' : cul === 'tiongkok' || cul === 'korea' ? 'dao' : 'talwar';
+  if (d.cls === 'gen') return cul === 'portugal' ? 'espada' : cul === 'jepang' ? 'katana' : cul === 'nusantara' ? 'keris' : cul === 'tiongkok' || cul === 'korea' ? 'dao' : 'talwar';
   if (d.cls === 'spear') return /naginata|samuraitombak|biksu/.test(id) ? 'naginata' : 'spear';
   if (d.cls === 'archer') return /sumpit/.test(id) ? 'blowpipe' : /lembing|mlk_tombak/.test(id) ? 'javelin' : cul === 'jepang' ? 'yumi' : 'bow';
   if (d.cls === 'sword') {
@@ -40,7 +40,7 @@ function armsOf(d) {
     if (/sohei/.test(id)) return 'naginata';
     if (/kampilan/.test(id)) return 'kampilan';
     if (/keris|hulubalang|moro|tubarani/.test(id)) return 'keris';
-    return cul === 'jepang' ? 'katana' : cul === 'nusantara' ? 'parang' : cul === 'tiongkok' || cul === 'korea' ? 'dao' : 'talwar';
+    return cul === 'portugal' ? 'espada' : cul === 'jepang' ? 'katana' : cul === 'nusantara' ? 'parang' : cul === 'tiongkok' || cul === 'korea' ? 'dao' : 'talwar';
   }
   return d.cls;
 }
@@ -150,6 +150,7 @@ const WEAR = {
   india: { pants: '#efe6d2', skirt: '#efe6d2', sash: '#e08a24', arm2: '#8a8f97', arm3: '#d2c08a', skirtZ: 1.6 },
   persia: { pants: '#4c3a2c', skirt: '#35606a', sash: '#d9c48a', arm2: '#8b9097', arm3: '#cfd4d8', skirtZ: 1.4 },
   stepa: { pants: '#4a3a28', skirt: '#6a4a2c', sash: '#c8742c', arm2: '#7d5b38', arm3: '#9aa0a6', skirtZ: 1.4 },
+  portugal: { pants: '#55423a', skirt: '#3c2f2b', sash: '#4a2f1e', arm2: '#9096a0', arm3: '#d4d9de', skirtZ: 2.4 },
 };
 
 // Man standing (or sitting) at the current origin: legs, coat, arms, head. up = height of the hips.
@@ -158,7 +159,7 @@ function man(R, L, fr, seated = false) {
   const walk = fr >= 1 && fr <= 4 ? Math.sin((fr - 1) / 4 * TAU) : 0, strike = fr === 5 ? 0.45 : fr === 6 ? 1 : 0, guard = fr === 7;
   const H = 3, S = 6.5; // hips and shoulders
   if (!seated) {
-    const st = strike || guard ? 1.3 : 0, boot = L.cul === 'stepa' || L.cul === 'persia' ? '#3a2618' : L.cul === 'tiongkok' || L.cul === 'korea' ? '#26262a' : L.cul === 'jepang' ? '#e4dcc4' : skin;
+    const st = strike || guard ? 1.3 : 0, boot = L.cul === 'stepa' || L.cul === 'persia' || L.cul === 'portugal' ? '#3a2618' : L.cul === 'tiongkok' || L.cul === 'korea' ? '#26262a' : L.cul === 'jepang' ? '#e4dcc4' : skin;
     for (const [sd, ph] of [[1, 1], [-1, -1]]) { const f = walk * 1.7 * ph + st * ph * -sd * (sd > 0 ? 1 : 1); R.line([0, sd * 0.75, H + 0.4], [f, sd * 0.9, 0.9], 1.25, w.pants); R.line([f, sd * 0.9, 0.8], [f + 0.55, sd * 0.9, 0.35], 0.95, boot); }
   } else for (const sd of [1, -1]) { R.line([0.4, sd * 1.6, H], [1.2, sd * 2.3, 0.6], 1.2, w.pants); R.line([1.2, sd * 2.3, 0.6], [1.9, sd * 2.3, -0.6], 1.0, '#33241a'); }
   // coat: an oval column, wide across the shoulders and narrow from the side
@@ -176,7 +177,8 @@ function man(R, L, fr, seated = false) {
     const a = L.gen ? GOLD : t === 3 ? w.arm3 : w.arm2, k = t === 3 ? 0.78 : 0.62;
     const x0 = top[0] - sw * k, x1 = top[0] + sw * k, y0 = top[1] + 0.35, y1 = mid[1] - 0.2;
     R.flat([[x0, y0], [x1, y0], [mid[0] + mw * k, y1], [mid[0] - mw * k, y1]], dep, a, 0.04, true);
-    if (!(L.cul === 'nusantara' && t === 2)) for (let i = 1; i <= 3; i++) { const y = y0 + (y1 - y0) * i / 4; R.flat([[x0, y - 0.1], [x1, y - 0.1], [x1, y + 0.1], [x0, y + 0.1]], dep, L.cul === 'jepang' ? (t === 3 ? '#e8c46a' : L.col) : 'rgba(0,0,0,0.38)', 0.05, true); }
+    if (L.cul === 'portugal') { const mx = (x0 + x1) / 2, bx = mid[0]; R.flat([[mx - 0.12, y0], [mx + 0.12, y0], [bx + 0.12, y1], [bx - 0.12, y1]], dep, 'rgba(255,255,255,0.7)', 0.05, true); R.flat([[x0, y0], [x0 + 0.35, y0], [mid[0] - mw * k + 0.35, y1], [mid[0] - mw * k, y1]], dep, 'rgba(255,255,255,0.45)', 0.05, true); } // smooth plate with a keel down the middle
+    else if (!(L.cul === 'nusantara' && t === 2)) for (let i = 1; i <= 3; i++) { const y = y0 + (y1 - y0) * i / 4; R.flat([[x0, y - 0.1], [x1, y - 0.1], [x1, y + 0.1], [x0, y + 0.1]], dep, L.cul === 'jepang' ? (t === 3 ? '#e8c46a' : L.col) : 'rgba(0,0,0,0.38)', 0.05, true); }
     else R.flat([[x0, y0], [x0 + 0.7, y0], [mid[0] + mw * 0.7, y1], [mid[0] + mw * 0.3, y1]], dep, w.sash, 0.05, true);
   }
   if (L.monk) R.flat([[top[0] - sw * 0.9, top[1] + 0.2], [top[0] - sw * 0.2, top[1]], [mid[0] + mw * 0.9, mid[1]], [mid[0] + mw * 0.2, mid[1]]], dep, '#f0ead8', 0.05, true);
@@ -205,6 +207,7 @@ function head(R, L, f, r, z, t, skin) {
   if (L.gen) { // gilded helmet and red plume; the shape still follows the culture
     if (cul === 'jepang') { kabuto(R, f, z, '#3a2c20', GOLD, 2.7); return; }
     if (cul === 'nusantara' || cul === 'tenggara') { crown(R, f, z, cul === 'tenggara' ? 4.4 : 3); return; }
+    if (cul === 'portugal') { sallet(R, f, z, '#e8ecef'); R.path([[f - 0.1, 0, z + 1.8], [f - 1.0, 0, z + 3.4], [f - 2.6, 0, z + 2.6], [f - 3.0, 0, z + 0.9]], 1.0, '#f4eee0', 0.14); return; }
     if (cul === 'india' || cul === 'persia') { R.ball([f - 0.05, 0, z + 0.7], 1.75, 1.0, cul === 'india' ? '#f3ead6' : '#eee8da', 0.1); R.cone([f, 0, z + 1.1], 1.15, 2.2, GOLD, 0.15); R.line([f - 0.3, 0, z + 2.4], [f - 1.2, 0, z + 4.6], 0.7, '#c0322a', 0.1); return; }
     R.dome([f, 0, z + 0.35], 1.45, 1.7, GOLD, 0.1); R.line([f, 0, z + 2], [f, 0, z + 3.3], 0.4, DGOLD, 0.12); R.path([[f, 0, z + 3.3], [f - 1.2, 0, z + 3.7], [f - 2.3, 0, z + 2.3]], 0.9, '#c0322a', 0.12); return;
   }
@@ -245,12 +248,18 @@ function head(R, L, f, r, z, t, skin) {
       if (t >= 2) { R.ball([f - 0.3, 0, z - 0.25], 1.5, 1.35, '#6d727a', -0.02); R.cone([f, 0, z + 0.75], 1.4, 2.6, t === 3 ? '#e4e8ec' : METAL, 0.12); R.ball([f, 0, z + 0.7], 1.6, 0.75, '#f0eadb', 0.1); R.line([f, 0, z + 3.2], [f, 0, z + 4.1], 0.3, '#2f8e98', 0.14); }
       else turban(R, f, z, '#f0eadb', '#a3342a');
       break;
+    case 'portugal':
+      if (t === 1) { R.ring([f, 0, z + 0.75], 1.7, '#3a2730', 0.08); R.dome([f - 0.1, 0, z + 0.75], 1.5, 0.8, shade(L.col, -0.45), 0.1); } // round bonnet
+      else if (t === 2) { R.ring([f, 0, z + 0.5], 2.05, '#7d838c', 0.08); R.dome([f, 0, z + 0.6], 1.35, 1.75, METAL, 0.12); } // brimmed war hat
+      else sallet(R, f, z, '#dfe3e7');
+      break;
     case 'stepa':
       if (t >= 3) { R.ball([f - 0.3, 0, z - 0.2], 1.55, 1.35, '#5d4a34', -0.02); R.cone([f, 0, z + 0.5], 1.45, 2.4, METAL, 0.1); R.path([[f, 0, z + 2.8], [f - 0.7, 0, z + 3.5], [f - 1.7, 0, z + 2.4]], 0.7, '#c0322a', 0.12); }
       else { R.cone([f, 0, z + 0.9], 1.2, 1.9, t === 1 ? '#35598c' : '#a3342a', 0.12); R.ball([f, 0, z + 0.65], 1.75, 0.95, '#5f3f22', 0.1); R.ball([f, 0, z + 0.8], 1.3, 0.55, '#8a643a', 0.11, true); } // fur-brimmed hat
       break;
   }
 }
+function sallet(R, f, z, c) { R.poly([[f - 0.8, -1.3, z + 0.3], [f - 0.8, 1.3, z + 0.3], [f - 2.3, 0.9, z - 1.1], [f - 2.3, -0.9, z - 1.1]], shade(c, -0.25), -0.05); R.dome([f, 0, z + 0.3], 1.45, 1.5, c, 0.1); R.line([f + 1.3, 0, z + 0.7], [f - 1.2, 0, z + 1.4], 0.3, '#f8fafb', 0.14, true); } // sallet: smooth bowl drawn out over the neck
 function turban(R, f, z, c, c2) { R.ball([f - 0.05, 0, z + 0.85], 1.75, 1.15, c, 0.1); R.line([f + 0.5, -1.1, z + 0.6], [f + 0.5, 1.0, z + 1.4], 0.3, c2, 0.2, true); R.ball([f, 0, z + 1.85], 0.7, 0.5, c2, 0.12); R.line([f - 1.2, 0.3, z + 0.4], [f - 1.7, 0.4, z - 1.1], 0.6, c, -0.05); }
 function crown(R, f, z, h) { // mahkota / chada: gilded tiers rising to a point
   R.ball([f, 0, z + 0.55], 1.45, 0.75, DGOLD, 0.1); R.cone([f, 0, z + 0.9], 1.25, h, GOLD, 0.14);
@@ -279,6 +288,8 @@ function shieldPlate(R, L, p, na) {
       R.plate(p, na, oval(2.15, 2.15), '#c09a55', '#8a6a34', (g, at) => { g.strokeStyle = '#8a6426'; g.lineWidth = 0.22; for (const r of [0.75, 1.2, 1.65]) { g.beginPath(); oval(r, r, 14).forEach(([t, z], i) => { const q = at(t, z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke(); } dot(g, at(0, 0), 0.95, col); dot(g, at(0, 0), 0.38, '#f4d27a'); }); break;
     case 'dhal': // round steel or hide shield with four bosses
       R.plate(p, na, oval(1.95, 1.95), L.cul === 'persia' ? '#3a7f88' : shade(col, -0.2), '#4a3626', (g, at) => { g.strokeStyle = GOLD; g.lineWidth = 0.32; g.beginPath(); oval(1.6, 1.6, 14).forEach(([t, z], i) => { const q = at(t, z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke(); for (const [t, z] of [[-0.6, 0.6], [0.6, 0.6], [-0.6, -0.6], [0.6, -0.6]]) dot(g, at(t, z), 0.33, METAL); if (L.cul === 'persia') dot(g, at(0, 0), 0.4, col); }); break;
+    case 'rodela': // round steel buckler of the Iberians: a painted ring and a central spike
+      R.plate(p, na, oval(2.0, 2.0), '#aeb4bc', '#5a4632', (g, at) => { g.strokeStyle = shade(col, -0.25); g.lineWidth = 0.6; g.beginPath(); oval(1.3, 1.3, 14).forEach(([t, z], i) => { const q = at(t, z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke(); dot(g, at(0, 0), 0.5, '#e8ecef'); }); break;
     default: // 'dang': oblong wood and hide shield of the mainland and the steppe
       R.plate(p, na, oval(1.45, 2.7), shade(col, -0.1), '#4a3220', (g, at) => { g.strokeStyle = '#e8d8a8'; g.lineWidth = 0.35; g.beginPath(); oval(1.0, 2.1, 14).forEach(([t, z], i) => { const q = at(t, z); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.stroke(); dot(g, at(0, 0), 0.55, METAL); });
   }
@@ -290,6 +301,7 @@ function blade(R, kind, h, dirF, dirZ, side = 0) { // h: hand; the blade runs al
   R.line(at(-0.6), at(0.2), 0.75, kind === 'katana' ? '#2a1c16' : DGOLD, 0.24);
   if (kind === 'keris') R.path([0.2, 1, 1.8, 2.6, 3.4].map((d, i) => at(d, i % 2 ? 0.25 : -0.2)), 0.5, '#dfe3e6', 0.25);
   else if (kind === 'parang' || kind === 'kampilan') { R.path([at(0.2), at(len * 0.6, 0.1), at(len, -0.1)], 0.65, '#d5d9dc', 0.25); if (kind === 'kampilan') R.line(at(len - 0.3), at(len + 0.2), 0.7, '#c0322a', 0.26); }
+  else if (kind === 'espada') { R.path([at(0.2), at(len * 0.95)], 0.5, '#eef1f3', 0.25); R.line(at(0.25, -0.75), at(0.25, 0.75), 0.4, '#8b9097', 0.26); }
   else R.path([at(0.2), at(len * 0.5, kind === 'katana' ? 0.3 : 0.45), at(len, kind === 'talwar' ? -0.5 : -0.1)], 0.5, '#e6e9ec', 0.25);
 }
 function arms(R, L, w, o) {
@@ -367,7 +379,7 @@ function foot(R, L, fr) {
   if (fr >= 8) { R.shadow(fr === 9 ? 3.6 : 2, 1.6, fr === 9 ? 0.8 : 3); R.fall = fr === 9 ? 1.42 : 0.75; man(R, { ...L, role: 0 }, 0); return; }
   R.shadow(1.6, 1.9, 7.5); man(R, L, fr);
 }
-const COAT = { nusantara: ['#8a5a34', '#5b3a22'], tenggara: ['#7d5230', '#a57a4a'], tiongkok: ['#6b4529', '#3c2a1e'], korea: ['#8a5f3a', '#d8d0c0'], jepang: ['#4a2f1e', '#7a4e2c'], india: ['#d9cfbd', '#7a4e2e'], persia: ['#5c3a24', '#cfc6b6'], stepa: ['#a87c4a', '#6e4a2a'] };
+const COAT = { nusantara: ['#8a5a34', '#5b3a22'], tenggara: ['#7d5230', '#a57a4a'], tiongkok: ['#6b4529', '#3c2a1e'], korea: ['#8a5f3a', '#d8d0c0'], jepang: ['#4a2f1e', '#7a4e2c'], india: ['#d9cfbd', '#7a4e2e'], persia: ['#5c3a24', '#cfc6b6'], stepa: ['#a87c4a', '#6e4a2a'], portugal: ['#6b4529', '#3c2a1e'] };
 function rider(R, L, fr) {
   const dead = fr >= 8, gal = fr >= 1 && fr <= 4, ph = (fr - 1) / 4 * TAU, coat = L.role === 2 ? '#efe9dc' : (COAT[L.cul] || COAT.stepa)[L.role === 1 ? 1 : 0], dk = shade(coat, -0.35);
   R.shadow(6.4, 2.6, dead ? 1 : 8);

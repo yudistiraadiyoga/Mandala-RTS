@@ -15,6 +15,7 @@ STYLE = {
     'jepang': dict(wall=(.42, .31, .22), post=(.24, .17, .12), roof=(.40, .37, .34), palace=(.25, .29, .33), city=(.88, .86, .80)),
     'india': dict(wall=(.85, .74, .58), post=(.70, .44, .30), roof=(.80, .67, .50), palace=(.77, .46, .32), city=(.72, .42, .30)),
     'persia': dict(wall=(.78, .65, .47), post=(.62, .48, .33), roof=(.74, .61, .43), palace=(.20, .55, .60), city=(.74, .61, .44)),
+    'portugal': dict(wall=(.92, .88, .79), post=(.56, .48, .39), roof=(.72, .36, .20), palace=(.72, .36, .20), city=(.66, .58, .48)),
     'stepa': dict(wall=(.88, .84, .76), post=(.55, .25, .16), roof=(.80, .76, .68), palace=(.92, .88, .78), city=(.44, .31, .20)),
 }
 
@@ -119,6 +120,15 @@ def rumah(s, big):
                 block(m, (-w * .2, h + .42, 0), w * .54, .06, d * .8, S['post'])
         elif s == 'persia':
             dome(m, (0, h + .05, 0), .34, .28, S['roof'], 8)
+    elif s == 'portugal':  # rumah berkapur beratap genting merah
+        h = .78 if big else .52
+        block(m, (0, 0, 0), w * .95, h, d * .86, S['wall'], .99)
+        door(m, (0, 0, d * .43), .2, .34, color=(.16, .26, .20))
+        for x in (-w * .3, w * .3):
+            door(m, (x, h - .30, d * .43), .13, .16, color=(.18, .22, .24))
+        eaves(m, (0, h, 0), w * 1.08, d * 1.02, .34, S['roof'], .0, ridge=.45)
+        if big:
+            block(m, (w * .28, h, 0), .14, .5, .14, S['post'])
     else:
         r = .62 if big else .48
         m.lathe([(r, 0), (r * 1.02, .38)], 12, (0, 0, 0), 'chest', 0, color=S['wall'])
@@ -193,6 +203,24 @@ def istana(s):
         for x in (-1.45, 1.45):
             m.lathe([(.2, 0), (.15, 2.4), (.22, 2.45), (.2, 2.62)], 8, (x, 0, 1.2), 'chest', 0, color=S['wall'])
             dome(m, (x, 2.6, 1.2), .17, .26, S['palace'], 8, .1)
+    elif s == 'portugal':  # menara benteng batu bertingkat empat dan gereja kecil di sampingnya
+        block(m, (0, 0, 0), 3.3, .4, 2.6, S['city'], .97)
+        block(m, (-.62, .4, 0), 1.5, 2.5, 1.5, S['city'], .95)
+        for y in (.9, 1.6, 2.3):
+            for x in (-.92, -.36):
+                door(m, (x, y, .74 - .015 * y), .15, .26)
+        for x in (-1.2, -.81, -.43, -.04):
+            for z in (-.6, .6):
+                block(m, (x, 2.9, z), .2, .26, .16, S['city'])
+        for z in (-.2, .2):
+            for x in (-1.22, -.02):
+                block(m, (x, 2.9, z), .16, .26, .2, S['city'])
+        eaves(m, (-.62, 2.95, 0), 1.05, 1.05, .55, S['roof'], .0, ridge=.1)
+        block(m, (.85, .4, 0), 1.0, .85, 2.0, S['wall'])
+        gable(m, (.85, 1.25, 0), 1.16, 2.1, .52, S['roof'], S['wall'], 0, np.pi / 2)
+        door(m, (.85, .4, 1.01), .34, .56, color=(.36, .20, .12))
+        block(m, (.85, 1.72, .98), .05, .34, .05, DARK)
+        block(m, (.85, 1.90, .98), .2, .05, .05, DARK)
     else:
         block(m, (0, 0, 0), 3.4, .16, 3.0, WOOD)
         m.lathe([(1.15, .1), (1.18, .85)], 16, (0, 0, 0), 'chest', 0, color=S['palace'])
@@ -242,7 +270,13 @@ def menara(s):
         sq(m, [(.55, .55, 0), (0, 0, .5)], (0, 1.6, 0), THATCH)
     else:
         sq(m, [(.44, .44, 0), (.36, .36, 1.05)], color=(.50, .48, .45) if s == 'jepang' else c)
-        if s in ('nusantara', 'tenggara'):
+        if s == 'portugal':
+            block(m, (0, 1.05, 0), .86, .14, .86, c)
+            for x in (-.34, 0, .34):
+                for z in (-.34, 0, .34):
+                    if x or z:
+                        block(m, (x, 1.19, z), .17, .22, .17, c)
+        elif s in ('nusantara', 'tenggara'):
             posts(m, (0, 1.05, 0), .5, .5, .4, S['post'])
             sq(m, [(.5, .5, 0), (.2, .2, .28), (0, 0, .75)], (0, 1.42, 0), S['palace'], lift=.05, n=3)
         else:
@@ -271,6 +305,11 @@ def gerbang(s):
         if s in ('persia', 'india'):
             for k in (1, -1):
                 dome(m, (k * .56, 1.2, 0), .24, .34, S['palace'] if s == 'persia' else WHITE, 8, .1)
+        elif s == 'portugal':
+            block(m, (0, 1.2, 0), 1.7, .1, .9, S['post'])
+            for x in np.linspace(-.72, .72, 5):
+                block(m, (x, 1.3, .32), .18, .22, .16, c)
+            block(m, (0, .84, .41), .2, .24, .05, (1, 1, 1), team=1.)
         elif s == 'tenggara':
             sq(m, [(.5, .4, 0), (.3, .3, .3), (.1, .1, .8), (0, 0, 1.3)], (0, 1.2, 0), GOLD)
         else:
@@ -341,6 +380,19 @@ def suci(kind):
         block(m, (0, .35, -.4), 1.6, .1, 1.2, WOOD)
         block(m, (0, .45, -.4), 1.1, .6, .75, WHITE)
         gable(m, (0, 1.0, -.4), 1.9, 1.6, .75, (.36, .25, .18), WOOD, .08)
+    elif kind == 'kristen':  # gereja kecil berkapur dengan dinding lonceng
+        w = (.92, .88, .79)
+        block(m, (0, 0, -.2), 1.5, 1.0, 2.3, w)
+        gable(m, (0, 1.0, -.2), 2.45, 1.75, .72, (.72, .36, .20), w, 0, np.pi / 2)
+        block(m, (0, 0, 1.0), 1.7, 1.75, .28, w)
+        block(m, (0, 1.75, 1.0), .72, .62, .26, w)
+        door(m, (0, 0, 1.15), .42, .8, color=(.36, .20, .12))
+        door(m, (0, 1.85, 1.14), .26, .36, color=(.12, .10, .09))
+        m.lathe([(.10, 0), (.07, .12), (0, .16)], 7, (0, 1.90, 1.16), 'chest', 0, color=GOLD)
+        for x in (-.72, .72):
+            spire(m, (x, 1.75, 1.0), .09, .34, (.60, .54, .46), 4)
+        block(m, (0, 2.37, 1.0), .06, .48, .06, DARK)
+        block(m, (0, 2.62, 1.0), .28, .06, .06, DARK)
     else:  # ovoo: gundukan batu dengan tiang dan kain doa
         m.lathe([(1.1, 0), (.85, .35), (.5, .8), (.18, 1.1), (0, 1.15)], 9, (0, 0, 0), 'chest', 0, color=STONE)
         block(m, (0, 1.0, 0), .08, 1.6, .08, DARK)
@@ -547,6 +599,29 @@ def kapal(kind):
                 m.grid(P, flip=f, color=np.array([(.84, .74, .55), (.80, .70, .50), (1, 1, 1), (.84, .74, .55), (.80, .70, .50)]), team=[0, 0, .8, 0, 0])
         for s in (1, -1):  # kemudi ganda
             m.tube([(s * .85, y + .4, -2.4), (s * .95, -.25, -2.7)], [.05, .1], 4, color=DARK)
+    elif kind == 'karavel':  # karavel Portugis: layar persegi bersalib di depan, layar segitiga di belakang, haluan dan buritan bertingkat
+        y = hull(m, 3.0, .92, .80, (.36, .23, .15), .8, stern=1.2)[5]
+        block(m, (0, y + .1, -1.95), 1.15, .62, 1.3, (.52, .34, .20))
+        block(m, (0, y + .72, -2.15), 1.0, .3, .8, (.60, .40, .24))
+        block(m, (0, y + .1, 2.05), .8, .42, .7, (.52, .34, .20))
+        m.tube([(0, y + .3, 2.3), (0, y + .95, 3.5)], [.06, .03], 4, color=DARK)
+        for z, h, w in ((1.25, 2.7, 1.0), (-.1, 3.5, 1.3)):
+            block(m, (0, y, z), .11, h, .11, DARK)
+            block(m, (0, y + h * .56, z), .22, .14, .22, DARK)
+            u, v = np.meshgrid(np.linspace(-1, 1, 5), np.linspace(0, 1, 5))
+            P = np.stack([u * w * (.92 + .08 * v), y + h * (.24 + .66 * v), z + .12 + .34 * np.sin(v * np.pi) * np.cos(u * 1.1)], -1)
+            for f in (False, True):
+                m.grid(P, flip=f, color=(.93, .90, .82))
+            for a, b in (((-.12, .12), (.16, .84)), ((-.42, .42), (.42, .60))):  # salib Ordo Kristus
+                u, v = np.meshgrid(np.linspace(*a, 3), np.linspace(*b, 3))
+                P = np.stack([u * w, y + h * (.24 + .66 * v), z + .15 + .34 * np.sin(v * np.pi) * np.cos(u * 1.1)], -1)
+                m.grid(P, flip=False, color=(.72, .10, .10))
+            block(m, (0, y + h * .90, z), w * 2.1, .07, .07, DARK)
+        h, z = 2.2, -1.75
+        m.tube([(0, y, z), (0, y + h, z)], [.05, .04], 5, color=DARK)
+        a, b, c = np.array([0, y + 1.0, z + .9]), np.array([0, y + h + .7, z - .8]), np.array([0, y + 1.1, z - 1.0])
+        for f in (False, True):
+            m.grid(np.array([[a * (1 - q) + b * q, c * (1 - q) + b * q] for q in np.linspace(0, 1, 4)]), flip=f, color=(.93, .90, .82))
     else:  # dau: layar segitiga
         y = hull(m, 2.8, .75, .62, (.50, .34, .21), .9, stern=.6)[5]
         block(m, (0, y + .1, -1.9), .95, .4, .9, WOOD)
@@ -603,11 +678,11 @@ def pieces():
     out = {}
     for s in STYLE:
         out |= {f'rumah_{s}': rumah(s, False), f'rumah2_{s}': rumah(s, True), f'istana_{s}': istana(s), f'dinding_{s}': dinding(s), f'menara_{s}': menara(s), f'gerbang_{s}': gerbang(s)}
-    for k in ('hindubuddha', 'islam', 'masjid_nusantara', 'theravada', 'mahayana', 'shinto', 'stepa'):
+    for k in ('hindubuddha', 'islam', 'masjid_nusantara', 'theravada', 'mahayana', 'shinto', 'stepa', 'kristen'):
         out[f'suci_{k}'] = suci(k)
     for f in (sawah, pelabuhan, tambang, dagang, puing, tenda, pagar, menara_kepung, pelontar, jembatan):
         out[f.__name__] = f()
-    for k in ('jung', 'jong', 'dau'):
+    for k in ('jung', 'jong', 'dau', 'karavel'):
         out[f'kapal_{k}'] = kapal(k)
     for k in range(4):
         out |= {f'pohon_{k}': pohon(k, False), f'pohon_{k}_jauh': pohon(k, True)}

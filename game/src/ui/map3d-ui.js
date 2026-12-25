@@ -32,9 +32,9 @@ export const battleChoice = () => { try { return localStorage.getItem('mandala.b
 export const setBattleChoice = v => { try { localStorage.setItem('mandala.battle', v); } catch { /* tanpa penyimpanan */ } };
 export async function openBattle3D(setup) {
   if (battleChoice() !== '3d') return null;
-  const cover = el('div', { class: 'map-loading' }, el('div', {}, el('b', {}, T('Pasukan berbaris')), el('span', {}, T('Medan, kota, dan prajurit sedang disiapkan.')))); document.body.append(cover);
+  const cover = el('div', { class: 'map-loading' }, el('div', {}, el('b', {}, setup.naval ? T('Armada mengangkat sauh') : T('Pasukan berbaris')), el('span', {}, setup.naval ? T('Kapal, layar, dan awaknya sedang disiapkan.') : T('Medan, kota, dan prajurit sedang disiapkan.')))); document.body.append(cover);
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-  try { if (!WebGL()) throw new Error('WebGL 2'); return await (await import('../battle3d/load.js')).loadBattle3D(setup); } catch (e) { console.warn('Pertempuran 3D tidak bisa dibuka:', e); toast(T('Pertempuran 3D tidak bisa dibuka di komputer ini. Laga memakai tampilan 2.5D.'), 'bad'); return null; } finally { cover.remove(); }
+  try { if (!WebGL()) throw new Error('WebGL 2'); const L3 = await import('../battle3d/load.js'); return await (setup.naval ? L3.loadSea3D(setup) : L3.loadBattle3D(setup)); } catch (e) { console.warn('Pertempuran 3D tidak bisa dibuka:', e); toast(T('Pertempuran 3D tidak bisa dibuka di komputer ini. Laga memakai tampilan 2.5D.'), 'bad'); return null; } finally { cover.remove(); }
 }
 
 // Izin perang sebelum masuk ke tanah orang. true: boleh lanjut.

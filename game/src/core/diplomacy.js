@@ -2,13 +2,14 @@
 import { pairKey, PROV, NB, SEA } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { RESOURCES } from '../data/buildings.js';
-import { ITEMS, QUICK, DEAL, TRUST } from '../data/diplomacy.js';
+import { ITEMS, QUICK, DEAL, MARRY, TRUST } from '../data/diplomacy.js';
 import { AGENT_RULES } from '../data/agents.js';
 import { envoyAt } from './agents.js';
 import * as R from './rules.js';
 import { addMem, setWar } from './state.js';
 import { N, CAUSES, DEAL_KINDS, MOODS } from './formulas.js';
-import { clamp } from './util.js';
+import { clamp, hashStr, makeRng } from './util.js';
+import { FIGURES } from '../data/figures.js';
 import { realmCount } from './figures.js';
 import { T, L, M } from '../i18n/index.js';
 
@@ -23,6 +24,7 @@ export function relationParts(s, a, b) {
   if (R.atWar(s, a, b)) parts.push([T("Sedang berperang"), -40]);
   if (R.allied(s, a, b)) parts.push([T("Sekutu"), 30]); else if (napOf(s, a, b)) parts.push([T("Pakta non-agresi"), 8]);
   if (R.trading(s, a, b)) parts.push([T("Mitra dagang"), 15]);
+  if (R.inLaws(s, a, b)) parts.push([T("Berbesan"), MARRY.relation]);
   if (s.vassals[a] === b) parts.push([T("Penguasa kami"), 15]);
   if (s.vassals[b] === a) parts.push([T("Vassal kami"), 20]);
   const commonEnemy = R.warsOf(s, a).some(x => R.atWar(s, b, x));
@@ -63,7 +65,8 @@ export function truceUntil(s, a, b) { return s.truces[pairKey(a, b)] || -1; }
 export function declareWar(s, a, b, opts = {}) {
   if (a === b || R.atWar(s, a, b)) return;
   const broken = R.allied(s, a, b) ? 'alliance' : napOf(s, a, b) ? 'nap' : s.vassals[b] === a ? 'vassal' : truceUntil(s, a, b) > s.turn ? 'truce' : s.payments.some(p => p.from === a && p.to === b) ? 'debt' : s.access[b + '>' + a] ? 'access' : null;
-  setWar(s, a, b); voidPacts(s, a, b);
+  const kin = R.inLaws(s, a, b); setWar(s, a, b); voidPacts(s, a, b);
+  if (kin && !opts.noCascade) { addTrust(s, a, TRUST.war.marriage); s.factions[a].wibawa = clamp(s.factions[a].wibawa + MARRY.betray, 0, 100); addMem(s, b, a, 'besan', "Memerangi besannya sendiri", -20); }
   if (broken && !opts.noCascade) addTrust(s, a, TRUST.war[broken]); // marching for an ally breaks nobody's word
   if (s.vassals[b] === a) delete s.vassals[b];
   if (s.vassals[a] === b) delete s.vassals[a];
@@ -119,7 +122,7 @@ export function makeVassal(s, vassal, overlord) {
   // a vassal stops wars with the overlord and inherits its wars
   delete s.wars[pairKey(vassal, overlord)]; delete s.naps[pairKey(vassal, overlord)]; delete s.alliances[pairKey(vassal, overlord)];
   if (s.vassals[overlord] === vassal) delete s.vassals[overlord];
-  s.vassals[vassal] = overlord;
+  s.vassals[vassal] = overlord; delete s.claims[overlord + '>' + vassal]; delete s.claims[vassal + '>' + overlord];
   s.factions[overlord].wibawa = clamp(s.factions[overlord].wibawa + 5, 0, 100);
   note(s, M("{0} menjadi vassal {1}.", { fac: vassal }, { fac: overlord }), [vassal, overlord], 'vassal');
   for (const e of R.warsOf(s, vassal)) if (!R.atWar(s, overlord, e) && e !== overlord) makePeaceQuiet(s, vassal, e);
@@ -157,7 +160,7 @@ export function cancelNap(s, a, b) { cooldown(s, a, b); delete s.naps[pairKey(a,
 export function endAccess(s, giver, user) { delete s.access[giver + '>' + user]; R.touch(s); }
 // Everything two realms had signed ends with a war.
 export function voidPacts(s, a, b) {
-  const k = pairKey(a, b); delete s.naps[k]; delete s.access[a + '>' + b]; delete s.access[b + '>' + a];
+  const k = pairKey(a, b); delete s.naps[k]; delete s.marriages[k]; delete s.access[a + '>' + b]; delete s.access[b + '>' + a];
   s.payments = s.payments.filter(p => pairKey(p.from, p.to) !== k); s.resDeals = s.resDeals.filter(p => pairKey(p.from, p.to) !== k);
 }
 export function dealsTurn(s) {
@@ -167,9 +170,31 @@ export function dealsTurn(s) {
     else if (p.left <= 0) addTrust(s, p.from, TRUST.fulfilled);
   }
   for (const k in s.naps) if (s.naps[k] <= s.turn) { delete s.naps[k]; const [a, b] = k.split('|'); if (a === s.player || b === s.player) note(s, M("Pakta non-agresi {0} dan {1} berakhir.", { fac: a }, { fac: b }), [a, b]); }
+  kinTurn(s);
   for (const p of s.resDeals) p.left--;
   s.payments = s.payments.filter(p => p.left > 0); s.resDeals = s.resDeals.filter(p => p.left > 0 && R.ownRes(s, p.from).has(p.res));
   for (const f in s.factions) if (s.factions[f].alive) { const t = trust(s, f); if (t < TRUST.calm) s.factions[f].trust = Math.min(TRUST.calm, t + TRUST.heal); }
+}
+
+// ---------- political marriage ----------
+const crownOf = (s, f) => s.factions[f].crown ?? -1;
+export function marry(s, a, b) {
+  s.marriages[pairKey(a, b)] = { since: s.turn, crown: { [a]: crownOf(s, a), [b]: crownOf(s, b) } }; for (const f of [a, b]) s.factions[f].wibawa = clamp(s.factions[f].wibawa + MARRY.wibawa, 0, 100);
+  note(s, M("Pernikahan agung menyatukan istana {0} dan {1}.", { fac: a }, { fac: b }), [a, b], 'ally'); R.touch(s);
+}
+export const marriagesOf = (s, f) => Object.keys(s.marriages).filter(k => k.split('|').includes(f)).map(k => k.split('|').find(x => x !== f));
+// A new ruler on one throne gives the in-laws a claim to it; bonds fade when the generation that made them is gone.
+function kinTurn(s) {
+  for (const k in s.marriages) {
+    const m = s.marriages[k], pair = k.split('|'); if (s.turn - m.since >= MARRY.turns) { delete s.marriages[k]; if (pair.includes(s.player)) note(s, M("Ikatan pernikahan {0} dan {1} memudar bersama generasinya.", { fac: pair[0] }, { fac: pair[1] }), pair); continue; }
+    for (const f of pair) if (crownOf(s, f) !== m.crown[f] || !FIGURES[f]?.some(x => x.reign) && makeRng((s.seed ^ hashStr(k + f)) + s.turn * 7919)() < MARRY.reign) {
+      m.crown[f] = crownOf(s, f); const g = pair.find(x => x !== f); if (s.vassals[f] === g || s.vassals[g] === f) continue; s.claims[g + '>' + f] = s.turn + MARRY.claim.turns; const pop = (title, text, kind) => s.popups.push({ title, text, kind, fac: g });
+      note(s, M("{0} mengajukan klaim atas takhta {1} lewat ikatan pernikahan.", { fac: g }, { fac: f }), [g, f], 'event');
+      if (g === s.player) pop(M("Klaim atas takhta besan"), M("Penguasa {0} berganti, dan darah istana kita mengalir di garis penerusnya. Selama {1} giliran kita bisa menuntut mereka tunduk dengan nilai kesepakatan +{2}, dan provinsi mereka yang kita rebut lebih cepat tenang.", { fac: f }, MARRY.claim.turns, MARRY.claim.value), 'good');
+      else if (f === s.player) pop(M("Besan mengincar takhta"), M("Setelah pergantian penguasa, {0} menyatakan berhak atas takhta kita lewat pernikahan. Klaim itu berlaku {1} giliran. Jaga perbatasan dan hubungan dengan mereka.", { fac: g }, MARRY.claim.turns), 'bad');
+    }
+  }
+  for (const k in s.claims) if (s.claims[k] <= s.turn) delete s.claims[k];
 }
 
 // ---------- Deal Value ----------
@@ -195,6 +220,7 @@ export function blocked(s, d, it) {
     case 'defall': return R.allied(s, a, b) ? T("Sudah berlaku") : s.vassals[a] || s.vassals[b] ? T("Vassal tidak bisa bersekutu sendiri") : null;
     case 'alliance': return allianceKind(s, a, b) === 'mil' ? T("Sudah berlaku") : s.vassals[a] || s.vassals[b] ? T("Vassal tidak bisa bersekutu sendiri") : null;
     case 'vassal': return s.vassals[g] === r ? T("Sudah berlaku") : s.vassals[g] ? T("Sudah menjadi vassal pihak lain") : s.vassals[r] ? T("Seorang vassal tidak bisa menerima vassal") : null;
+    case 'marriage': return R.inLaws(s, a, b) ? T("Sudah berlaku") : war && !d.items.some(x => x.k === 'peace') ? T("Sedang berperang") : FACTIONS[a].marry === false || FACTIONS[b].marry === false ? T("{0} tidak mengikat pernikahan politik dengan penguasa di kawasan ini", FACTIONS[FACTIONS[a].marry === false ? a : b].name) : [a, b].some(f => marriagesOf(s, f).length >= MARRY.most) ? T("Tidak ada lagi kerabat istana yang bisa dinikahkan") : null;
     case 'tribute': return r !== TRIBUTE_COURT ? T("Misi ini hanya bisa dikirim ke istana Ming") : s.tributeMing[g] ? T("Sudah berlaku") : null;
     case 'gold': return s.factions[g].gold < it.n ? T("Emas tidak cukup") : null;
     case 'goldTurn': return s.payments.filter(p => p.from === g).reduce((t, p) => t + p.n, 0) + it.n > promiseLimit(s, g) ? T("Janji melebihi {0} emas per giliran", promiseLimit(s, g)) : null;
@@ -218,7 +244,7 @@ export function dealValue(s, d, judge = d.to) {
   const ctx = [war, !R.neighborsOf(s, judge).includes(o), relation(s, judge, o), R.factionPower(s, o) / Math.max(1, R.factionPower(s, judge)), MOODS.indexOf(s.factions[judge].personality), goldUnit(s, judge), FACTIONS[o].traits ? R.fmod(o, 'diplo') || 0 : 0, envoyAt(s, o, judge) ? AGENT_RULES.envoy : 0,
     promise, promise ? trust(s, o) : 0, !!w, s.turn - (w?.start ?? s.turn), w?.score[judge] || 0, w?.score[o] || 0, pact || has('nap') ? R.warsOf(s, judge).length : 0, pact ? R.warsOf(s, o).length : 0, (pact || has('access')) && sharedFoe(s, judge, o), pact && sharedThreat(s, judge, o),
     R.vassalsOf(s, o).length, s.factions[o].wibawa, !!FACTIONS[judge].playable, R.ownedProvinces(s, judge).length];
-  const amount = x => x.k === 'prov' ? provinceWorth(s, x.p, judge) : x.k === 'res' ? +!!RESOURCES[x.r].strategic : x.n || 0;
+  const amount = x => x.k === 'prov' ? provinceWorth(s, x.p, judge) : x.k === 'res' ? +!!RESOURCES[x.r].strategic : x.k === 'marriage' ? +(FACTIONS[judge].religion !== FACTIONS[o].religion) : x.k === 'vassal' ? +(x.by === judge && R.claimOn(s, o, judge)) : x.n || 0;
   const [score, ...list] = N.deal(Float64Array.from(ctx, Number), Float64Array.from(d.items.flatMap(x => [DEAL_KINDS.indexOf(x.k), +(x.by === judge), amount(x)]))), reasons = [];
   for (let i = 0; i < list.length; i += 3) { const item = d.items[list[i + 2]] || null, c = list[i], name = c > 1 ? CAUSES[c] : c ? L(FACTIONS[o].traits.name) : item.k === 'prov' ? PROV[item.p].name : RESOURCES[item.r].name; reasons.push([T(name), list[i + 1], item]); }
   return { ok: score >= 0, score, reasons };
@@ -238,6 +264,7 @@ export function signDeal(s, d) {
     const g = it.by, r = g && other(d, g);
     if (it.k === 'peace') makePeace(s, a, b); else if (it.k === 'trade') formTrade(s, a, b); else if (it.k === 'alliance') formAlliance(s, a, b); else if (it.k === 'defall') formAlliance(s, a, b, 'def');
     else if (it.k === 'nap') { s.naps[pairKey(a, b)] = s.turn + DEAL.nap; note(s, M("{0} dan {1} menandatangani pakta non-agresi.", { fac: a }, { fac: b }), [a, b], 'ally'); }
+    else if (it.k === 'marriage') marry(s, a, b);
     else if (it.k === 'access') { s.access[g + '>' + r] = true; note(s, M("{0} memberi {1} akses militer.", { fac: g }, { fac: r }), [a, b], 'ally'); }
     else if (it.k === 'vassal') makeVassal(s, g, r); else if (it.k === 'tribute') tributeMission(s, g);
     else if (it.k === 'gold') { s.factions[g].gold -= it.n; s.factions[r].gold += it.n; if (d.items.every(x => x.k === 'gold')) addMem(s, r, g, 'hadiah', "Menerima hadiah", Math.min(30, Math.round(it.n / 40))); }

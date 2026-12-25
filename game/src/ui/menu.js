@@ -1,4 +1,5 @@
 // Main menu, faction selection, custom battle setup, load screen and help.
+import { shipOf } from '../battle/naval.js';
 import { mapChoice, setMapChoice } from './map3d-ui.js';
 import { T, L, LANG, setLang, NUM_LOCALE } from '../i18n/index.js';
 import { FIGURES } from '../data/figures.js';
@@ -78,7 +79,7 @@ export class MainMenu {
     isDesktop().then(d => { if (!d) box.querySelector('.credit').append(T(", mode peramban")); });
   }
   factionSelect() {
-    let cur = this.lastFaction || 'majapahit', diff = 'normal';
+    let cur = this.lastFaction || 'majapahit', diff = 'normal', portugis = true;
     this.wrap.innerHTML = '';
     const list = el('div', { class: 'fac-list' }, el('h1', {}, T("Pilih kerajaan")));
     const main = el('div', { class: 'fac-main' });
@@ -131,8 +132,9 @@ export class MainMenu {
           el('span', { class: 'dim' }, T("Tingkat kesulitan")),
           el('div', { class: 'seg' }, ...diffs.map(([k, t]) => el('button', { class: diff === k ? 'on' : '', onclick: () => { diff = k; render(); } }, t))),
           el('span', { class: 'dim' }, T('Peta')), el('div', { class: 'seg' }, ...[['3d', '3D'], ['2.5d', '2.5D']].map(([k, t]) => el('button', { class: mapChoice() === k ? 'on' : '', title: k === '3d' ? T('Daratan Asia 3D: pasukan bergerak bebas dengan Action Points.') : T('Peta lukisan per provinsi, untuk komputer yang lebih lama.'), onclick: () => { setMapChoice(k); render(); } }, t))),
-          el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff); } }, T("Mulai sebagai {0}", F.name)),
-          el('div', { class: 'note' }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff])));
+          el('span', { class: 'dim' }, T('Portugis 1511')), el('div', { class: 'seg' }, ...[[true, T('Datang')], [false, T('Tidak datang')]].map(([k, t]) => el('button', { class: portugis === k ? 'on' : '', title: k ? T('Armada Portugis tiba di Selat Malaka pada 1511 dan mengincar kota-kota pelabuhan.') : T('Sejarah tanpa kekuatan Eropa: seluruh permainan murni antar kerajaan Asia.'), onclick: () => { portugis = k; render(); } }, t))),
+          el('div', { class: 'fac-go' }, el('div', { class: 'note' }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff]),
+            el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff, undefined, { portugis }); } }, T("Mulai sebagai {0}", F.name)))));
       if (this.spoken !== cur) { this.spoken = cur; audio.say(`${F.name}. ${F.intro}`, { interrupt: true }); }
     };
     this.wrap.append(el('div', { class: 'fac-screen' }, list, main));
@@ -167,12 +169,12 @@ export class MainMenu {
     const render = () => {
       if (!armies) armies = [autoArmy(me, budget, 1), autoArmy(foe, budget, 2)];
       box.innerHTML = '';
-      const facs = PLAYABLE.map(f => [f, FACTIONS[f].name]);
+      const facs = [...PLAYABLE, ...Object.keys(FACTIONS).filter(f => FACTIONS[f].seaborne)].map(f => [f, FACTIONS[f].name]);
       box.append(el('h1', {}, T("Pertempuran kustom")),
         el('div', { class: 'fields' },
           sel(T("Pasukan Anda"), facs, () => me, v => me = v), sel(T("Musuh"), facs, () => foe, v => foe = v),
-          sel(T("Medan"), Object.entries(TERRAIN).map(([k, t]) => [k, t.name]), () => terrain, v => terrain = v),
-          sel(T("Tembok kota"), WALL_NAMES.map((t, i) => [i, t]), () => walls, v => walls = +v),
+          sel(T("Medan"), [...Object.entries(TERRAIN).map(([k, t]) => [k, t.name]), ['laut', T("Laut lepas")]], () => terrain, v => terrain = v),
+          terrain === 'laut' ? null : sel(T("Tembok kota"), WALL_NAMES.map((t, i) => [i, t]), () => walls, v => walls = +v),
           sel(T("Anda sebagai"), [['att', T("Penyerang")], ['def', T("Bertahan")]], () => siegeSide, v => siegeSide = v),
           sel(T("Musim"), [['timur', T("Musim Timur (kering)")], ['barat', T("Musim Barat (hujan)")]], () => season, v => season = v),
           sel(T("Anggaran pasukan"), [[5000, T("Kecil (5.000)")], [9000, T("Sedang (9.000)")], [15000, T("Besar (15.000)")], [24000, T("Sangat besar (24.000)")]], () => budget, v => budget = +v)),
@@ -180,7 +182,7 @@ export class MainMenu {
       preview.innerHTML = '';
       armies.forEach((a, i) => {
         const F = FACTIONS[i === 0 ? me : foe];
-        preview.append(el('div', { class: 'ap-col panel', style: { '--c': F.color } }, el('h4', {}, i === 0 ? T("Pasukan Anda: {0}", F.name) : T("Musuh: {0}", F.name)), el('div', {}, ...a.map(u => el('span', { class: 'chip', title: u.name, html: iconSVG(u.cls, 'currentColor', 16) + ' ' + u.name })))));
+        preview.append(el('div', { class: 'ap-col panel', style: { '--c': F.color } }, el('h4', {}, i === 0 ? T("Pasukan Anda: {0}", F.name) : T("Musuh: {0}", F.name)), el('div', {}, ...a.map(u => el('span', { class: 'chip', title: u.name, html: iconSVG(u.cls, 'currentColor', 16) + ' ' + (terrain === 'laut' ? `${L(shipOf(F.culture, u.id).name)}: ` : '') + u.name })))));
       });
       box.append(el('div', { class: 'row' }, el('button', { onclick: () => this.home() }, T("Kembali")), el('button', { onclick: () => { armies = null; seedBump++; render(); } }, T("Acak ulang pasukan")),
         el('button', { class: 'btn-primary', onclick: () => {
@@ -190,6 +192,7 @@ export class MainMenu {
           const mine = { name: FACTIONS[me].name, faction: me, color: cm, units: toUnits(armies[0], me), isPlayer: true, techs: ['formasi'] };
           const theirs = { name: FACTIONS[foe].name, faction: foe, color: cf, units: toUnits(armies[1], foe), isPlayer: false, techs: ['formasi'] };
           const seed = Math.floor(Math.random() * 1e9);
+          if (terrain === 'laut') { const ship = x => ({ ...x, sea: 3, units: x.units.map(u => ({ ...u, culture: FACTIONS[u.faction].culture })) }), two = [ship(mine), ship(theirs)]; this.app.runCustomBattle({ seed, title: T("Pertempuran laut"), naval: { wind: { a: makeRng(seed)() * Math.PI * 2, v: 1 }, rain: season === 'barat', season }, sides: iAtt ? two : two.reverse() }); return; }
           this.app.runCustomBattle({ seed, title: T("Pertempuran Kustom"), terrainOpts: { terrain, walls, seed, season, culture: FACTIONS[iAtt ? foe : me].culture, religion: FACTIONS[iAtt ? foe : me].religion }, sides: iAtt ? [mine, theirs] : [theirs, mine] });
         } }, T("Mulai pertempuran"))));
     };

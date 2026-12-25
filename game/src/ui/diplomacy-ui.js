@@ -2,7 +2,7 @@
 import { PROV } from '../core/world.js';
 import { FACTIONS, CULTURES, RELIGIONS } from '../data/factions.js';
 import { RESOURCES } from '../data/buildings.js';
-import { ITEMS, QUICK, TRUST, DEAL } from '../data/diplomacy.js';
+import { ITEMS, QUICK, TRUST, DEAL, MARRY } from '../data/diplomacy.js';
 import * as R from '../core/rules.js';
 import * as D from '../core/diplomacy.js';
 import { rulerOf, figTitle } from '../core/figures.js';
@@ -60,7 +60,7 @@ export function openDiplomacy(ui, focus = null, tab = 'negeri') {
       el('div', { class: 'dim' }, `${CULTURES[F.culture]?.name || ''} · ${RELIGIONS[F.religion]?.name || ''} · ${T('{0} provinsi', R.ownedProvinces(s, f).length)} · ${T('Wibawa')} ${Math.round(fs.wibawa)}`),
       ruler ? kv(T('Penguasa'), figTitle(ruler), '', L(ruler.bio) || '') : null,
       kv(T('Kekuatan dibanding kita'), ratio > 1.6 ? T('Jauh lebih kuat') : ratio > 1.15 ? T('Lebih kuat') : ratio > 0.85 ? T('Seimbang') : ratio > 0.5 ? T('Lebih lemah') : T('Jauh lebih lemah')),
-      kv(T('Berperang dengan'), names(R.warsOf(s, f))), kv(T('Sekutu'), names(friends)), s.vassals[f] ? kv(T('Vassal dari'), names([s.vassals[f]])) : null,
+      kv(T('Berperang dengan'), names(R.warsOf(s, f))), kv(T('Sekutu'), names(friends)), D.marriagesOf(s, f).length ? kv(T('Berbesan dengan'), names(D.marriagesOf(s, f))) : null, s.vassals[f] ? kv(T('Vassal dari'), names([s.vassals[f]])) : null,
       kv(T('Perjanjian dengan kita'), pacts(f).join(', ') || '—'), envoyAt(s, me, f) ? el('div', { class: 'dim' }, T('Duta kita berada di sana: tawaran kita dinilai lebih tinggi.')) : null,
       trustMeter(s, f, T('Keandalan mereka')),
       el('div', { class: 'breakdown' }, el('h4', {}, T('Sikap terhadap kita: {0}', sign(D.relation(s, f, me)))), ...reasonRows(D.relationParts(s, f, me)))].filter(Boolean));
@@ -74,8 +74,8 @@ export function openDiplomacy(ui, focus = null, tab = 'negeri') {
       if (s.vassals[f] === me) btn(T('Bebaskan vassal'), () => D.releaseVassal(s, f));
       for (const amt of [200, 500, 1000]) if (s.factions[me].gold >= amt) btn(T('Hadiah {0}', amt), () => { D.sendGift(s, me, f, amt); audio.play('coin'); toast(T('Hadiah {0} emas dikirim.', amt)); });
       btn(T('Nyatakan perang'), async () => {
-        const broken = R.allied(s, me, f) ? 'alliance' : D.napOf(s, me, f) ? 'nap' : s.vassals[f] === me ? 'vassal' : D.truceUntil(s, me, f) > s.turn ? 'truce' : null;
-        if (await confirmBox(T('Nyatakan Perang'), T('Nyatakan perang kepada {0}?', F.name) + (broken ? `<br><br><span class="neg">${T('Ini melanggar janji kita: Keandalan {0}.', TRUST.war[broken])}</span>` : ''), T('Nyatakan perang'))) { D.declareWar(s, me, f); ui.warSound(F.name); }
+        const broken = R.allied(s, me, f) ? 'alliance' : D.napOf(s, me, f) ? 'nap' : s.vassals[f] === me ? 'vassal' : D.truceUntil(s, me, f) > s.turn ? 'truce' : null, kin = R.inLaws(s, me, f);
+        if (await confirmBox(T('Nyatakan Perang'), T('Nyatakan perang kepada {0}?', F.name) + (broken ? `<br><br><span class="neg">${T('Ini melanggar janji kita: Keandalan {0}.', TRUST.war[broken])}</span>` : '') + (kin ? `<br><br><span class="neg">${T('Mereka besan kita: Keandalan {0}, Wibawa {1}, dan ikatan pernikahan putus.', TRUST.war.marriage, MARRY.betray)}</span>` : ''), T('Nyatakan perang'))) { D.declareWar(s, me, f); ui.warSound(F.name); }
       }, 'btn-danger');
     }
     box.append(acts); return box;
@@ -84,6 +84,7 @@ export function openDiplomacy(ui, focus = null, tab = 'negeri') {
     const out = [], kind = D.allianceKind(s, me, f);
     if (kind) out.push(L(ITEMS[kind === 'def' ? 'defall' : 'alliance'].name)); if (R.trading(s, me, f)) out.push(L(ITEMS.trade.name));
     if (D.napOf(s, me, f)) out.push(T('{0} ({1} giliran lagi)', L(ITEMS.nap.name), s.naps[[me, f].sort().join('|')] - s.turn));
+    const m = R.inLaws(s, me, f); if (m) out.push(T('{0} ({1} giliran lagi)', L(ITEMS.marriage.name), MARRY.turns - (s.turn - m.since))); if (R.claimOn(s, me, f)) out.push(T('Klaim kita atas takhta mereka ({0} giliran lagi)', s.claims[me + '>' + f] - s.turn)); if (R.claimOn(s, f, me)) out.push(T('Klaim mereka atas takhta kita ({0} giliran lagi)', s.claims[f + '>' + me] - s.turn));
     if (s.access[f + '>' + me]) out.push(T('Kita boleh melewati tanah mereka')); if (s.access[me + '>' + f]) out.push(T('Mereka boleh melewati tanah kita'));
     for (const p of s.payments) if ([p.from, p.to].includes(f) && [p.from, p.to].includes(me)) out.push(T('{0} emas per giliran ({1} giliran lagi)', p.to === me ? '+' + p.n : '−' + p.n, p.left));
     for (const p of s.resDeals) if ([p.from, p.to].includes(f) && [p.from, p.to].includes(me)) out.push(T('{0} ({1} giliran lagi)', RESOURCES[p.res].name, p.left));

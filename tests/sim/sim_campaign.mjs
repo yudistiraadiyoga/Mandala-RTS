@@ -16,8 +16,8 @@ const geo = process.argv[5] === 'geo';
 if (geo) { const { readFileSync } = await import('node:fs'), { loadMap } = await import('../../game/src/campaign3d/engine.js'); await loadMap(readFileSync(new URL('../../game/wasm/mandala_sim_bg.wasm', import.meta.url))); }
 const s = newGame(player, { seed, geo });
 runEvents(s);
-let battles = 0, field = 0;
-const hooks = { battle: async b => { battles++; if (b.field) field++; return autoResolve(s, b); } };
+let battles = 0, field = 0, sea = 0;
+const hooks = { battle: async b => { battles++; if (b.naval) sea++; else if (b.field) field++; return autoResolve(s, b); } };
 const t0 = Date.now();
 for (let t = 0; t < turns; t++) {
   s.popups = []; s.offers = [];
@@ -32,6 +32,6 @@ console.log(`turns=${s.turn} battles=${battles} ms=${dt} (${(dt / turns).toFixed
 console.log('faction provs gold armies wibawa techs net');
 for (const r of rows.sort((a, b) => b[1] - a[1])) console.log(r.join(' '));
 console.log('rebel provinces', R.ownedProvinces(s, 'rebels').length, 'vassals', Object.keys(s.vassals).length, 'trade', Object.keys(s.trade).length);
-if (geo) console.log('di lapangan', Object.values(s.armies).filter(a => !a.at && !a.sea).length, 'di laut', Object.values(s.armies).filter(a => a.sea).length, 'dijarah', s.log.filter(l => /menjarah|membakar/.test(l.msg?.k || '')).length, 'pertempuran lapangan', field);
+if (geo) console.log('laga laut', sea, 'pelabuhan tertutup', Object.keys(s.provinces).filter(p => R.blockaded(s, p)).length, 'di lapangan', Object.values(s.armies).filter(a => !a.at && !a.sea).length, 'di laut', Object.values(s.armies).filter(a => a.sea).length, 'dijarah', s.log.filter(l => /menjarah|membakar/.test(l.msg?.k || '')).length, 'pertempuran lapangan', field);
 console.log('victory', JSON.stringify(victoryProgress(s)));
 console.log(s.log.slice(-8).map(l => l.msg ? msgText(l.msg) : l.text).join('\n'));

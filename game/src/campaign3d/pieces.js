@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { unpack } from '../render3d/glb.js';
 
-const FACES = 32, base = new URL('../../assets/models/', import.meta.url).href;
-export const FACE_ROW = { nusantara: 0, tenggara: 4, tiongkok: 8, korea: 12, jepang: 16, india: 20, persia: 24, stepa: 28 };
+const FACES = 36, base = new URL('../../assets/models/', import.meta.url).href;
+export const FACE_ROW = { nusantara: 0, tenggara: 4, tiongkok: 8, korea: 12, jepang: 16, india: 20, persia: 24, stepa: 28, portugal: 32 };
 
 export async function loadPieces() {
   const [gltf, face] = await Promise.all([fetch(base + 'peta.glb').then(async r => { if (!r.ok) throw new Error(`peta.glb: ${r.status}`); return new GLTFLoader().parseAsync(await unpack(await r.arrayBuffer()), ''); }), new THREE.TextureLoader().loadAsync(base + 'peta-wajah.webp')]);
@@ -110,7 +110,7 @@ diffuseColor.rgb = w;
 
 export class Stock extends THREE.Group {
   constructor({ shapes, face }, uniforms, { shadow = true, trees = false } = {}) {
-    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4() }, lebat: { value: 1 }, ...uniforms };
+    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4(0, 0, 0, 0) }, lebat: { value: 1 }, ...uniforms };
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U);
@@ -132,6 +132,11 @@ export class Stock extends THREE.Group {
     const i = m.count++, a = m.instanceMatrix.array, o = i * 16, c = Math.cos(turn), q = Math.sin(turn);
     a[o] = c * s; a[o + 1] = 0; a[o + 2] = -q * s; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = q * sz; a[o + 9] = 0; a[o + 10] = c * sz; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
     const k = m.corak.array, p = i * 4; k[p] = color.r; k[p + 1] = color.g; k[p + 2] = color.b; k[p + 3] = face;
+  }
+  // Seperti put(), dengan matriks bebas: kapal yang oleng, layar, dan awaknya.
+  set(name, matrix, color, face = 0) {
+    let m = this.sets[name]; if (!m || m.count >= m.room) m = this.grow(name, m);
+    const i = m.count++, k = m.corak.array, p = i * 4; m.instanceMatrix.array.set(matrix.elements, i * 16); k[p] = color.r; k[p + 1] = color.g; k[p + 2] = color.b; k[p + 3] = face;
   }
   grow(name, old) {
     const shape = this.shapes[name]; if (!shape) throw new Error(`bentuk "${name}" tidak ada di peta.glb`);

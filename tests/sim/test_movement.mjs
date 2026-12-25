@@ -43,7 +43,7 @@ const steps = (s, sec, each) => { for (let i = 0; i < sec * 20; i++) { s.step();
   assert(foot.every(f => gapTo(riders[0], f) >= 0));
 }
 { // every unit that carries a shield says which one; two-handed weapons, cannon and elephants carry none
-  const kinds = new Set(['tameng', 'dang', 'rotan', 'dhal', 'salawaku', 'talawang']);
+  const kinds = new Set(['tameng', 'dang', 'rotan', 'dhal', 'salawaku', 'talawang', 'rodela']);
   for (const u of Object.values(UNITS)) {
     if (/perisai|tameng/i.test(`${u.name} ${u.desc || ''}`) && !RANGED.has(u.cls)) assert(u.shield > 0, `${u.id} is described with a shield but has none`);
     if (u.shield) { assert(kinds.has(u.shieldType), `${u.id}: unknown shieldType ${u.shieldType}`); assert(!['art', 'rocket', 'ele', 'gun'].includes(u.cls), `${u.id} cannot carry a shield`); }

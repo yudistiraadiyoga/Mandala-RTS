@@ -14,9 +14,12 @@ import { newGeneral, generalFx, generalTraits, battleFx, recordBattle } from './
 import { GEN_TRAITS } from '../data/traits.js';
 import { gateOpen } from './agents.js';
 import * as G from './geo.js';
+import { autoNaval, navalBattle, prizeGold, stormLoss, stormNote } from './naval.js';
 import { levy, sendHome, refill } from './population.js';
 import { CLASSES, POP_RULES } from '../data/population.js';
 import { ZOC } from '../data/geo.js';
+import { FLEET } from '../data/naval.js';
+import { MARRY } from '../data/diplomacy.js';
 import { T, L, M, REFS } from '../i18n/index.js';
 REFS.trait = v => L(GEN_TRAITS[v.trait]?.name);
 
@@ -126,9 +129,9 @@ export function march(s, army, goal) {
   if (o !== army.faction && R.atWar(s, army.faction, o)) { captureProvince(s, goal.city, army.faction); army.moves = 0; }
   R.touch(s); return go;
 }
-// Pertempuran di lapangan terbuka, di medan tempat musuh berdiri. Pasukan sendiri di dekatnya ikut di kedua pihak.
+// Armada lawan armada: pertempuran laut. Pertempuran di lapangan terbuka, di medan tempat musuh berdiri. Pasukan sendiri di dekatnya ikut di kedua pihak.
 export function fieldBattle(s, army, foe) {
-  if (!foe || foe.sea || army.sea) return null;
+  if (!foe || !foe.sea !== !army.sea) return null; if (foe.sea) return navalBattle(s, army, foe);
   if (foe.at) return battleAt(s, army, foe.at);
   const near = f => Object.values(s.armies).filter(a => a.faction === f && a !== army && a !== foe && !a.sea && !a.at && G.gap(a, foe) <= ZOC.reinforce).map(a => a.id), P = s.provinces[foe.prov];
   return {
@@ -217,7 +220,7 @@ export function battleSides(s, b) {
 // ---------- auto resolve ----------
 export function autoResolve(s, b, rngSeed) {
   const rng = makeRng(rngSeed ?? (s.rng + s.turn * 7919));
-  const sides = battleSides(s, b);
+  const sides = battleSides(s, b); if (b.naval) { const res = autoNaval(s, b, sides, (rngSeed ?? (s.rng + s.turn * 7919)) >>> 0); s.rng = (s.rng + 1013904223) >>> 0; return res; }
   const pw = list => list.reduce((t, u) => t + R.unitPower(u), 0);
   let pa = pw(sides.att), pd = pw(sides.def);
   // which weapons meet which bodies: the averages of the battle formulas, within limits so that numbers still count most
@@ -341,6 +344,7 @@ export function applyBattle(s, b, res) {
   if (s.wars[wk]) s.wars[wk].score[winF] = (s.wars[wk].score[winF] || 0) + 1;
   if (winF === s.player) s.stats.battlesWon++; else if (loseF === s.player) s.stats.battlesLost++;
 
+  const prize = b.naval ? prizeGold(b, res) : 0; if (prize && s.factions[winF]) { s.factions[winF].gold += prize; log.push(T('{0} merampas {1} kapal, senilai {2} emas.', FACTIONS[winF].name, res.prizes[res.winner], prize)); }
   // losers retreat or are destroyed
   const loserArmies = attWon ? b.defender.armies : b.attacker.armies;
   for (const aid of loserArmies) {
@@ -349,7 +353,7 @@ export function applyBattle(s, b, res) {
     if (s.geo ? !attWon && !a.at : !attWon && (a.prov !== b.pid || R.friendly(s, a.faction, s.provinces[b.pid].owner) || a.faction === 'rebels') || s.geo && !attWon && (a.faction === 'rebels' || R.friendly(s, a.faction, s.provinces[b.pid].owner))) { a.moves = 0; a.pendingPath = null; continue; } // attacker stays where it was; a beaten storming party falls back
     const dest = s.geo ? G.retreat(s, a) : retreatTarget(s, a);
     if (!dest && !attWon && siegeOf(s, b.pid)?.by === a.faction) { a.moves = 0; a.pendingPath = null; continue; } // nowhere to go: back to the siege lines
-    if (dest) { if (!s.geo) a.prov = dest; a.moves = 0; log.push(T("Sisa pasukan {0} mundur ke {1}.", a.general.name, PROV[dest].name)); }
+    if (dest) { if (!s.geo) a.prov = dest; a.moves = 0; log.push(b.naval ? T('Sisa armada {0} menyingkir ke lautan dekat {1}.', a.general.name, PROV[dest].name) : T("Sisa pasukan {0} mundur ke {1}.", a.general.name, PROV[dest].name)); }
     else { log.push(T("Pasukan {0} terkepung dan menyerah.", a.general.name)); delete s.armies[aid]; }
   }
   // empty winner armies (pyrrhic) are removed too
@@ -398,6 +402,7 @@ export function captureProvince(s, pid, newOwner) {
   if (old !== 'rebels' && newOwner !== 'rebels') for (const k of CLASSES) P.pop[k] = Math.round(P.pop[k] * POP_RULES.conquest);
   P.owner = newOwner; P.recent = 6; P.unrest = 0; P.garrisonDmg = 0.6; P.build = null; P.orderMods = [];
   if (P.buildings.tembok) P.buildings.tembok = Math.max(0, P.buildings.tembok - 1);
+  if (old && R.claimOn(s, newOwner, old)) P.orderMods.push({ text: "Klaim takhta", v: MARRY.claim.order, turns: MARRY.claim.orderTurns });
   if (newOwner === s.player) s.stats.captured++;
   const of = s.factions[old];
   if (of) {
@@ -427,6 +432,7 @@ export function captureProvince(s, pid, newOwner) {
 export function checkDestroyed(s, f) {
   const fs = s.factions[f]; if (!fs || !fs.alive || f === 'rebels') return;
   if (R.ownedProvinces(s, f).length) return;
+  if (FACTIONS[f].seaborne && R.factionArmies(s, f).length) return; // still afloat
   // armies without land: disband
   for (const a of R.factionArmies(s, f)) delete s.armies[a.id];
   fs.alive = false; fs.governors = {};
@@ -436,9 +442,11 @@ export function checkDestroyed(s, f) {
   delete s.vassals[f]; for (const v in s.vassals) if (s.vassals[v] === f) delete s.vassals[v];
   delete s.tributeMing[f];
   for (const k of Object.keys(s.naps)) if (k.split('|').includes(f)) delete s.naps[k];
+  for (const k of Object.keys(s.marriages)) if (k.split('|').includes(f)) delete s.marriages[k];
+  for (const k of Object.keys(s.claims)) if (k.split('>').includes(f)) delete s.claims[k];
   for (const k of Object.keys(s.access)) if (k.split('>').includes(f)) delete s.access[k];
   s.payments = s.payments.filter(p => p.from !== f && p.to !== f); s.resDeals = s.resDeals.filter(p => p.from !== f && p.to !== f);
-  s.log.push({ turn: s.turn, msg: M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });
+  s.log.push({ turn: s.turn, msg: FACTIONS[f].seaborne ? M("Sisa armada {0} berlayar pulang.", { fac: f }) : M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });
   if (f === s.player) s.defeated = true;
   R.touch(s);
 }
@@ -498,9 +506,10 @@ export function upkeepArmies(s) {
     const P = s.provinces[a.prov]; const TX = PROV[a.prov].terrain; const F = FACTIONS[a.faction];
     const own = !a.sea && (P.owner === a.faction || R.friendly(s, a.faction, P.owner)), cut = own && siegeOf(s, a.prov); // no recruits reach a besieged city
     const replen = 1 + R.fmod(a.faction, 'replen') + (generalFx(a.general).replen || 0);
+    const storm = a.sea ? stormLoss(s, a) : 0; if (storm) stormNote(s, a, storm);
     for (const u of a.units) {
       const d = UNITS[u.t];
-      if (cut) continue;
+      if (cut) continue; if (a.sea) { u.men = Math.max(1, Math.round(u.men * (1 - FLEET.attrition - storm))); continue; }
       if (own) {
         let rate = 0.08 + 0.04 * (P.buildings.barak ? 1 : 0) + (P.owner === a.faction ? 0.03 * (P.buildings.pemerintahan || 0) : 0);
         const want = Math.min(d.men - u.men, Math.round(d.men * rate * replen));

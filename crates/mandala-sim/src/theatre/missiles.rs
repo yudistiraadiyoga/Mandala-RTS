@@ -1,9 +1,9 @@
 //! Anak panah, peluru, lembing, bola meriam, batu, dan roket: terbang, mengenai, lalu tertancap.
 
 use super::{Act, Theatre, Troop, set};
-use crate::battle_sim::{Clip, DT};
 use crate::combat::duel::NONE;
 use crate::combat::events::{Kind, part};
+use crate::combat::pose::{Clip, DT};
 use crate::math::{atan2, cos, sin};
 use crate::render_buf::MATRIX;
 

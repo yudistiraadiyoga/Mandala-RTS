@@ -44,6 +44,9 @@ BODY = {
     'persia_1': dict(baju=(CLOTH, (.80, .74, .62), .45), lengan=2, hem=.46, silang=True, sabuk=1., kaki='celana', celana=(CLOTH, (.36, .28, .22), 0), alas='bot'),
     'persia_2': dict(baju=(CLOTH, (.92, .90, .84), .70), lengan=2, hem=.42, sabuk=1., kaki='celana', celana=(CLOTH, (.34, .26, .22), 0), alas='bot', zirah=(MAIL, (.62, .63, .66), 0), rok=.60, kembang=.066),
     'persia_3': dict(baju=(SILK, (.95, .90, .80), .70), lengan=2, hem=.40, sabuk=1., kaki='celana', celana=(CLOTH, (.30, .22, .20), 0), alas='bot', zirah=(MAIL, (.70, .71, .74), 0), bahu=(IRON, STEEL, 0), rok=.52, bilah=True, kembang=.062),
+    'portugal_1': dict(baju=(CLOTH, (.88, .84, .74), .0), lengan=2, hem=.80, sabuk=0., kaki='celana', celana=(CLOTH, (.46, .40, .34), 0), alas='sepatu', rompi=.85),
+    'portugal_2': dict(baju=(CLOTH, (.96, .88, .78), .75), lengan=2, hem=.80, sabuk=0., kaki='celana', celana=(CLOTH, (.30, .27, .30), 0), alas='sepatu', zirah=(IRON, (.62, .63, .66), 0)),
+    'portugal_3': dict(baju=(SILK, (.96, .86, .76), .75), lengan=2, hem=.78, sabuk=0., kaki='celana', celana=(CLOTH, (.62, .16, .13), 0), alas='bot', zirah=(IRON, STEEL, 0), bahu=(IRON, STEEL, 0), rok=.76, bilah=True),
     'stepa_1': dict(baju=(CLOTH, (.92, .82, .68), .60), lengan=2, hem=.40, silang=True, sabuk=0., kaki='celana', celana=(CLOTH, (.38, .28, .20), 0), alas='bot', bulu=True),
     'stepa_2': dict(baju=(CLOTH, (.86, .76, .62), .60), lengan=2, hem=.42, silang=True, sabuk=0., kaki='celana', celana=(LEATHER, (.36, .24, .16), 0), alas='bot', zirah=(LAMELLAR, (.86, .56, .36), .12), rok=.66, bulu=True, kembang=.070),
     'stepa_3': dict(baju=(CLOTH, (.80, .68, .54), .55), lengan=2, hem=.40, sabuk=0., kaki='celana', celana=(LEATHER, (.34, .22, .15), 0), alas='bot', zirah=(LAMELLAR, (.96, .94, .96), .22), bahu=(LAMELLAR, (.96, .94, .96), .22), rok=.50, bilah=True, kembang=.062),
@@ -490,6 +493,38 @@ def headgear(m, kind, lod):
             rusuk(m, P[2:7], 4, .0036, GOLDM if not kulit else (IRON, IRONC, 0))
         aventail(m, lod, (LAMELLAR, (.90, .70, .52), .25) if not kulit else (LEATHER, (.52, .32, .19), 0), 1.15, lis=(LEATHER, (.52, .16, .10), 0) if not kulit else (FUR, (.40, .27, .17), 0))
         spike(m, lod, .164, .05, .006, STEELM, ((.12, .09, .08), 0, .15))
+    elif kind == 'tonsur':  # rahib Fransiskan dan Dominikan: lingkar rambut, ubun-ubun dicukur
+        cap(m, lod, [(.010, .094, .096, .112), (.040, .099, .101, .116), (.068, .096, .096, .112), (.090, .080, .080, .094), (.094, .070, .070, .084)], (HAIR, (.20, .13, .09), 0), mid=(0, 1, 3, 4), far=(0, 2, 4), uv_scale=(7, 1))
+    elif kind in ('gorro', 'gorro_bulu'):  # topi beledu bundar Portugis; milik bangsawan berbulu dan bermedali
+        kaya = kind == 'gorro_bulu'
+        mat = (SILK, (.16, .12, .15), 0) if kaya else (CLOTH, (.92, .80, .72), .80)
+        cap(m, lod, [(.034, .092, .100, .108), (.050, .097, .105, .113), (.056, .108, .116, .124), (.082, .124, .128, .138), (.104, .112, .112, .126), (.118, .066, .066, .076), (.120, 0, 0, 0)], mat, mid=(0, 1, 3, 4, 6), far=(0, 3, 6), uv_scale=(6, 2))
+        if lod < 2:
+            band(.036, .054, .097, (CLOTH, (.12, .10, .11), 0))
+        if kaya:
+            m.lathe([(.017, 0), (.013, .006), (0, .010)][:: by(lod, 1, 2, 2)], by(lod, 10, 5, 4), E + [.052, .062, .100], 'head', GOLD, R=rot('y', .5) @ rot('x', np.pi / 2), color=GOLDC)
+            m.tube([E + v for v in ([.060, .074, .098], [.098, .128, .050], [.118, .150, -.030], [.112, .120, -.105])], [(.006, .004), (.024, .008), (.028, .008), (.004, .003)], by(lod, 7, 4, 3), bones='head', layer=HAIR, color=WHITE)
+    elif kind == 'capacete':  # helm bertepi turun, tempurung meruncing: umum di Iberia sekitar 1500
+        _, P = cap(m, lod, [(.020, .150, .166, .170), (.034, .124, .136, .142), (.046, .096, .105, .113), (.056, .094, .102, .110), (.090, .084, .094, .102), (.122, .058, .068, .074), (.146, .024, .032, .034), (.156, 0, .006, 0)], STEELM, mid=(0, 2, 4, 6, 7), far=(0, 2, 5, 7), uv_scale=(7, 3))
+        if lod == 0:
+            dome(m, 0, [(.017, .150, .166, .170), (.034, .096, .105, .113)][::-1], uv_scale=(7, 1), layer=IRON, color=(.30, .30, .32))
+            a = np.linspace(0, 2 * np.pi, 25)
+            rope(m, np.stack([.150 * np.sin(a), 0 * a + .020, np.where(np.cos(a) > 0, .166, .170) * np.cos(a) - .004], 1) + E, .0035, 'head', 4, layer=IRON, color=IRONC)
+            rope(m, [E + [0, y, z] for y, z in ((.056, .100), (.090, .094), (.122, .068), (.150, .030), (.158, 0), (.146, -.036), (.122, -.076), (.090, -.104))], .0040, 'head', 4, layer=IRON, color=STEEL)
+            band(.050, .058, .096, (LEATHER, (.30, .17, .10), 0))
+            for s in (1, -1):  # tali dagu
+                m.tube([E + v for v in ([s * .090, .030, .010], [s * .086, -.040, .024], [s * .056, -.108, .046], [0, -.128, .058])], [(.003, .008)] * 4, 4, axes=AX, bones='head', layer=LEATHER, color=(.30, .17, .10))
+    elif kind in ('celada', 'celada_emas'):  # helm salada terbuka berekor di tengkuk
+        gold = kind == 'celada_emas'
+        cap(m, lod, [(.038, .097, .105, .113), (.052, .098, .106, .114), (.090, .090, .097, .106), (.120, .066, .072, .082), (.138, .034, .038, .044), (.143, 0, 0, 0)], STEELM, mid=(0, 2, 3, 5), far=(0, 2, 5), uv_scale=(7, 3))
+        aventail(m, lod, STEELM, 1.10, rows=((.044, .098, .114), (-.010, .102, .120), (-.052, .110, .140), (-.074, .120, .172)), lis=GOLDM if gold else (IRON, IRONC, 0))
+        if lod == 0:
+            rope(m, [E + [0, y, z] for y, z in ((.052, .107), (.100, .094), (.140, .034), (.147, -.004), (.140, -.044), (.100, -.102), (.052, -.116))], .0055, 'head', 3, **kw_of(GOLDM if gold else STEELM))
+            band(.040, .050, .099, GOLDM if gold else (LEATHER, (.30, .17, .10), 0))
+            for s in (1, -1):
+                m.lathe([(.012, 0), (.008, .005), (0, .007)], 8, E + [s * .101, .046, .010], 'head', GOLD, R=rot('y', s * np.pi / 2) @ rot('x', np.pi / 2), color=GOLDC)
+        if gold:
+            spike(m, lod, .140, .030, .005, GOLDM, ((.92, .90, .84), .75, .13))
     # topi istana untuk potret
     elif kind == 'wushamao':  # topi kasa hitam pejabat dan kaisar Ming
         cap(m, 0, [(.034, .091, .099, .107), (.064, .092, .100, .108), (.092, .084, .090, .106), (.100, .070, .060, .108), (.150, .062, .040, .104), (.172, .034, .016, .082), (.176, 0, 0, -.03)], (CLOTH, (.06, .055, .065), 0))
@@ -537,7 +572,7 @@ def headgear(m, kind, lod):
         raise SystemExit(f'penutup kepala tidak dikenal: {kind}')
 
 
-HATS = ('jamang', 'ikat', 'destar', 'hachimaki', 'kabuto', 'enggang', 'burung', 'caping', 'caping_besi', 'chada', 'topi_tembaga', 'helm_ming', 'helm_istana', 'helm_joseon', 'helm_raja_timur', 'topi_bambu', 'jeonrip', 'ikat_putih', 'kerudung', 'gundul', 'serban', 'serban_putih', 'serban_faksi', 'khud', 'khud_emas', 'khud_serban', 'bulu', 'bulu_raja', 'helm_mongol', 'helm_kulit', 'makuta', 'serban_raja')
+HATS = ('tonsur', 'gorro', 'gorro_bulu', 'capacete', 'celada', 'celada_emas', 'jamang', 'ikat', 'destar', 'hachimaki', 'kabuto', 'enggang', 'burung', 'caping', 'caping_besi', 'chada', 'topi_tembaga', 'helm_ming', 'helm_istana', 'helm_joseon', 'helm_raja_timur', 'topi_bambu', 'jeonrip', 'ikat_putih', 'kerudung', 'gundul', 'serban', 'serban_putih', 'serban_faksi', 'khud', 'khud_emas', 'khud_serban', 'bulu', 'bulu_raja', 'helm_mongol', 'helm_kulit', 'makuta', 'serban_raja')
 COURT = ('makuta', 'eboshi', 'gelung', 'chada_raja', 'wushamao', 'yishan', 'ikseon', 'taj', 'boqta', 'bhre', 'gache', 'kerudung_ratu')
 
 
@@ -603,13 +638,18 @@ def shield(m, kind, lod):
             kubah = lambda r: .085 * (1 - (r / .29) ** 2)
             for r0, r1 in ((.232, .250), (.058, .0)) if lod == 0 else ((.075, .0),):
                 m.lathe([(r0, kubah(r0) + .001), ((r0 + r1) / 2, kubah((r0 + r1) / 2) + .008), (r1, kubah(r1) + .002)][:: 1 if r1 < r0 else -1], by(lod, 18 if r1 else 10, 6), c, 'hand_L', GOLD, R=rot('z', -np.pi / 2), color=GOLDC)
+    elif kind == 'rodela':  # perisai baja bundar Iberia, polos dengan lis dan duri tengah
+        plate_shield(m, lod, round_line(lod, .30, .30), .060, (IRON, (.66, .67, .70), 0), (IRON, IRONC, 0), .045, [(.262 * np.sin(a), .262 * np.cos(a), .012) for a in np.arange(6) * np.pi / 3])
+        if lod < 2:  # gelang cat warna kerajaan
+            c, kubah = rig.J['hand_L'] + rig.FIST + [.050 + .014, .02, 0], lambda r: .060 * (1 - (r / .30) ** 2)
+            m.lathe([(.225, kubah(.225) + .002), (.190, kubah(.190) + .006), (.155, kubah(.155) + .002)][:: by(lod, 1, 2)], by(lod, 16, 7), c, 'hand_L', PLAIN, R=rot('z', -np.pi / 2), color=(1, 1, 1), team=1.)
     elif kind == 'salawaku':  # perisai Maluku berpinggang ramping, bertatah kerang
         plate_shield(m, lod, closed([(.02, .42), (.115, .43), (.085, .22), (.048, 0), (.085, -.22), (.115, -.42), (.02, -.41)] if lod == 0 else [(.115, .43), (.048, 0), (.115, -.42)]), .030, (WOOD, (.12, .08, .07), 0), (WOOD, (.92, .90, .84), 0), None, [(0, y, .024) for y in (-.33, -.22, -.11, 0, .11, .22, .33)])
     elif kind == 'talawang':  # perisai Dayak segi enam panjang
         plate_shield(m, lod, closed([(.0, .62), (.19, .38), (.20, 0), (.19, -.38), (.0, -.60)] if lod == 0 else [(.0, .62), (.19, .38), (.19, -.38), (.0, -.60)]), .045, (WOOD, (.88, .78, .58), .18), (WOOD, (.22, .13, .09), 0), .045, [(.07, .22, .026), (-.07, .22, .026), (.07, -.22, .026), (-.07, -.22, .026), (0, .38, .020), (0, -.38, .020)])
 
 
-SHIELDS = ('bundar', 'tameng', 'anyaman', 'dang', 'rotan', 'dhal', 'salawaku', 'talawang')
+SHIELDS = ('bundar', 'tameng', 'anyaman', 'dang', 'rotan', 'dhal', 'rodela', 'salawaku', 'talawang')
 
 
 # ---------- senjata ----------
@@ -678,6 +718,18 @@ def sword(m, kind, lod, bone='weapon', R=np.eye(3), o=None):
         guard_disc(m, lod, .074, .032, .040, bone, R, o)
         if kind == 'dao' and lod == 0:
             tassel(m, o + R @ [0, -.10, 0], .10, .018, bone, (.62, .10, .06), 0, 6, R=R)
+    elif kind == 'espada':  # pedang lurus bermata dua dengan palang silang
+        t = np.linspace(0, 1, by(lod, 7, 4, 2))
+        w = .044 * (1 - .40 * t) * np.sqrt(np.maximum(1 - t ** 16, 0)) + .001
+        for f in (1, -1):
+            m.grid(np.stack([np.stack([0 * t + x * f, .07 + .80 * t, z * w / 2], 1) for x, z in ((0, -1), (.005, 0), (0, 1))], 1) @ R.T + o, (1, 3), flip=f < 0, layer=IRON, color=STEEL, bones=bone)
+        grip(m, lod, -.105, .060, .013, bone, (.26, .14, .09), LEATHER, R, o, None)
+        if lod < 2:
+            m.box(o + R @ [0, .066, 0], (.016, .015, .200), bone, IRON, R=R, color=IRONC)
+        if lod == 0:
+            m.lathe([(0, -.022), (.020, -.014), (.026, 0), (.020, .014), (0, .022)], 10, o + R @ [0, -.120, 0], bone, IRON, R=R, color=STEEL)
+            a = np.linspace(-np.pi / 2, np.pi / 2, 7)  # cincin pelindung jari di depan palang
+            rope(m, np.stack([0 * a, .072 + .036 * np.cos(a), .036 * np.sin(a)], 1) @ R.T + o, .0045, bone, 4, layer=IRON, color=IRONC)
     else:  # talwar, kilij, dan pedang stepa
         edge_blade(m, lod, [(.07 + .68 * t - .03 * t ** 3, -.008 - .15 * t ** 2.1) for t in u], [.028 + .008 * t - .034 * max(t - .85, 0) / .15 + .001 for t in u], **B)
         grip(m, lod, -.085, .060, .012, bone, (.74, .56, .26), GOLD, R, o)
@@ -833,7 +885,7 @@ def weapon(m, kind, lod):
         sword(m, kind, lod)
 
 
-WEAPONS = ('tombak', 'naginata', 'yari', 'tombakpanjang', 'glaif', 'tongkat', 'tombakkuda', 'galahpelantak', 'krabiganda', 'komposit', 'yumi', 'busurpanjang', 'busursilang', 'istinggar', 'senapantangan', 'sumpit', 'lembing', 'katana', 'keris', 'parang', 'mandau', 'kampilan', 'dao', 'talwar')
+WEAPONS = ('tombak', 'naginata', 'yari', 'tombakpanjang', 'glaif', 'tongkat', 'tombakkuda', 'galahpelantak', 'krabiganda', 'komposit', 'yumi', 'busurpanjang', 'busursilang', 'istinggar', 'senapantangan', 'sumpit', 'lembing', 'katana', 'keris', 'parang', 'mandau', 'kampilan', 'dao', 'talwar', 'espada')
 
 
 # ---------- tambahan ----------

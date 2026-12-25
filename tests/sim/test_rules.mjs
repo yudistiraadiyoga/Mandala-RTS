@@ -22,7 +22,7 @@ check('workRate', 20000, () => [int(0, 4000), int(0, 12), real(-0.2, 0.6)]);
 check('siegeStep', 40000, () => [real(0, 3), real(-3, 9), real(0, 20), int(0, 1), int(0, 2), int(0, 2), int(0, 2), int(-1, 3), real(0, 40), real(0.25, 1), flip() ? 1 : 0.5]);
 check('wallWorth', 20000, () => [int(0, 3), int(0, 2), int(0, 2), int(0, 2), int(0, 2)]);
 const context = () => Float64Array.from([flip(), flip(), int(-100, 100), real(0.05, 4), int(-1, 2), real(34, 120), flip() ? int(-15, 15) : 0, flip() ? 8 : 0, flip(), real(0, 100), flip(), int(0, 40), real(0, 9), real(0, 9), int(0, 5), int(0, 5), flip(), flip(), int(0, 6), int(0, 100), flip(), int(1, 40)], Number);
-const items = () => Float64Array.from(Array.from({ length: int(1, 6) }, () => { const k = int(0, 11); return [k, int(0, 1), k === 11 ? int(0, 1) : k === 10 ? real(-500, 9000) : int(0, 60) * 25]; }).flat());
+const items = () => Float64Array.from(Array.from({ length: int(1, 6) }, () => { const k = int(0, 12); return [k, int(0, 1), k === 6 || k > 10 ? int(0, 1) : k === 10 ? real(-500, 9000) : int(0, 60) * 25]; }).flat());
 if (context().length !== CTX.length) { console.log('GAGAL jumlah angka konteks'); bad++; }
 check('deal', 60000, () => [context(), items()]);
 check('loyalty', 60000, () => [Float64Array.from([flip(), int(0, 100), int(-20, 20), int(0, 100), int(0, 3), int(0, 22), int(0, 30), real(0, 5), int(0, 9), flip(), real(-12, 2), flip(), int(-5, 3), real(-20, 20), int(1, 90), int(0, 2), flip(), flip(), flip()].slice(0, LOYAL_CTX.length), Number)]);

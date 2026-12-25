@@ -1,9 +1,9 @@
 //! Tubuh yang terlempar oleh kuda, gajah, atau ledakan: gravitasi, pantulan, gesekan, dan jungkir balik.
 
 use super::{Act, Theatre};
-use crate::battle_sim::{Clip, DT, Face, LAST};
 use crate::combat::duel::NONE;
 use crate::combat::events::Kind;
+use crate::combat::pose::{Clip, DT, Face, LAST};
 use crate::math::{TAU, angle_diff, cos, sin};
 
 const GRAVITY: f32 = 9.8;

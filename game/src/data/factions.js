@@ -10,6 +10,7 @@ export const CULTURES = {
   india: { name: 'India Selatan & Dekkan', gov: 'Durbar', region: 'Asia Selatan' },
   persia: { name: 'Persia–Turkik', gov: 'Divan', region: 'Asia Tengah', horsey: true },
   stepa: { name: 'Stepa', gov: 'Ordu', region: 'Asia Tengah', horsey: true },
+  portugal: { name: 'Portugis', gov: 'Feitoria', region: 'Eropa', foreign: true }, // foreign: datang dari seberang samudra; kota yang direbutnya tidak ikut berganti budaya
 };
 
 export const RELIGIONS = {
@@ -19,6 +20,7 @@ export const RELIGIONS = {
   mahayana: { name: 'Buddha Mahayana & Konfusianisme', temple: 'Kuil & Akademi' },
   shinto: { name: 'Shinto–Buddha', temple: 'Jinja' },
   stepa: { name: 'Kepercayaan Stepa', temple: 'Ovoo' },
+  kristen: { name: 'Katolik', temple: 'Gereja' },
 };
 
 // personality: ekspansionis | pedagang | bertahan | oportunis
@@ -38,7 +40,7 @@ export const FACTIONS = {
   },
   malaka: {
     name: 'Kesultanan Malaka', color: '#1d6b45', culture: 'nusantara', religion: 'islam', playable: true, personality: 'pedagang',
-    difficulty: 'Sulit', gold: 3200, wibawa: 35, techs: ['jalurrempah'],
+    difficulty: 'Sulit', gold: 3200, wibawa: 35, techs: ['jalurrempah'], capitalBuildings: { tembok: 2, pelabuhan: 2 },
     style: 'Dagang dan diplomasi',
     trait: 'Pajak pelabuhan tertinggi (+50% pendapatan pelabuhan); hubungan dagang lebih mudah.',
     intro: 'Parameswara baru saja mendirikan Malaka di tepi selat tersibuk di Asia. Kerajaanmu kecil, tetapi setiap kapal yang lewat adalah emas. Kuasai jalur rempah lewat dagang dan diplomasi.',
@@ -49,7 +51,7 @@ export const FACTIONS = {
   },
   ayutthaya: {
     name: 'Ayutthaya', color: '#d07a1c', culture: 'tenggara', religion: 'theravada', playable: true, personality: 'ekspansionis',
-    difficulty: 'Mudah', gold: 2400, wibawa: 50, techs: [],
+    difficulty: 'Mudah', gold: 2400, wibawa: 50, techs: [], capitalBuildings: { tembok: 2 }, startBuildings: { sukhothai: { tembok: 1 } },
     style: 'Ekspansi darat di lembah sungai',
     trait: 'Gajah perang; panen padi berlimpah (+15% pendapatan provinsi sawah).',
     intro: 'Ayutthaya menguasai lembah Chao Phraya yang subur. Di utara ada Sukhothai dan Lanna, di timur Angkor yang mulai rapuh. Bangun kekuatan gajah perangmu dan jadilah penguasa daratan Asia Tenggara.',
@@ -61,7 +63,7 @@ export const FACTIONS = {
   },
   daiviet: {
     name: 'Đại Việt', color: '#7a3b96', culture: 'tenggara', religion: 'mahayana', playable: true, personality: 'bertahan',
-    difficulty: 'Sulit', gold: 2200, wibawa: 45, techs: ['mesiu'], capitalBuildings: { bengkel: 1 },
+    difficulty: 'Sulit', gold: 2200, wibawa: 45, techs: ['mesiu'], capitalBuildings: { bengkel: 1, tembok: 2 },
     style: 'Bertahan, lalu ekspansi ke selatan',
     trait: 'Senjata api sejak awal; bonus bertahan di hutan dan bukit (+10 moral).',
     intro: 'Dinasti Hồ memerintah Đại Việt, tetapi Kaisar Yongle dari Ming sedang mencari alasan untuk menyerbu. Pertahankan Thăng Long dari raksasa utara, lalu tekan Champa di selatan.',
@@ -85,6 +87,7 @@ export const FACTIONS = {
   },
   ming: {
     name: 'Ming', color: '#d9b11e', culture: 'tiongkok', religion: 'mahayana', playable: true, personality: 'oportunis',
+    marry: false, // istana Ming tidak menjalankan pernikahan politik (heqin) dengan penguasa asing
     difficulty: 'Sedang', gold: 4500, wibawa: 85, techs: ['mesiu', 'formasi'], capitalBuildings: { istal: 3, bengkel: 1 }, startBuildings: { beiping: { bengkel: 1 } },
     style: 'Raksasa birokrasi',
     trait: 'Pasukan terbesar dan senjata api; korupsi tinggi (+10% korupsi di semua lingkar).',
@@ -217,6 +220,8 @@ export const FACTIONS = {
   mughal: { name: 'Mughal', color: '#2c7a2c', culture: 'persia', religion: 'islam', event: true, personality: 'ekspansionis' },
   hosokawa: { name: 'Klan Hosokawa', color: '#c94f7c', culture: 'jepang', religion: 'shinto', event: true, personality: 'oportunis' },
   yamana: { name: 'Klan Yamana', color: '#9a5fd0', culture: 'jepang', religion: 'shinto', event: true, personality: 'oportunis' },
+  // seaborne: hidup dari armadanya. Tidak runtuh saat kehilangan kota terakhir selama masih punya pasukan, dan hanya mengincar kota pelabuhan.
+  portugis: { name: 'Portugis (Estado da Índia)', color: '#e9e4d2', culture: 'portugal', religion: 'kristen', event: true, seaborne: true, techs: ['formasi', 'mesiu', 'zirah', 'meriam', 'navigasi'], marry: false, personality: 'ekspansionis' },
   rebels: { name: 'Pemberontak', color: '#6b6b6b', culture: null, religion: null, special: true },
 };
 
@@ -244,6 +249,7 @@ export const GENERAL_NAMES = {
   india: ['Harihara', 'Bukka', 'Deva Raya', 'Lakkanna Dandesa', 'Mallappa Odeya', 'Firuz Khan', 'Mahmud Gawan', 'Khalaf Hasan', 'Malik Ahmad', 'Yusuf Adil', 'Fath Ullah', 'Sayyid Khizr', 'Iqbal Khan', 'Mallu Khan', 'Rana Lakha', 'Rao Chunda', 'Kapilendra', 'Anavema', 'Singhabhupala', 'Raja Ganesha'],
   persia: ['Shah Rukh', 'Khalil Sultan', 'Pir Muhammad', 'Ulugh Beg', 'Iskandar Sultan', 'Baysunghur', 'Shaykh Nur ad-Din', 'Amir Khudaydad', 'Jahan Shah', 'Shah Malik', 'Amir Sulayman', 'Mirza Umar', 'Sayyid Ahmad', 'Babur', 'Humayun', 'Bayram Khan', 'Mir Alishir', 'Husayn Bayqara', 'Abu Said', 'Amir Chakmak'],
   stepa: ['Örüg Temür', 'Arughtai', 'Mahmud Taishi', 'Toghan', 'Esen Taishi', 'Öljei Temür', 'Delbeg', 'Adai', 'Bunyashiri', 'Taisun', 'Altan', 'Batu Möngke', 'Ismail Taishi', 'Beg Arslan', 'Mönke Temür', 'Ahmad Alak', 'Yunus Khan', 'Uways Khan', 'Barak Khan', 'Abul Khayr'],
+  portugal: ['Fernão Pires de Andrade', 'Rui de Brito Patalim', 'António de Abreu', 'Francisco Serrão', 'Aires Pereira de Berredo', 'Duarte da Silva', 'Jorge Nunes de Leão', 'Dinis Fernandes de Melo', 'Simão Afonso Bisagudo', 'Gaspar de Paiva', 'Pêro de Alpoim', 'Jorge Botelho', 'João Lopes de Alvim', 'Garcia de Sá', 'Jorge de Albuquerque', 'Pêro Mascarenhas', 'Lopo de Azevedo', 'Martim Afonso de Sousa'],
 };
 
 for (const f in FACTIONS) if (FACTIONS[f].difficulty) FACTIONS[f].diffKey = FACTIONS[f].difficulty.toLowerCase();
@@ -316,6 +322,7 @@ export const FACTION_TRAITS = {
   velama: FT(['Benteng Telingana', 'Telangana Forts'], { defendMor: 6 }),
   reddi: FT(['Sawah Godavari', 'Godavari Paddies'], { sawahIncome: 0.1 }),
   zamorin: FT(['Raja Laut Malabar', 'Sea King of Malabar'], { portIncome: 0.35 }),
+  portugis: FT(['Carreira da Índia', 'Carreira da Índia'], { seaRange: 2, gunAcc: 0.15, portIncome: 0.25, garrison: 0.25 }, { replen: -0.25, order: -2 }),
 };
 // Every faction of a culture shares these.
 export const CULTURE_TRAITS = { stepa: { horseUpkeep: -0.35 } };

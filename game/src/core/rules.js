@@ -4,7 +4,7 @@ import { FACTIONS, CULTURES, RELIGIONS, fmod, factionMods } from '../data/factio
 import { generalFx, commandFx } from './generals.js';
 import { UNITS, UNITS_BY_CULTURE, GENERAL_UNIT } from '../data/units.js';
 import { BUILDINGS, TECHS, RESOURCES, TERRAIN } from '../data/buildings.js';
-import { SIEGE, WALL_GAIN, fortOf } from '../data/siege.js';
+import { GARRISON, SIEGE, WALL_GAIN, fortOf } from '../data/siege.js';
 import { clamp } from './util.js';
 import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
@@ -14,7 +14,7 @@ import { popFor, heads, taxLoss, classOf } from './population.js';
 import { POP } from '../data/population.js';
 import { agentMoney } from './agents.js';
 import { T, L, REFS } from '../i18n/index.js';
-import { inCity, idleNode, raidedNodes } from './geo.js';
+import { inCity, idleNode, portClosed, raidedNodes } from './geo.js';
 import { NODES, RAID } from '../data/geo.js';
 
 // ---------- caches (invalidated when s.rev or s.turn changes) ----------
@@ -40,6 +40,8 @@ export function armiesIn(s, pid) { return Object.values(s.armies).filter(a => a.
 // ---------- diplomatic status helpers ----------
 export const atWar = (s, a, b) => a !== b && (a === 'rebels' || b === 'rebels' || !!s.wars[pairKey(a, b)]);
 export const allied = (s, a, b) => !!s.alliances[pairKey(a, b)];
+export const inLaws = (s, a, b) => s.marriages[pairKey(a, b)] || null; // see MARRY in data/diplomacy.js
+export const claimOn = (s, f, of) => (s.claims[f + '>' + of] ?? -1) > s.turn;
 export const trading = (s, a, b) => !!s.trade[pairKey(a, b)];
 export const overlordOf = (s, f) => s.vassals[f] || null;
 export const vassalsOf = (s, f) => Object.keys(s.vassals).filter(v => s.vassals[v] === f && s.factions[v]?.alive);
@@ -337,9 +339,9 @@ export function siegeOf(s, pid) {
   for (const id in s.armies) if (s.armies[id].faction === sg.by && inCity(s, s.armies[id], pid)) return sg;
   return null;
 }
-// A harbour is closed when the besieger has an equal one within a sea lane, or a great fleet.
+// A harbour is closed by an enemy fleet off the coast, or when the besieger has an equal one within a sea lane or a great fleet.
 export function blockaded(s, pid) {
-  const sg = siegeOf(s, pid), port = s.provinces[pid].buildings.pelabuhan || 0; if (!sg || !port) return false;
+  const sg = siegeOf(s, pid), port = s.provinces[pid].buildings.pelabuhan || 0; if (!port) return false; if (portClosed(s, pid)) return true; if (!sg) return false;
   return hasTech(s, sg.by, 'armada') || SEA[pid].some(n => (s.provinces[n].owner === sg.by || friendly(s, sg.by, s.provinces[n].owner)) && (s.provinces[n].buildings.pelabuhan || 0) >= port);
 }
 
@@ -351,7 +353,7 @@ export function garrisonUnits(s, pid) {
   const spear = roster.find(u => u.cls === 'spear' && u.tier === 1) || roster[0];
   const spear2 = roster.find(u => u.cls === 'spear' && u.tier === 2) || spear;
   const arch = roster.find(u => (u.cls === 'archer' || u.cls === 'xbow') && u.tier <= 2) || spear;
-  const n = Math.round((1 + (P.buildings.pemerintahan || 0) + 2 * (P.buildings.tembok || 0)) * (1 + fmod(P.owner, 'garrison')));
+  const n = Math.round((GARRISON.base + GARRISON.gov * (P.buildings.pemerintahan || 0) + GARRISON.wall * (P.buildings.tembok || 0) + (s.factions[P.owner].capital === pid ? GARRISON.capital : 0)) * (1 + fmod(P.owner, 'garrison')));
   const out = [];
   for (let i = 0; i < n; i++) {
     const d = i % 3 === 1 ? arch : (i >= 3 && i % 3 === 0 ? spear2 : spear);

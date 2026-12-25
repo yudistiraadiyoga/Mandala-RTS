@@ -85,7 +85,7 @@ BARU DI v0.3
   yang menguasai provinsi di wilayah itu bisa merekrutnya, termasuk penakluk,
   asal ketertiban provinsi 0 atau lebih untuk penduduk berbudaya lain.
   Peta "Wilayah pasukan" menunjukkan batas wilayah dan unit khasnya.
-- Tokoh sejarah: 164 tokoh untuk 27 kerajaan (raja, panglima, penasihat),
+- Tokoh sejarah: 167 tokoh untuk 28 kerajaan (raja, panglima, penasihat),
   misalnya Yongle, Zheng He, Sejong, Shah Rukh, Ulugh Beg, Suhita, Raden
   Gajah, Trailokanat, Lê Lợi, Deva Raya II, Mahmud Gawan.
   Raja naik takhta dan mangkat sesuai tahun sejarahnya; panglima memimpin
@@ -113,14 +113,17 @@ ISI GAME
   populasi tiga kelas, vassal dan upeti, diplomasi dengan nilai kesepakatan dan
   Kesepakatan Cepat, loyalitas panglima dan gubernur, empat agen di peta, musim monsun dan pelayaran, pemberontakan, pembauran budaya,
   event sejarah (Paregreg, wafatnya Timur, Zheng He, Ming menyerbu Dai Viet,
-  Perang Onin, Demak, Babur), 4 jenis kemenangan.
-- Pertempuran: 8 kelompok budaya, 158 unit (84 inti + 74 khas wilayah), formasi, moral, kelelahan,
+  Perang Onin, Demak, Babur, Portugis di Malaka), 4 jenis kemenangan.
+- Pertempuran: 9 kelompok budaya, 166 unit (84 inti + 74 khas wilayah + 8 Portugis), formasi, moral, kelelahan,
   serangan sayap/belakang, terjangan kavaleri, gajah yang bisa panik, senjata
   mesiu yang gagal saat hujan, sungai dan arungan, hutan, bukit, sawah,
   pengepungan kota bertembok, AI pertempuran, pertempuran kustom.
+- Laut (kampanye peta 3D): armada menjaga perairan, memblokade pelabuhan, dan
+  bertempur dengan 14 jenis kapal: menembak, menubruk, atau naik ke kapal lawan.
+- Pernikahan politik dan klaim takhta.
 
 BELUM ADA (rencana berikutnya)
-Pertempuran laut real-time, event kedatangan Portugis, multiplayer.
+Multiplayer.
 
 MEMBANGUN ULANG DARI SUMBER
 Butuh Go 1.24.7+. Jalankan scripts/build.sh (Linux/macOS) atau perintah di dalamnya.

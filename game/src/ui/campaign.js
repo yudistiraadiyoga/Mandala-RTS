@@ -7,6 +7,9 @@ import * as R from '../core/rules.js';
 import * as M from '../core/military.js';
 import * as D from '../core/diplomacy.js';
 import * as SG from '../core/siege.js';
+import * as N from '../core/naval.js';
+import { SHIPS } from '../data/naval.js';
+import { shipKey } from '../battle/naval.js';
 import { STAGES, GEAR, GEAR_ORDER, FORT_OF, FORTS } from '../data/siege.js';
 import { endTurn, resolveOffer, offerText, victoryProgress, VICTORY } from '../core/turn.js';
 import { yearOf, seasonOf, SEASON_NAME, serialize } from '../core/state.js';
@@ -280,22 +283,34 @@ export class CampaignUI {
     if (sides.def.some(u => u.faction === this.me)) return 1;
     return -1;
   }
+  // Perkiraan kekuatan kedua pihak: [penyerang, bertahan].
+  sidePowers(b, sides) {
+    if (b.naval) return [N.sidePower(this.s, b.attacker, sides.att), N.sidePower(this.s, b.defender, sides.def)]; const power = list => list.reduce((t, u) => t + R.unitPower(u), 0);
+    return [power(sides.att), power(sides.def) * R.wallPower(b.walls, b.culture, SG.wallWorth(b.siege))];
+  }
+  battleTitle(b) { return b.naval ? T("Pertempuran laut di dekat {0}", PROV[b.pid].name) : T("Pertempuran di {0}", PROV[b.pid].name); }
+  // Kapal tiap pihak, dari yang terbanyak.
+  shipList(list) { const c = {}; for (const u of list) { const a = this.s.armies[u.army], k = shipKey(R.armyCulture(a || { faction: u.faction }) || 'nusantara', u.t); c[k] = (c[k] || 0) + 1; } return Object.entries(c).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${n}× ${L(SHIPS[k].name)}`).join(', '); }
+  // Angin dan musim bagi pihak kita.
+  windBrief(b, side) {
+    const w = N.windFor(b, side), text = w > 0.4 ? T("Angin berpihak kepada kita. Kapal layar kita lebih cepat sampai dan lebih mudah menubruk.") : w < -0.4 ? T("Angin bertiup dari arah musuh. Kapal layar kita lambat maju; andalkan kapal dayung.") : T("Angin datang dari samping dan tidak memihak siapa pun.");
+    return el('div', { class: 'siege-brief' }, el('b', {}, SEASON_NAME[b.season]), el('p', {}, text), b.naval.rain ? el('p', {}, T("Hujan memadamkan api: panah api hampir tidak berguna.")) : null);
+  }
   async battleFlow(b, playerAttacking) {
     const s = this.s;
     const sides = M.battleSides(s, b);
     const pSide = playerAttacking ? 0 : this.playerSideOf(b);
-    const power = list => list.reduce((t, u) => t + R.unitPower(u), 0);
-    const pa = power(sides.att), pd = power(sides.def) * R.wallPower(b.walls, b.culture, SG.wallWorth(b.siege));
+    const [pa, pd] = this.sidePowers(b, sides);
     const myP = pSide === 0 ? pa : pd, enP = pSide === 0 ? pd : pa;
     const ratio = myP / Math.max(1, myP + enP);
     const att = FACTIONS[b.attacker.faction], def = FACTIONS[b.defender.faction];
     const describe = list => {
-      const c = {}; for (const u of list) { const n = u.general ? T("Panglima") : UNITS[u.t].name; c[n] = (c[n] || 0) + 1; }
+      if (b.naval) return this.shipList(list); const c = {}; for (const u of list) { const n = u.general ? T("Panglima") : UNITS[u.t].name; c[n] = (c[n] || 0) + 1; }
       return Object.entries(c).map(([n, k]) => `${k}× ${n}`).join(', ');
     };
     const men = list => fmt(list.reduce((t, u) => t + u.men, 0));
     const body = el('div', { class: 'battle-pre' },
-      el('p', {}, `${PROV[b.pid].name} · ${TERRAIN[b.terrain].name}${b.walls ? ' · ' + WALL_NAMES[b.walls] : ''}${b.rebelRising ? T(" · pemberontakan") : ''}`),
+      el('p', {}, b.naval ? T("Perairan dekat {0}", PROV[b.pid].name) : `${PROV[b.pid].name} · ${TERRAIN[b.terrain].name}${b.walls ? ' · ' + WALL_NAMES[b.walls] : ''}${b.rebelRising ? T(" · pemberontakan") : ''}`),
       el('div', { class: 'pre-sides' },
         el('div', { class: 'pre-side', style: { '--c': att.color } }, el('h4', {}, T("Penyerang: {0}", att.name)), el('div', { class: 'big' }, T("{0} prajurit", men(sides.att))), el('small', {}, describe(sides.att))),
         el('div', { class: 'pre-side', style: { '--c': def.color } }, el('h4', {}, T("Bertahan: {0}", def.name)), el('div', { class: 'big' }, T("{0} prajurit", men(sides.def))), el('small', {}, describe(sides.def))),
@@ -304,10 +319,10 @@ export class CampaignUI {
     );
     const buttons = [{ text: T("Hasil otomatis"), value: 'auto' }, { text: T("Pimpin langsung"), value: 'manual', primary: true }];
     const lead = s.armies[b.attacker.armies[0]], fresh = playerAttacking && b.siege && b.walls && lead && (!inCity(s, lead, b.pid) || !R.siegeOf(s, b.pid)) && SG.canBesiege(s, lead, b.pid);
-    if (b.siege && b.walls) body.append(this.siegeBrief(b)); if (b.sally || b.relief) body.append(el('p', {}, b.sally ? T("Garnisun keluar menyerang pengepung.") : b.rear?.length ? T("Garnisun keluar dan menyerang pengepung dari belakang.") : T("Pasukan bantuan menyerang pengepung.")));
+    if (b.naval) body.append(this.windBrief(b, pSide)); if (b.siege && b.walls) body.append(this.siegeBrief(b)); if (b.sally || b.relief) body.append(el('p', {}, b.sally ? T("Garnisun keluar menyerang pengepung.") : b.rear?.length ? T("Garnisun keluar dan menyerang pengepung dari belakang.") : T("Pasukan bantuan menyerang pengepung.")));
     if (fresh) buttons.unshift({ text: T("Kepung kota"), value: 'siege' });
     if (playerAttacking) buttons.unshift({ text: T("Batal"), value: 'cancel' });
-    const title = b.sally || b.relief ? T("Patahkan kepungan!") : playerAttacking ? T("Serbu!") : T("{0} menyerang!", att.name);
+    const title = b.sally || b.relief ? T("Patahkan kepungan!") : b.naval && playerAttacking ? T("Cegat armada musuh!") : playerAttacking ? T("Serbu!") : T("{0} menyerang!", att.name);
     audio.play('horn_signal', { vol: 0.7 });
     const choice = await modal({ title, body, buttons, wide: true, dismiss: false, kind: 'war' });
     if (choice === 'cancel') { const a = s.armies[b.attacker.armies[0]]; if (a) a.pendingPath = null; return null; }
@@ -332,8 +347,9 @@ export class CampaignUI {
     const [c0, c1] = contrastColors(pSide === 0 ? colA : colD, pSide === 0 ? colD : colA);
     const colors = pSide === 0 ? [c0, c1] : [c1, c0];
     const seed = (s.seed ^ (s.turn * 9973) ^ b.pid.length * 131) >>> 0;
+    if (b.naval) return { ...N.navalSetup(s, b, sides, seed, colors.map((color, i) => ({ color, isPlayer: pSide === i }))), title: this.battleTitle(b) };
     return {
-      seed, title: T("Pertempuran di {0}", PROV[b.pid].name),
+      seed, title: this.battleTitle(b),
       terrainOpts: { terrain: b.terrain, walls: b.walls, seed, season: b.season, culture: b.culture, religion: b.religion, coastal: b.coastal }, siege: b.siege,
       sides: [
         { name: FACTIONS[b.attacker.faction].name, faction: b.attacker.faction, color: colors[0], units: sides.att, isPlayer: pSide === 0, techs: s.factions[b.attacker.faction]?.techs || [], traits: realmCount(s, b.attacker.faction, 'army') ? ['army'] : [] },
@@ -341,6 +357,7 @@ export class CampaignUI {
       ],
     };
   }
+  shipLosses(res, side) { const me = side ? 'def' : 'att', en = side ? 'att' : 'def'; return `<p>${T("Kapal kita: {0} karam, {1} direbut. Kapal musuh: {2} karam, {3} direbut.", res.sunk[me], res.prizes[en], res.sunk[en], res.prizes[me])}</p>`; }
   async battleSummary(b, res, out, pSide, before) {
     const won = (res.winner === 'att') === (pSide === 0);
     const lost = (key) => {
@@ -354,10 +371,10 @@ export class CampaignUI {
       <table><tr><th></th><th>${T('Awal')}</th><th>${T('Sisa')}</th><th>${T('Gugur')}</th></tr>
       <tr><td>${T('Pasukan kita')}</td><td>${fmt(mine[0])}</td><td>${fmt(mine[1])}</td><td class="neg">${fmt(mine[0] - mine[1])}</td></tr>
       <tr><td>${T('Musuh')}</td><td>${fmt(theirs[0])}</td><td>${fmt(theirs[1])}</td><td class="pos">${fmt(theirs[0] - theirs[1])}</td></tr></table>
-      ${out.captured ? T("<p><b>{0}</b> kini dikuasai {1}.</p>", PROV[b.pid].name, FACTIONS[out.winner].name) : ''}
+      ${b.naval ? this.shipLosses(res, pSide) : ''}${out.captured ? T("<p><b>{0}</b> kini dikuasai {1}.</p>", PROV[b.pid].name, FACTIONS[out.winner].name) : ''}
       ${out.log.map(l => T("<p>{0}</p>", l)).join('')}${res.auto ? T("<p class=\"dim\">Diselesaikan otomatis.</p>") : ''}</div>`;
     if (res.auto) { audio.stinger(won ? 'victory' : 'defeat'); audio.say(won ? T("Kemenangan di {0}!", PROV[b.pid].name) : T("Kita kalah di {0}.", PROV[b.pid].name), { interrupt: true }); }
-    await modal({ title: T("Pertempuran di {0}", PROV[b.pid].name), body, buttons: [{ text: T("Lanjut"), primary: true }], kind: won ? 'good' : 'bad' });
+    await modal({ title: this.battleTitle(b), body, buttons: [{ text: T("Lanjut"), primary: true }], kind: won ? 'good' : 'bad' });
   }
 
   // ---------------- turn flow ----------------
@@ -412,16 +429,16 @@ export class CampaignUI {
     const att = FACTIONS[b.attacker.faction];
     const myArmyIds = new Set((side === 0 ? b.attacker.armies : b.defender.armies).filter(id => s.armies[id]?.faction === this.me));
     void myArmyIds;
-    const power = list => list.reduce((t, u) => t + R.unitPower(u), 0);
-    const pa = power(sides.att), pd = power(sides.def) * R.wallPower(b.walls, b.culture, SG.wallWorth(b.siege));
+    const [pa, pd] = this.sidePowers(b, sides);
     const ratio = side === 0 ? pa / (pa + pd) : pd / (pa + pd);
     const body = el('div', { class: 'battle-pre' },
-      el('p', {}, T("{0} menyerang {1} ({2}{3}).", b.rebelRising ? T("Pemberontak") : att.name, PROV[b.pid].name, TERRAIN[b.terrain].name, b.walls ? ', ' + WALL_NAMES[b.walls] : '')),
+      el('p', {}, b.naval ? T("Armada {0} mencegat armada kita di perairan dekat {1}.", att.name, PROV[b.pid].name) : T("{0} menyerang {1} ({2}{3}).", b.rebelRising ? T("Pemberontak") : att.name, PROV[b.pid].name, TERRAIN[b.terrain].name, b.walls ? ', ' + WALL_NAMES[b.walls] : '')),
       el('div', { class: 'pre-sides' },
-        el('div', { class: 'pre-side', style: { '--c': att.color } }, el('h4', {}, T("Penyerang")), el('div', { class: 'big' }, fmt(sides.att.reduce((t, u) => t + u.men, 0)) + T(" prajurit")), el('small', {}, sides.att.length + T(" unit"))),
-        el('div', { class: 'pre-side', style: { '--c': FACTIONS[b.defender.faction].color } }, el('h4', {}, T("Bertahan")), el('div', { class: 'big' }, fmt(sides.def.reduce((t, u) => t + u.men, 0)) + T(" prajurit")), el('small', {}, sides.def.length + T(" unit") + (b.defender.garrison ? T(" (termasuk garnisun)") : '')))),
+        el('div', { class: 'pre-side', style: { '--c': att.color } }, el('h4', {}, T("Penyerang")), el('div', { class: 'big' }, fmt(sides.att.reduce((t, u) => t + u.men, 0)) + T(" prajurit")), el('small', {}, b.naval ? this.shipList(sides.att) : sides.att.length + T(" unit"))),
+        el('div', { class: 'pre-side', style: { '--c': FACTIONS[b.defender.faction].color } }, el('h4', {}, T("Bertahan")), el('div', { class: 'big' }, fmt(sides.def.reduce((t, u) => t + u.men, 0)) + T(" prajurit")), el('small', {}, b.naval ? this.shipList(sides.def) : sides.def.length + T(" unit") + (b.defender.garrison ? T(" (termasuk garnisun)") : '')))),
       el('div', { class: 'balance' }, el('span', {}, T("Perkiraan kekuatan kita")), el('div', { class: 'bar' }, el('i', { style: { width: (ratio * 100).toFixed(0) + '%' } }))),
     );
+    if (b.naval) body.append(this.windBrief(b, side));
     audio.play('war_horn', { vol: 0.7 });
     if (side === 1) audio.say(T("{0} menyerang {1}!", b.rebelRising ? T("Pemberontak") : att.name, PROV[b.pid].name), { interrupt: true });
     const choice = await modal({ title: side === 1 ? T("Kita diserang!") : T("Pertempuran"), body, buttons: [{ text: T("Hasil otomatis"), value: 'auto' }, { text: T("Pimpin langsung"), value: 'manual', primary: true }], wide: true, dismiss: false, kind: 'war' });
@@ -443,7 +460,7 @@ export class CampaignUI {
       if (p.res.auto) audio.stinger(won ? 'victory' : 'defeat');
       const pre = k => p.before[k].reduce((t, u) => t + u.men, 0), post = k => p.res[k].reduce((t, r) => t + r.menLeft, 0);
       const mk = p.side === 0 ? 'att' : 'def', ek = p.side === 0 ? 'def' : 'att';
-      await modal({ title: T("Pertempuran di {0}", PROV[p.b.pid].name), kind: won ? 'good' : 'bad', buttons: [{ text: T("Lanjut"), primary: true }],
+      await modal({ title: this.battleTitle(p.b), kind: won ? 'good' : 'bad', buttons: [{ text: T("Lanjut"), primary: true }],
         body: T("<div class=\"sum {0}\"><div class=\"sum-big\">{1}</div><table><tr><th></th><th>Awal</th><th>Gugur</th></tr><tr><td>Pasukan kita</td><td>{2}</td><td class=\"neg\">{3}</td></tr><tr><td>Musuh</td><td>{4}</td><td class=\"pos\">{5}</td></tr></table></div>", won ? 'won' : 'lost', won ? T("Kemenangan!") : T("Kekalahan"), fmt(pre(mk)), fmt(pre(mk) - post(mk)), fmt(pre(ek)), fmt(pre(ek) - post(ek))) });
     }
     if (!first && audio.settings.announceTurn) audio.say(T("{0}, tahun {1}.", SEASON_NAME[seasonOf(s.turn)].replace(/\s*\(.*\)/, ''), yearOf(s.turn)), { role: 'advisor' });

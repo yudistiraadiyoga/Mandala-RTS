@@ -10,13 +10,15 @@ import * as A from '../../game/src/core/agents.js';
 import * as SG from '../../game/src/core/siege.js';
 import { aiTurn } from '../../game/src/core/ai.js';
 import { endTurn } from '../../game/src/core/turn.js';
-import { PROV, PROV_IDS, NB } from '../../game/src/core/world.js';
+import { PROV, PROV_IDS, NB, pairKey } from '../../game/src/core/world.js';
 import { makeRng } from '../../game/src/core/util.js';
+import { FIGURES } from '../../game/src/data/figures.js';
 import { UNITS } from '../../game/src/data/units.js';
 import { FACTIONS } from '../../game/src/data/factions.js';
 import { PROV_REGION } from '../../game/src/data/regions.js';
 import { CLASSES, POP_RULES } from '../../game/src/data/population.js';
-import { DEAL, TRUST, ITEMS } from '../../game/src/data/diplomacy.js';
+import { AI_PEACE, DEAL, TRUST, ITEMS, MARRY } from '../../game/src/data/diplomacy.js';
+import { GARRISON } from '../../game/src/data/siege.js';
 import { PLOT, ACTS } from '../../game/src/data/politics.js';
 import { AGENTS, ACTIONS, AGENT_RULES } from '../../game/src/data/agents.js';
 
@@ -148,6 +150,27 @@ function court(seed = 8) { // a realm with a governor
 }
 
 // ---------- old saves ----------
+// ---------- political marriage ----------
+{
+  const s = newGame('majapahit', { seed: 5 }), a = 'majapahit', b = 'ayutthaya', k = [a, b].sort().join('|'), one = D.single('marriage', a, b), rel = D.relation(s, b, a);
+  assert(ITEMS.marriage.both && D.blocked(s, D.single('marriage', a, 'ming'), { k: 'marriage' }), 'the Ming court never marries abroad'); assert.equal(D.blocked(s, one, one.items[0]), null);
+  s.factions[a].wibawa = 50; D.signDeal(s, one); assert(s.marriages[k] && D.blocked(s, one, one.items[0]) && s.factions[a].wibawa === 50 + MARRY.wibawa); assert.equal(D.relation(s, b, a) - rel, MARRY.relation);
+  const old = JSON.parse(serialize(s)); delete old.marriages; delete old.claims; const back = deserialize(JSON.stringify(old)); assert(back.marriages && back.claims && D.relation(back, b, a) === rel, 'old saves open');
+  // a new ruler gives the in-laws a claim: asking for submission is worth more, and captured land calms down sooner
+  const ask = () => D.dealValue(s, D.single('vassal', a, b)).score, before = ask(); D.dealsTurn(s); assert(!R.claimOn(s, a, b)); s.factions[b].crown = s.turn; D.dealsTurn(s); assert(R.claimOn(s, a, b) && !R.claimOn(s, b, a)); assert.equal(ask() - before, MARRY.claim.value); assert(s.popups.at(-1).fac === a);
+  const land = R.ownedProvinces(s, b).find(p => p !== s.factions[b].capital); M.captureProvince(s, land, a); assert(s.provinces[land].orderMods.some(m => m.v === MARRY.claim.order));
+  // war on in-laws costs trust and prestige, once; being dragged into a war by an ally does not
+  const trust = D.trust(s, a), wib = s.factions[a].wibawa, dragged = deserialize(serialize(s)); D.declareWar(s, a, b); assert(near(D.trust(s, a), trust + TRUST.war.marriage) && s.factions[a].wibawa === wib + MARRY.betray && !s.marriages[k]);
+  D.declareWar(dragged, a, b, { noCascade: true }); assert(near(D.trust(dragged, a), trust) && !dragged.marriages[k]);
+  // the bond and the claim fade
+  const t = newGame('majapahit', { seed: 6 }); D.signDeal(t, D.single('marriage', a, b)); t.turn = MARRY.turns - 1; D.dealsTurn(t); assert(t.marriages[k]); t.factions[a].crown = t.turn; t.turn++; D.dealsTurn(t); assert(!t.marriages[k]); t.claims[a + '>' + b] = t.turn; D.dealsTurn(t); assert.deepEqual(t.claims, {});
+  // a realm without a list of rulers still changes hands now and then, and a vassal never claims the throne of its lord
+  { const u = newGame('majapahit', { seed: 6 }), c = 'champa'; assert(u.factions[c] && !FIGURES[c]?.some(x => x.reign)); D.marry(u, a, c); for (let i = 0; i < MARRY.turns - 1 && !u.claims[a + '>' + c]; i++) { u.turn++; D.dealsTurn(u); } assert(u.claims[a + '>' + c], 'claim on a realm without named rulers');
+    const w = newGame('majapahit', { seed: 6 }); D.marry(w, a, c); w.vassals[c] = a; w.factions[a].crown = ++w.turn; D.dealsTurn(w); assert(!w.claims[c + '>' + a], 'no claim on the lord'); }
+  // no court has more than so many matches
+  const f = Object.keys(t.factions).filter(x => t.factions[x].alive && ![a, 'ming', 'rebels'].includes(x) && !R.atWar(t, a, x)); for (const x of f.slice(0, MARRY.most)) D.marry(t, a, x); const q = D.single('marriage', a, f[MARRY.most]); assert(D.blocked(t, q, q.items[0]));
+}
+
 {
   const s = newGame('ayutthaya', { seed: 9 }), o = JSON.parse(serialize(s)), st = o.state || o; for (const k of ['agents', 'nextAgentId', 'cool', 'naps', 'access', 'payments', 'resDeals', 'offers']) delete st[k];
   for (const p in st.provinces) { delete st.provinces[p].pop; delete st.provinces[p].faith; } for (const f in st.factions) { delete st.factions[f].governors; delete st.factions[f].trust; } for (const a in st.armies) for (const k of ['loyal', 'amb', 'fav', 'titles']) if (st.armies[a].general) delete st.armies[a].general[k];
@@ -161,15 +184,23 @@ function court(seed = 8) { // a realm with a governor
 }
 
 // ---------- the computer ----------
-{ // 45 turns: the same limits hold for every realm, and all four kinds of agents and pacts are in use
-  const s = newGame('majapahit', { seed: 21 }), h = { battle: async b => M.autoResolve(s, b) }, kinds = new Set(); let naps = 0, plots = 0;
-  for (let i = 0; i < 45; i++) {
+{ // a realm that is about to vanish serves its conqueror instead, and its city keeps its guard: the capital holds more soldiers than an equal city elsewhere
+  let served = 0; for (const seed of [3, 4, 5, 6]) {
+    const s = newGame('ming', { seed }), a = 'majapahit', b = 'pasai', h = { battle: async x => M.autoResolve(s, x) }; assert(s.factions[b].alive && R.ownedProvinces(s, b).length <= AI_PEACE.submit.last);
+    for (const w of R.warsOf(s, b)) delete s.wars[pairKey(b, w)]; D.declareWar(s, a, b, { noCascade: true }); s.turn += AI_PEACE.submit.turns; await aiTurn(s, b, h); if (s.vassals[b] === a && !R.atWar(s, a, b)) served++;
+  } assert(served >= 1, 'nobody bent the knee');
+  const s = newGame('ming', { seed: 3 }), cap = s.factions.ming.capital, n = R.garrisonUnits(s, cap).length; s.factions.ming.capital = R.ownedProvinces(s, 'ming').find(p => p !== cap); R.touch(s); assert(n - R.garrisonUnits(s, cap).length >= GARRISON.capital);
+}
+
+{ // two campaigns of 45 turns: the same limits hold for every realm, and all four kinds of agents, pacts, marriages and plots are in use (one campaign alone can pass without a plot)
+  const kinds = new Set(); let naps = 0, plots = 0, weddings = 0, agents = 0;
+  for (const seed of [21, 5]) { const s = newGame('majapahit', { seed }), h = { battle: async b => M.autoResolve(s, b) }; for (let i = 0; i < 45; i++) {
     await aiTurn(s, s.player, h);
     for (const f in s.factions) { if (f === 'rebels' || !s.factions[f].alive) continue; for (const k in AGENTS) assert(A.agentsOf(s, f, k).length <= AGENTS[k].quota.max); }
     for (const p of PROV_IDS) for (const k of CLASSES) { const v = s.provinces[p].pop[k]; assert(Number.isFinite(v) && v >= 0, p + ' ' + k + ' ' + v); }
-    for (const a of Object.values(s.agents)) kinds.add(a.kind); naps = Math.max(naps, Object.keys(s.naps).length);
+    for (const a of Object.values(s.agents)) kinds.add(a.kind); naps = Math.max(naps, Object.keys(s.naps).length); weddings = Math.max(weddings, Object.keys(s.marriages).length); for (const f in s.factions) assert(D.marriagesOf(s, f).length <= MARRY.most); agents = Object.keys(s.agents).length;
     await endTurn(s, h); s.popups = []; s.offers = []; for (const f in s.factions) if (s.factions[f].alive && f !== 'rebels') plots += PO.people(s, f).filter(p => PO.isPlotting(p.who)).length;
-  }
-  assert.equal(kinds.size, 4, [...kinds].join()); assert(naps > 0 && plots > 0);
-  console.log(`tata negara ok: populasi, Deal Value, Keandalan, istana, agen, simpanan lama; 45 giliran AI dengan ${Object.keys(s.agents).length} agen dan ${plots} giliran persekongkolan`);
+  } }
+  assert.equal(kinds.size, 4, [...kinds].join()); assert(naps > 0 && plots > 0 && weddings > 0);
+  console.log(`tata negara ok: populasi, Deal Value, Keandalan, istana, agen, simpanan lama, pernikahan; 2 × 45 giliran AI dengan ${agents} agen, ${weddings} ikatan pernikahan, dan ${plots} giliran persekongkolan`);
 }

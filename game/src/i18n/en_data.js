@@ -39,6 +39,7 @@ export const CULTURES_EN = {
   india: { name: 'South Indian & Deccani', gov: 'Durbar', region: 'South Asia' },
   persia: { name: 'Persian–Turkic', gov: 'Divan', region: 'Central Asia' },
   stepa: { name: 'Steppe', gov: 'Ordu', region: 'Central Asia' },
+  portugal: { name: 'Portuguese', gov: 'Feitoria', region: 'Europe' },
 };
 export const RELIGIONS_EN = {
   hindubuddha: { name: 'Hindu–Buddhist', temple: 'Candi' },
@@ -47,6 +48,7 @@ export const RELIGIONS_EN = {
   mahayana: { name: 'Mahayana & Confucianism', temple: 'Temple & Academy' },
   shinto: { name: 'Shintō–Buddhist', temple: 'Jinja' },
   stepa: { name: 'Steppe faith', temple: 'Ovoo' },
+  kristen: { name: 'Catholicism', temple: 'Church' },
 };
 export const DIFF_EN = { Mudah: 'Easy', Sedang: 'Medium', Sulit: 'Hard' };
 export const FACTIONS_EN = {
@@ -123,7 +125,7 @@ export const FACTIONS_EN = {
     goal: { text: 'Defeat Vijayanagara: hold Vijayanagara, Goa-Kanara, Telingana and Kondavidu.' },
   },
   pasai: 'Samudera Pasai', khmer: 'Cambodia', delhi: 'Delhi Sultanate', bengala: 'Bengal', velama: 'Telingana', zamorin: 'Kozhikode',
-  demak: 'Demak Sultanate', hosokawa: 'Hosokawa Clan', yamana: 'Yamana Clan', rebels: 'Rebels', ulusjochi: 'Ulus of Jochi',
+  demak: 'Demak Sultanate', hosokawa: 'Hosokawa Clan', yamana: 'Yamana Clan', portugis: 'Portuguese (Estado da Índia)', rebels: 'Rebels', ulusjochi: 'Ulus of Jochi',
 };
 export const PROV_EN = {
   jawatengah: 'Central Java', nusatenggara: 'Lesser Sunda Islands', malaka: 'Malacca', gorontalo: 'North Sulawesi', khmer: 'Cambodia (Angkor)', mekong: 'Lower Mekong',

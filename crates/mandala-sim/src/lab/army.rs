@@ -1,11 +1,12 @@
 //! Unit dan pasukan: penempatan menurut taktik budaya, gerak barisan, kelelahan, moral, kabur, dan himpun kembali.
 //! Padanan JavaScript-nya: game/src/battle/{sim,formations,morale}.js. Satu meter di sini kira-kira 6 satuan peta 2.5D.
 
-use super::duel::NONE;
+use super::battle::{Battle, HALF_DEPTH, HALF_WIDTH, Man, RUN, WALK};
 use super::formulas::{From, charge_left, fatigue_step};
 use super::morale::{Scene, target};
 use super::setup::{Bonus, Doctrine, FatigueStep};
-use crate::battle_sim::{Battle, DT, HALF_DEPTH, HALF_WIDTH, Man, RUN, WALK};
+use crate::combat::duel::NONE;
+use crate::combat::pose::DT;
 use crate::math::{PI, angle_diff, atan2, cos, sin, turn_toward};
 
 const SPACING_X: f32 = 1.0;

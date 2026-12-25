@@ -8,7 +8,7 @@ import rig
 from map_gen import DARK, GOLD, IRON, WHITE, WOOD, block, flag
 from meshkit import Mesh, rot
 
-REGION = {'nusantara': 'nusantara', 'tenggara': 'tenggara', 'tiongkok': 'asia_timur', 'korea': 'asia_timur', 'jepang': 'asia_timur', 'india': 'asia_selatan', 'persia': 'persia_turkik', 'stepa': 'stepa'}
+REGION = {'nusantara': 'nusantara', 'tenggara': 'tenggara', 'tiongkok': 'asia_timur', 'korea': 'asia_timur', 'jepang': 'asia_timur', 'india': 'asia_selatan', 'persia': 'persia_turkik', 'stepa': 'stepa', 'portugal': 'eropa'}
 # zirah, kain, topi, senjata, tunggangan (warna)
 LOOK = {
     'nusantara': dict(armor=(.62, .43, .20), cloth=(.42, .22, .15), hat='jamang', weapon='tombak', mount=('kuda', (.36, .22, .14)), bare=True),
@@ -18,6 +18,7 @@ LOOK = {
     'jepang': dict(armor=(.18, .17, .19), cloth=(.60, .56, .48), hat='kabuto', weapon='glaif', mount=('kuda', (.30, .20, .15))),
     'india': dict(armor=(.66, .56, .34), cloth=(.86, .80, .68), hat='serban', weapon='pedang', mount=('gajah', (.42, .39, .38))),
     'persia': dict(armor=(.52, .52, .54), cloth=(.18, .36, .50), hat='khud', weapon='pedang', mount=('kuda', (.72, .68, .62))),
+    'portugal': dict(armor=(.60, .61, .64), cloth=(.46, .14, .12), hat='celada', weapon='pedang', mount=('kuda', (.40, .26, .17))),
     'stepa': dict(armor=(.44, .28, .18), cloth=(.40, .30, .22), hat='bulu', weapon='busur', mount=('kuda', (.58, .42, .26))),
 }
 
@@ -48,6 +49,16 @@ def hat(m, kind, lod, cloth):
         L([(.099, .034), (.104, .062)], color=(1, 1, 1), team=.9)
         a = np.linspace(1.15, 2 * np.pi - 1.15, 9)
         m.grid(np.array([np.stack([r * np.sin(a), np.full(9, y), r * 1.1 * np.cos(a)], 1) + E for y, r in ((.04, .096), (-.08, .115), (-.16, .15))]), color=(.42, .42, .44))
+    elif kind == 'celada':  # helm salada berjambul
+        L([(.098, .036), (.100, .052), (.092, .09), (.066, .122), (.03, .14), (0, .144)], color=(.62, .63, .66))
+        a = np.linspace(1.1, 2 * np.pi - 1.1, 9)
+        m.grid(np.array([np.stack([r * np.sin(a), np.full(9, y), r * 1.2 * np.cos(a)], 1) + E for y, r in ((.045, .100), (-.02, .106), (-.07, .130))]), color=(.62, .63, .66))
+        m.tube([E + v for v in ([0, .13, .02], [0, .24, -.03], [0, .22, -.14], [0, .10, -.20])], [(.012, .012), (.032, .030), (.034, .030), (.008, .008)], 5, color=(.94, .92, .86), team=.7, cap=(True, True))
+    elif kind == 'capacete':  # helm bertepi
+        L([(.158, .016), (.100, .050), (.090, .09), (.060, .13), (.02, .156), (0, .162)], color=(.62, .63, .66))
+    elif kind == 'gorro':  # topi beledu
+        L([(.096, .036), (.100, .054), (.136, .080), (.112, .112), (0, .122)], color=(.20, .13, .15))
+        m.tube([E + v for v in ([.06, .08, .09], [.12, .14, .02], [.11, .12, -.10])], [(.006, .004), (.026, .01), (.004, .004)], 4, color=(.94, .92, .86))
     elif kind == 'bulu':
         L([(.094, .026), (.124, .034), (.130, .062), (.100, .078)], color=(.34, .23, .15))
         L([(.096, .070), (.080, .12), (.030, .165), (0, .18)], color=(1, 1, 1), team=.8)
@@ -58,6 +69,8 @@ def hat(m, kind, lod, cloth):
         a = np.linspace(.62, 2 * np.pi - .62, 11)
         m.grid(np.array([np.stack([r * np.sin(a), np.full(11, y), r * 1.12 * np.cos(a) - .004], 1) + E for y, r in ((-.16, .15), (-.10, .105), (0, .100), (.07, .102))]), flip=True, color=(.20, .19, .22))
         L([(.103, .062), (.092, .095), (.05, .128), (0, .135)], color=(.20, .19, .22))
+    elif kind == 'tonsur':  # rambut biarawan, ubun-ubunnya dicukur
+        L([(.084, -.02), (.096, .03), (.090, .075), (.066, .100)], color=(.22, .15, .10))
     elif kind == 'peci':
         L([(.093, .040), (.096, .05), (.086, .125), (0, .13)], color=(.16, .13, .16))
         L([(.097, .046), (.099, .062)], color=GOLD)
@@ -270,7 +283,7 @@ def jenderal(culture, lod):
 def prajurit(culture, lod=1):
     m = Mesh()
     S = LOOK[culture]
-    foot = {'jepang': 'kabuto', 'nusantara': 'jamang', 'tenggara': 'caping', 'tiongkok': 'jumbai', 'korea': 'jumbai', 'india': 'serban', 'persia': 'khud', 'stepa': 'bulu'}[culture]
+    foot = {'jepang': 'kabuto', 'nusantara': 'jamang', 'tenggara': 'caping', 'tiongkok': 'jumbai', 'korea': 'jumbai', 'india': 'serban', 'persia': 'khud', 'stepa': 'bulu', 'portugal': 'capacete'}[culture]
     hands = person(m, culture, lod, hatname=foot, arms=((.24, 1.06, .20), (-.28, 1.10, .18)))
     weapon(m, 'tombak' if S['weapon'] != 'busur' else 'busur', hands[1], .04)
     if culture not in ('jepang', 'stepa'):  # perisai warna kerajaan
@@ -285,19 +298,19 @@ def agen(kind, culture):
         hands = person(m, culture, 0, hatname='tudung', robe=(.17, .16, .20), team=.12, arms=((.20, 1.12, .24), (-.30, 1.02, .24)))
         weapon(m, 'pedang', hands[1])
     elif kind == 'duta':
-        hands = person(m, culture, 0, hatname={'jepang': 'peci', 'persia': 'serban', 'india': 'serban'}.get(culture, 'peci'), robe=(.92, .88, .80), team=.75, arms=((.12, 1.12, .30), (-.12, 1.12, .30)))
+        hands = person(m, culture, 0, hatname={'jepang': 'peci', 'persia': 'serban', 'india': 'serban', 'portugal': 'gorro'}.get(culture, 'peci'), robe=(.92, .88, .80), team=.75, arms=((.12, 1.12, .30), (-.12, 1.12, .30)))
         m.tube([(-.24, 1.14, .33), (.24, 1.14, .33)], [.035, .035], 7, color=(.92, .85, .66), cap=(True, True))
         for x in (-.26, .26):
             m.tube([(x - .03, 1.14, .33), (x + .03, 1.14, .33)], [.045, .045], 6, color=(.60, .14, .10), cap=(True, True))
     elif kind == 'pemuka':
-        robe = {'india': (.86, .48, .16), 'tenggara': (.86, .48, .14), 'persia': (.90, .90, .86), 'nusantara': (.92, .90, .84)}.get(culture, (.74, .34, .16))
-        hands = person(m, culture, 0, hatname='serban' if culture in ('persia', 'india', 'nusantara') else 'caping', robe=robe, team=.0, arms=((.10, 1.20, .26), (-.34, 1.12, .22)))
+        robe = {'portugal': (.36, .27, .21), 'india': (.86, .48, .16), 'tenggara': (.86, .48, .14), 'persia': (.90, .90, .86), 'nusantara': (.92, .90, .84)}.get(culture, (.74, .34, .16))
+        hands = person(m, culture, 0, hatname='serban' if culture in ('persia', 'india', 'nusantara') else 'tonsur' if culture == 'portugal' else 'caping', robe=robe, team=.0, arms=((.10, 1.20, .26), (-.34, 1.12, .22)))
         m.tube([hands[1] - [0, 1.12, 0], hands[1] + [0, .75, 0]], [.02, .02], 5, color=DARK)
         m.lathe([(.02, 0), (.09, .06), (.09, .10), (.02, .16)], 8, hands[1] + [0, .74, 0], 'chest', 0, color=GOLD, squash=(1, .3))
         m.lathe([(.225, 1.18), (.235, 1.24)], 12, (0, 0, .02), 'chest', 0, squash=(.8, .72), color=(.40, .20, .10))
         flag(m, hands[1] + [0, .3, 0], .4, .3, cols=4, tail=True)
     else:
-        person(m, culture, 0, hatname={'persia': 'serban', 'india': 'serban', 'stepa': 'bulu'}.get(culture, 'caping'), robe=(.60, .40, .24), team=.45, arms=((.26, 1.0, .24), (-.22, 1.14, .28)))
+        person(m, culture, 0, hatname={'persia': 'serban', 'india': 'serban', 'stepa': 'bulu', 'portugal': 'gorro'}.get(culture, 'caping'), robe=(.60, .40, .24), team=.45, arms=((.26, 1.0, .24), (-.22, 1.14, .28)))
         m.lathe([(.05, 0), (.10, .04), (.09, .13), (.03, .17), (.05, .20)], 8, (-.22, 1.14, .32), 'chest', 0, color=(.72, .55, .22))
         for x, y, z, w in ((.55, 0, .15, .42), (.62, .32, .10, .32), (-.55, 0, .05, .40)):
             block(m, (x, y, z), w, .32, w, WOOD)

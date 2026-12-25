@@ -123,7 +123,7 @@ impl MapHandle {
     }
 
     // ---------- gerak ----------
-    /// `flags`: 1 musim Barat, 2 agen, 4 langkah stepa, 8 kebal lumpur, 16 kebal salju. `zones`: x, y, jari-jari per penjagaan.
+    /// `flags`: 1 musim Barat, 2 agen, 4 langkah stepa, 8 kebal lumpur, 16 kebal salju. `zones`: x, y, jari-jari, dan 1 bila armada di laut.
     /// `goal`: kosong, atau [x, y] tempat pencarian boleh berhenti.
     #[allow(clippy::too_many_arguments)]
     pub fn explore(
@@ -145,7 +145,8 @@ impl MapHandle {
         let on = |b: u32| flags & b != 0;
         let mover =
             Mover { x, y, budget, west: on(1), agent: on(2), stride: on(4), sea, mud_proof: on(8), snow_proof: on(16) };
-        let zones: Vec<Zone> = zones.chunks_exact(3).map(|z| Zone { x: z[0], y: z[1], r: z[2] }).collect();
+        let zones: Vec<Zone> =
+            zones.chunks_exact(4).map(|z| Zone { x: z[0], y: z[1], r: z[2], sea: z[3] > 0.0 }).collect();
         self.paths.explore(
             &self.world.cells,
             &self.costs,

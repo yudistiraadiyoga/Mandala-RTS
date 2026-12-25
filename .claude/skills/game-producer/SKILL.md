@@ -60,7 +60,7 @@ Mengubah keinginan menjadi irisan kecil yang bisa dimainkan, dengan keputusan ya
 
 - Irisan horizontal ("semua data dulu, UI bulan depan"). Tidak ada yang bisa dicoba sampai akhir.
 - Menandai tahap selesai di GDD sebelum pemilik proyek mengonfirmasi.
-- Menjawab sendiri butir di "Keputusan terbuka" (engine, Portugis, tahun akhir). Siapkan pilihan, lalu tanyakan.
+- Menjawab sendiri butir di "Keputusan terbuka" (engine, tahun akhir, multiplayer). Siapkan pilihan, lalu tanyakan.
 - Estimasi hari atau minggu tanpa dasar. Pakai ukuran relatif dan urutan.
 - Membuat ADR, changelog, dan dokumen rencana untuk perubahan satu berkas.
 

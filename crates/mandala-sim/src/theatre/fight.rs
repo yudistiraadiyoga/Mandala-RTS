@@ -1,10 +1,10 @@
 //! Duel di panggung: memasangkan yang berhadapan, memilih gerakan, dan menyelesaikan kematian yang diputuskan aturan.
 
 use super::{Act, Body, Theatre, Troop, cause, off_axis, set};
-use crate::battle_sim::{Clip, Face};
 use crate::combat::duel::{CONTACT, Cue, Duel, NONE, Outcome, State, Strike};
 use crate::combat::events::{Kind, part};
-use crate::combat::fight::parts;
+use crate::combat::pose::parts;
+use crate::combat::pose::{Clip, Face};
 use crate::math::{PI, atan2, cos, sin};
 
 const SEEK: f32 = 4.4;

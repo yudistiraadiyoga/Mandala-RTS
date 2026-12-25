@@ -16,8 +16,8 @@ Rumus tempur menentukan hasil, duel memperlihatkannya. Koreografi tidak pernah m
 ## File Kunci Proyek
 
 - `docs/design/GDD.md` "2. Kesehatan dan fatalitas": angka yang menentukan hasil.
-- `game/src/battle/combat-math.js`: rumus resmi. Padanan Rust-nya `crates/mandala-sim/src/combat/formulas.rs`; `tests/sim3d/test_combat3d.mjs` membandingkan keduanya.
-- `crates/mandala-sim/src/combat/duel.rs`: keadaan duel, `GAP`, `CONTACT`, dan lama tiap gerakan. `fight.rs`: pasangan, dadu, dan bagian yang terlepas. `battle_sim.rs`: `Clip` dan `Face`.
+- `game/src/battle/combat-math.js`: rumus resmi. Padanan Rust-nya `crates/mandala-sim/src/lab/formulas.rs`; `tests/sim3d/test_combat3d.mjs` membandingkan keduanya.
+- `crates/mandala-sim/src/combat/duel.rs`: keadaan duel, `GAP`, `CONTACT`, dan lama tiap gerakan. `pose.rs` di sebelahnya: `Clip`, `Face`, dan bagian yang terlepas. `theatre/fight.rs`: pasangan duel di permainan.
 - `tools/blender/rig.py`: 12 klip. Nama, `GAP`, dan `CONTACT` harus sama dengan Rust.
 - `game/src/render3d/gore.js`: `LEVELS` dan semua tampilan darah.
 - `docs/architecture/engine-3d.md`: kontrak array dan anggaran.

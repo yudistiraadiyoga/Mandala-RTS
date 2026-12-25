@@ -1,10 +1,11 @@
 //! Memasangkan prajurit, melempar dadu, dan menerapkan hasil duel.
 
 use super::army::UnitState;
-use super::duel::{Cue, Duel, GAP, NONE, Outcome, State, Strike};
-use super::events::{Event, Kind, part};
+use super::battle::{Battle, Man};
 use super::formulas::{From, WEAR_MAX, damage, hit_chance, lethality, wear};
-use crate::battle_sim::{Battle, DT, Man};
+use crate::combat::duel::{Cue, Duel, GAP, NONE, Outcome, State, Strike};
+use crate::combat::events::{Event, Kind, part};
+use crate::combat::pose::{DT, flair, parts};
 use crate::math::{angle_diff, atan2, cos, sin};
 
 /// Jarak dua baris depan mulai mencari lawan, dan jarak untuk barisan di belakangnya.
@@ -14,14 +15,6 @@ const SEEK_BACK: f32 = 2.7;
 const JOIN: f32 = 3.4;
 /// Lawan yang lari hanya bisa ditusuk dari jarak ini.
 const CATCH: f32 = 2.5;
-
-/// Acak 0..1 untuk tampilan saja. Tidak memakai dadu simulasi, jadi menambah variasi gerak tidak mengubah hasil laga.
-pub(crate) fn flair(tick: u32, i: usize, salt: u32) -> f32 {
-    let mut h = (i as u32).wrapping_mul(0x9E37_79B1) ^ tick.wrapping_mul(0x85EB_CA77) ^ salt.wrapping_mul(0xC2B2_AE3D);
-    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
-    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
-    (h ^ (h >> 15)) as f32 / 4_294_967_296.0
-}
 
 impl Battle {
     /// Prajurit yang belum berduel mencari lawan terdekat. Pihak yang memilih lebih dulu bergantian tiap langkah.
@@ -393,23 +386,4 @@ impl Battle {
             _ => {}
         }
     }
-}
-
-/// Bagian yang terlepas dari korban. Tebasan bisa memutus; tusukan tidak, tetapi tombaknya bisa tertinggal.
-pub(crate) fn parts(cuts: bool, spear: bool, shield: bool, r: [f32; 3]) -> u16 {
-    let mut p = 0;
-    if cuts && r[0] < 0.13 {
-        p |= part::HEAD;
-    } else if cuts && r[0] < 0.30 {
-        p |= part::ARM;
-    } else if !cuts && spear && r[0] < 0.22 {
-        p |= part::STUCK;
-    }
-    if p & part::HEAD == 0 && r[1] < 0.3 {
-        p |= part::HELMET;
-    }
-    if shield && r[2] < 0.5 {
-        p |= part::SHIELD;
-    }
-    p
 }

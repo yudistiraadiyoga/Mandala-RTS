@@ -10,7 +10,7 @@
     "build:models": "node scripts/build-models.mjs",
     "pack:models": "node scripts/pack-models.mjs",
     "vendor": "node scripts/vendor-three.mjs",
-    "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_movement.mjs && node tests/sim/test_combat.mjs && node tests/sim/test_siege.mjs && node tests/sim/test_statecraft.mjs && node tests/sim/test_economy.mjs",
+    "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_movement.mjs && node tests/sim/test_combat.mjs && node tests/sim/test_siege.mjs && node tests/sim/test_statecraft.mjs && node tests/sim/test_economy.mjs && node tests/sim/test_naval.mjs",
     "sim:battle": "node tests/sim/sim_battle.mjs",
     "stress": "node tests/sim3d/stress.mjs",
     "sweep": "node scripts/sweep.mjs",

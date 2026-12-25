@@ -14,7 +14,7 @@ import { popFor, heads, taxLoss, classOf } from './population.js';
 import { POP } from '../data/population.js';
 import { agentMoney } from './agents.js';
 import { T, L, REFS } from '../i18n/index.js';
-import { inCity, idleNode, raidedNodes } from './geo.js';
+import { inCity, idleNode, portClosed, raidedNodes } from './geo.js';
 import { NODES, RAID } from '../data/geo.js';
 
 // ---------- caches (invalidated when s.rev or s.turn changes) ----------
@@ -337,9 +337,9 @@ export function siegeOf(s, pid) {
   for (const id in s.armies) if (s.armies[id].faction === sg.by && inCity(s, s.armies[id], pid)) return sg;
   return null;
 }
-// A harbour is closed when the besieger has an equal one within a sea lane, or a great fleet.
+// A harbour is closed by an enemy fleet off the coast, or when the besieger has an equal one within a sea lane or a great fleet.
 export function blockaded(s, pid) {
-  const sg = siegeOf(s, pid), port = s.provinces[pid].buildings.pelabuhan || 0; if (!sg || !port) return false;
+  const sg = siegeOf(s, pid), port = s.provinces[pid].buildings.pelabuhan || 0; if (!port) return false; if (portClosed(s, pid)) return true; if (!sg) return false;
   return hasTech(s, sg.by, 'armada') || SEA[pid].some(n => (s.provinces[n].owner === sg.by || friendly(s, sg.by, s.provinces[n].owner)) && (s.provinces[n].buildings.pelabuhan || 0) >= port);
 }
 

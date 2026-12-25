@@ -71,12 +71,13 @@ impl Costs {
     }
 }
 
-/// Lingkaran penjagaan musuh.
+/// Lingkaran penjagaan musuh. Armada (`sea`) hanya menjaga petak laut; pasukan dan kota hanya menjaga petak darat.
 #[derive(Clone, Copy, Debug)]
 pub struct Zone {
     pub x: f32,
     pub y: f32,
     pub r: f32,
+    pub sea: bool,
 }
 
 /// Siapa yang bergerak dan dalam keadaan apa.
@@ -293,7 +294,7 @@ impl Paths {
                 for col in (mc - k).max(0)..(mc + k + 1).min(c.cols as i32) {
                     let i = row as usize * c.cols + col as usize;
                     let p = c.spot(i);
-                    if c.is(i, bit::LAND) && (p[0] - z.x).powi(2) + (p[1] - z.y).powi(2) < z.r * z.r {
+                    if c.is(i, bit::LAND) != z.sea && (p[0] - z.x).powi(2) + (p[1] - z.y).powi(2) < z.r * z.r {
                         if self.zone[i] == 0 {
                             self.touched.push(i as u32);
                         }
@@ -558,7 +559,7 @@ mod tests {
         let m = walker(10, 10, 500.0);
         assert!((cost(&c, &m, 1, &[], 30, 10) - 100.0).abs() < 1.0);
         let (x, y) = at(20, 10);
-        let guard = [Zone { x, y, r: 16.0 }];
+        let guard = [Zone { x, y, r: 16.0, sea: false }];
         assert_eq!(cost(&c, &m, 1, &guard, 30, 10), -1.0);
         assert!(cost(&c, &m, 1, &guard, 20, 10) > 0.0, "penjaganya sendiri tetap bisa diserang");
         assert!(cost(&c, &Mover { agent: true, ..walker(10, 10, 500.0) }, 1, &guard, 30, 10) > 0.0);
@@ -568,12 +569,32 @@ mod tests {
     fn dari_dalam_penjagaan_hanya_bisa_menjauh() {
         let c = field();
         let (x, y) = at(12, 5);
-        let guard = [Zone { x, y, r: 16.0 }];
+        let guard = [Zone { x, y, r: 16.0, sea: false }];
         let m = walker(10, 5, 60.0);
         assert!(cost(&c, &m, 1, &guard, 5, 5) > 0.0);
         let straight = 25.0;
         let around = cost(&c, &m, 1, &guard, 15, 5);
         assert!(around < 0.0 || around > straight * 1.5, "{around}");
+    }
+
+    /// Selat yang dijaga armada tidak bisa dilayari terus, tetapi pasukan di darat di sebelahnya bebas lewat.
+    #[test]
+    fn armada_menjaga_laut_saja() {
+        let mut c = field();
+        c.flags[10 * 40 + 20] &= !bit::ROAD; // celah gunung ditutup: hanya laut yang menghubungkan kedua sisi
+        let (x, y) = at(20, 17);
+        let fleet = [Zone { x, y, r: 16.0, sea: true }];
+        let (ship, foot) = (walker(10, 17, 300.0), walker(10, 14, 300.0));
+        assert!(cost(&c, &ship, 1, &[], 30, 17) > 0.0);
+        assert_eq!(cost(&c, &ship, 1, &fleet, 30, 17), -1.0);
+        assert!(cost(&c, &ship, 1, &fleet, 20, 17) > 0.0, "armada penjaga tetap bisa diserang");
+        assert_eq!(cost(&c, &foot, 1, &fleet, 19, 14), cost(&c, &foot, 1, &[], 19, 14));
+        let camp = [Zone { sea: false, ..fleet[0] }];
+        assert_eq!(
+            cost(&c, &ship, 1, &camp, 30, 17),
+            cost(&c, &ship, 1, &[], 30, 17),
+            "pasukan di pantai tidak menahan kapal"
+        );
     }
 
     /// Berhenti di tujuan menghemat waktu, tetapi jejaknya harus sama persis dengan pencarian penuh.

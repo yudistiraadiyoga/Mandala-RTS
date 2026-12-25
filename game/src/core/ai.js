@@ -13,6 +13,8 @@ import * as S from './siege.js';
 import { makeRng, hashStr } from './util.js';
 import { M as Msg } from '../i18n/index.js';
 import * as G from './geo.js';
+import { fleetPower } from './naval.js';
+import { FLEET } from '../data/naval.js';
 import { AI_GEO, ZOC } from '../data/geo.js';
 import { popFor } from './population.js';
 import { aiAgents, sees } from './agents.js';
@@ -374,7 +376,11 @@ async function aiMilitary(s, f, rng, hooks) {
     }
     // the open field: an army on its own, worth most when it stands on our land
     if (view) for (const { army: foe, cost } of view.foes) {
-      const def = view.foes.reduce((t, e) => t + (e.army === foe || G.gap(e.army, foe) <= ZOC.reinforce ? R.armyPower(e.army) : 0), 0); if (power < def * boldness) continue;
+      if (foe.sea) { // armada lawan armada: dinilai dari kapal dan isinya; armada yang menutup pelabuhan kita lebih mendesak
+        const fleet = view.foes.reduce((t, e) => t + (e.army.sea && (e.army === foe || G.gap(e.army, foe) <= FLEET.join) ? fleetPower(s, e.army) : 0), 0); if (fleetPower(s, army) < fleet * boldness) continue;
+        const home = R.ownedProvinces(s, f).some(p => G.portClosed(s, p) === foe), sc = (FLEET.ai.foe + (home ? FLEET.ai.home : 0)) / (1.4 + cost / G.AP * 0.4); if (sc > bestScore) { bestScore = sc; prey = foe; } continue;
+      }
+      const def = view.foes.reduce((t, e) => t + (e.army === foe || !e.army.sea && G.gap(e.army, foe) <= ZOC.reinforce ? R.armyPower(e.army) : 0), 0); if (power < def * boldness) continue;
       const sc = (AI_GEO.foe + (s.provinces[foe.prov].owner === f ? AI_GEO.home : 0)) / (1.4 + cost / G.AP * 0.4); if (sc > bestScore) { bestScore = sc; prey = foe; }
     }
     if (prey) { const res = M.march(s, army, { foe: prey.id }); if (res.battle) await fight(s, res.battle, hooks); continue; }
@@ -389,6 +395,7 @@ async function aiMilitary(s, f, rng, hooks) {
       const o = s.provinces[p].owner;
       return o !== f && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
     });
+    if (view && aiBlockade(s, f, army, view, cur / full, !!path, rng)) continue;
     if (view && (!path || rng() < AI_GEO.raid) && aiRaid(s, f, army, view, power, rng)) continue;
     if (path) await advanceAlong(s, army, path, hooks, power, boldness); else if (view && !army.at && P.owner !== f) homeward(s, army);
   }
@@ -397,6 +404,16 @@ async function aiMilitary(s, f, rng, hooks) {
 function homeward(s, army) {
   const f = army.faction, near = PROV_IDS.filter(p => s.provinces[p].owner === f && !R.siegeOf(s, p)).sort((a, b) => Math.hypot(PROV[a].ax - army.x, PROV[a].ay - army.y) - Math.hypot(PROV[b].ax - army.x, PROV[b].ay - army.y));
   if (near.length) M.march(s, army, { city: near[0] });
+}
+// Pasukan dari negeri pelaut menutup pelabuhan musuh dari laut, selama tidak ada armada musuh yang lebih kuat di dekatnya.
+function aiBlockade(s, f, army, view, whole, path, rng) {
+  const L0 = FLEET.ai, held = army.sea && PROV_IDS.find(p => G.portClosed(s, p) === army);
+  if (held) { if (whole < L0.tired) { homeward(s, army); return true; } if (rng() > 0.15) return true; }
+  if (whole < L0.tired || R.seaRange(s, f, army.prov, army) < L0.skill || rng() > L0.blockade * (path ? 0.4 : 1)) return false;
+  const danger = view.foes.reduce((t, e) => t + (e.army.sea ? fleetPower(s, e.army) : 0), 0); if (fleetPower(s, army) < danger) return false;
+  const pick = PROV_IDS.filter(p => PROV[p].coastal && s.provinces[p].buildings.pelabuhan && R.atWar(s, f, s.provinces[p].owner) && !G.portClosed(s, p)).map(p => ({ p, at: G.offshore(s, p) })).filter(q => q.at)
+    .sort((a, b) => s.provinces[b.p].buildings.pelabuhan * 60 - b.at.cost - s.provinces[a.p].buildings.pelabuhan * 60 + a.at.cost)[0]; if (!pick) return false;
+  M.march(s, army, { x: pick.at.x, y: pick.at.y }); return true;
 }
 function aiRaid(s, f, army, view, power, rng) {
   const danger = n => Object.values(s.armies).reduce((t, a) => t + (!a.sea && R.atWar(s, f, a.faction) && Math.hypot(a.x - n.x, a.y - n.y) < AI_GEO.danger && G.armySeen(s, f, a) ? R.armyPower(a) : 0), 0);

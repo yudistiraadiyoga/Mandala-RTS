@@ -963,4 +963,16 @@ export const EN_DICT = {
   "Pasukan berbaris": "The armies form up",
   "Medan, kota, dan prajurit sedang disiapkan.": "Preparing the field, the city and the soldiers.",
   "Pertempuran 3D tidak bisa dibuka di komputer ini. Laga memakai tampilan 2.5D.": "3D battles cannot run on this computer. The battle uses the 2.5D view.",
+  // Pertempuran laut
+  "Pertempuran laut dimulai!": "The naval battle begins!",
+  "{0} lolos dari pertempuran.": "{0} has escaped the battle.",
+  "{0} menubruk {1}!": "{0} rams {1}!",
+  "{0} karam!": "{0} is sinking!",
+  "{0} direbut!": "{0} has been taken!",
+  "Kapal panglima jatuh!": "The flagship is lost!",
+  "{0} melarikan diri.": "{0} is fleeing.",
+  "Malam turun dan kedua armada berpencar.": "Night falls and the fleets lose sight of each other.",
+  "{0} merampas {1} kapal, senilai {2} emas.": "{0} captures {1} ships, worth {2} gold.",
+  "Sisa armada {0} menyingkir ke lautan dekat {1}.": "What is left of the fleet of {0} withdraws to the waters near {1}.",
+  "Badai menghantam armada {0} di dekat {1}: {2} orang hilang.": "A storm strikes the fleet of {0} near {1}: {2} men are lost.",
 };

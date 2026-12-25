@@ -10,6 +10,9 @@ import * as S from '../../game/src/core/siege.js';
 import * as A from '../../game/src/core/agents.js';
 import { newGame, serialize, deserialize, createArmy, maxMoves } from '../../game/src/core/state.js';
 import { endTurn } from '../../game/src/core/turn.js';
+import * as N from '../../game/src/core/naval.js';
+import { FLEET } from '../../game/src/data/naval.js';
+import { UNITS } from '../../game/src/data/units.js';
 import { makeRng } from '../../game/src/core/util.js';
 import { PROV, PROV_IDS, NB } from '../../game/src/core/world.js';
 import { MAP } from '../../game/src/data/map.js';
@@ -72,6 +75,28 @@ const TESTS = {
     M.march(s, a, { city: goal }); assert.ok(a.goal, 'tujuan diingat'); a.moves = 9; G.marchOn(s, f, M.march); assert.ok(a.at === goal || Math.hypot(PROV[goal].ax - a.x, PROV[goal].ay - a.y) < d0);
     s.factions[f].gold = 9999; const g = A.hire(s, f, 'telik'); g.moves = 3; const x0 = g.x; assert.ok(A.moveAgentTo(s, g, g.x + 40, g.y)); assert.ok(g.x > x0 + 5); assert.ok(g.moves < 3);
     const foe = R.factionArmies(s, 'ming')[0]; assert.ok(!G.armySeen(s, f, foe)); assert.ok(G.armySeen(s, f, a));
+  },
+  armada_mencegat_dan_memblokade() {
+    const sea = (a, x, y) => { G.place(s, a, x, y); assert.ok(a.sea, `${x},${y} bukan laut`); a.moves = 3; R.touch(s); };
+    const s = newGame('majapahit', { seed: 9, geo: true }), f = 'majapahit', o = 'ayutthaya'; for (const k in s.armies) if (![f, o].includes(s.armies[k].faction)) delete s.armies[k]; s.wars = {}; D.declareWar(s, f, o, { noCascade: true });
+    const mine = R.factionArmies(s, f)[0], foe = R.factionArmies(s, o)[0]; for (const u of mine.units) u.men = UNITS[u.t].men;
+    // Laut Jawa: perairan terbuka di utara Jawa.
+    const [cx, cy] = G.project([110.5, -5]); sea(foe, cx, cy); sea(mine, cx - 36, cy);
+    const z = G.zones(s, f).find(q => q.army === foe.id); assert.ok(z.sea && z.r === FLEET.zoc);
+    const past = [cx + 36, cy], c1 = (G.explore(s, mine, 900), map.cost_at(...past)); delete s.armies[foe.id]; R.touch(s); G.explore(s, mine, 900); const c0 = map.cost_at(...past); s.armies[foe.id] = foe; R.touch(s); assert.ok(c1 < 0 || c1 > c0 * 1.03, `armada musuh tidak menahan pelayaran: ${c0} ${c1}`);
+    assert.ok(G.survey(s, mine).foes.some(e => e.army === foe)); const r = M.march(s, mine, { foe: foe.id }); assert.ok(r.battle?.naval, 'pencegatan menjadi pertempuran laut'); assert.equal(r.battle.field, true); assert.ok(mine.sea);
+    const twin = deserialize(serialize(s)), res = M.autoResolve(s, r.battle), again = M.autoResolve(twin, r.battle); assert.deepEqual(res.att, again.att); assert.ok(res.naval); M.applyBattle(s, r.battle, res); const lost = res.winner === 'att' ? foe : mine; assert.ok(!s.armies[lost.id] || s.armies[lost.id].sea, 'yang kalah tetap di laut atau habis');
+    // Pasukan darat tidak menyerang armada, dan sebaliknya.
+    const L0 = createArmy(s, o, s.factions[o].capital, [Object.keys(UNITS)[0]], makeRng(1)); assert.equal(M.fieldBattle(s, L0, { ...foe, sea: true }), null);
+    // Blokade menutup pendapatan pelabuhan; armada kawan membukanya.
+    const pid = R.ownedProvinces(s, f).find(p => G.nodeLevel(s, p, 'pelabuhan') && PROV[p].coastal), n = G.nodesOf(s, pid).find(q => q.kind === 'pelabuhan'); s.armies[foe.id] = foe; foe.units.forEach(u => { u.men = Math.max(u.men, 60); });
+    const spot = Array.from({ length: 32 }, (_, i) => [n.x + Math.cos(i / 5) * (6 + i % 3 * 4), n.y + Math.sin(i / 5) * (6 + i % 3 * 4)]).find(([x, y]) => map.passable(x, y) && map.at_sea(x, y)); delete s.armies[mine.id]; const open = (R.touch(s), R.provinceIncome(s, pid).gross);
+    sea(foe, ...spot); assert.equal(G.portClosed(s, pid), foe); assert.ok(R.blockaded(s, pid)); assert.ok(R.provinceIncome(s, pid).gross < open, 'blokade memotong pendapatan'); s.armies[mine.id] = mine; if (!mine.units.length) mine.units = [{ t: 'nus_tombak', men: 100 }]; sea(mine, ...spot); assert.equal(G.portClosed(s, pid), null);
+    const back = deserialize(serialize(s)); assert.ok(back.armies[foe.id].sea);
+  },
+  badai_dan_pelaut() {
+    const s = newGame('ming', { seed: 4, geo: true }), a = R.factionArmies(s, 'ming')[0]; G.place(s, a, ...G.project([118, 20])); assert.ok(a.sea); assert.ok(N.stormy(a.x, a.y, 'timur') && !N.stormy(a.x, a.y, 'barat')); assert.ok(N.stormy(...G.project([110, -5]), 'barat'));
+    let hit = 0, sum = 0; for (let t = 0; t < 400; t += 2) { s.turn = t; const l = N.stormLoss(s, a); if (l) { hit++; sum += l; } assert.equal(l, N.stormLoss(s, a)); } assert.ok(hit > 15 && hit < 60, `${hit} badai dari 200 musim`); assert.ok(sum / hit < 0.13); s.turn = 1; assert.equal(N.stormLoss(s, a), 0);
   },
   async simpan_deterministik_dan_kembali_ke_25d() {
     const run = async cut => { let s = newGame('ming', { seed: 77, geo: true }); for (let i = 0; i < 6; i++) { s0 = s; await endTurn(s, hooks); if (i === cut) s = deserialize(serialize(s)); } return serialize(s); };

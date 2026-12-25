@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { SETS, REGIONS, kindKey } from '../data/look3d.js';
 import { EXPRESSIONS, FRAMES, faceTextures, motionTexture } from './skin.js';
+import { unpack } from './glb.js';
 import { reorder } from './mesh-order.js';
 import { SIZE, arrayTexture, detailTexture, readStrip } from './surface.js';
 
 const MODELS = new URL('../../assets/models/', import.meta.url).href, TYPES = { 5120: Int8Array, 5121: Uint8Array, 5122: Int16Array, 5123: Uint16Array };
 export const modelUrl = file => MODELS + file;
-export async function readFile(file) { const r = await fetch(modelUrl(file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); return r.arrayBuffer(); }
+export async function readFile(file) { const r = await fetch(modelUrl(file)); if (!r.ok) throw new Error(`${file}: ${r.status}`); const b = await r.arrayBuffer(); return file.endsWith('.glb') ? unpack(b) : b; }
 
 // Pembaca .glb buatan tools/blender/glb.py: { info, meshes: Map(nama → { pos, nor, uv, warna, rupa, tulang, index, morphs }) }.
 export function parseGlb(buffer) {

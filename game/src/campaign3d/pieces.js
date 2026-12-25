@@ -1,20 +1,22 @@
 // Miniatur peta: semua bentuk dari peta.glb digambar dengan instancing. Pemakai menaruh benda lewat put() di antara begin() dan end().
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { unpack } from '../render3d/glb.js';
 
 const FACES = 32, base = new URL('../../assets/models/', import.meta.url).href;
 export const FACE_ROW = { nusantara: 0, tenggara: 4, tiongkok: 8, korea: 12, jepang: 16, india: 20, persia: 24, stepa: 28 };
 
 export async function loadPieces() {
-  const [gltf, face] = await Promise.all([new GLTFLoader().loadAsync(base + 'peta.glb'), new THREE.TextureLoader().loadAsync(base + 'peta-wajah.webp')]);
+  const [gltf, face] = await Promise.all([fetch(base + 'peta.glb').then(async r => { if (!r.ok) throw new Error(`peta.glb: ${r.status}`); return new GLTFLoader().parseAsync(await unpack(await r.arrayBuffer()), ''); }), new THREE.TextureLoader().loadAsync(base + 'peta-wajah.webp')]);
   face.colorSpace = THREE.SRGBColorSpace; face.flipY = false; face.anisotropy = 4;
   const shapes = {};
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
-    const a = o.geometry.attributes, n = a.position.count, col = new Uint8Array(n * 4), bahan = a._bahan, uv = new Float32Array(n * 2);
+    const a = o.geometry.attributes, n = a.position.count, col = new Uint8ClampedArray(n * 4), bahan = a._bahan, uv = new Float32Array(n * 2), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), s = o.scale.x; // berkas yang dimampatkan menyimpan letak sebagai int16 dan skalanya di node
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) { pos[i * 3 + k] = a.position.getComponent(i, k) * s; nor[i * 3 + k] = a.normal.getComponent(i, k); }
     // Warna disimpan sebagai sRGB; shader mengubahnya ke linear.
     for (let i = 0; i < n; i++) { const b = bahan.getX(i), layer = Math.floor(b + 0.01), team = layer < 0 ? 0 : (b - layer) / 0.9; col[i * 4] = a.color.getX(i) * 255; col[i * 4 + 1] = a.color.getY(i) * 255; col[i * 4 + 2] = a.color.getZ(i) * 255; col[i * 4 + 3] = (layer + 1) * 40 + Math.round(Math.min(1, team) * 32); uv[i * 2] = a.uv.getX(i); uv[i * 2 + 1] = a.uv.getY(i); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', a.position); g.setAttribute('normal', a.normal); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rupa', new THREE.BufferAttribute(col, 4, true)); g.setIndex(o.geometry.index); g.computeBoundingBox();
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rupa', new THREE.BufferAttribute(col, 4, true)); g.setIndex(o.geometry.index); g.computeBoundingBox();
     shapes[o.name] = g;
   });
   return { shapes, face };

@@ -43,8 +43,8 @@ function landPortugis(s) {
   updateFigures(s); // Albuquerque memimpin pasukan pendarat
   if (old === 'rebels') { captureProvince(s, pid, 'portugis'); return old; }
   delete s.vassals.portugis; D.declareWar(s, 'portugis', old, { noCascade: true });
-  besiege(s, army, pid);
   if (s.geo && G.hasEngine()) { G.survey(s, fleet); const at = G.offshore(s, pid); if (at) G.place(s, fleet, at.x, at.y); }
+  besiege(s, army, pid); // sesudah armada di tempatnya, supaya perkiraan pangan sudah menghitung pelabuhan yang tertutup
   R.touch(s); return old;
 }
 
@@ -161,36 +161,37 @@ const EVENTS = [
     id: 'portugis_1509', when: s => s.options.portugis && s.turn >= PORTUGIS.scout && s.turn < PORTUGIS.arrive,
     fire(s) {
       const o = s.provinces[PORTUGIS.target].owner;
-      if (o === s.player) popup(s, M("Kapal Asing di Malaka"), M("Lima kapal bertiang tinggi dari negeri bernama Portugal berlabuh di Malaka. Kaptennya, Diogo Lopes de Sequeira, meminta izin berdagang. Para saudagar Gujarat memperingatkan: bangsa ini menembaki pelabuhan-pelabuhan India. Pertikaian pecah, kapal mereka kabur, dan sebagian awaknya tertinggal sebagai tawanan.<br><br>Mereka akan kembali dengan armada yang lebih besar, sekitar dua tahun lagi. Perkuat tembok dan garnisun Malaka."), 'war', 'portugis');
+      if (o === s.player) popup(s, M("Kapal Asing di Malaka"), M("Lima kapal bertiang tinggi dari negeri bernama Portugal berlabuh di Malaka. Kaptennya, Diogo Lopes de Sequeira, meminta izin berdagang. Para saudagar Gujarat memperingatkan: bangsa ini menembaki pelabuhan-pelabuhan India. Pertikaian pecah, kapal mereka kabur, dan sebagian awaknya tertinggal sebagai tawanan.<br><br>Para saudagar yakin mereka akan kembali dengan armada yang lebih besar, mungkin dalam dua tahun. Perkuat tembok dan garnisun Malaka."), 'war', 'portugis');
       else popup(s, M("Kapal Asing di Malaka"), M("Lima kapal dari negeri bernama Portugal singgah di Malaka di bawah Diogo Lopes de Sequeira, lalu kabur setelah bertikai dengan penguasa kota. Para saudagar yakin mereka akan kembali."), 'news', 'portugis');
       s.log.push({ turn: s.turn, msg: M("Kapal Portugis pertama terlihat di {0}.", { prov: PORTUGIS.target }), fac: ['portugis', o], type: 'event' });
     },
   },
   {
-    id: 'portugis_1511', when: s => s.options.portugis && s.turn >= PORTUGIS.arrive,
+    id: 'portugis_1511', when: s => s.options.portugis && s.turn >= PORTUGIS.arrive && !R.siegeOf(s, PORTUGIS.target), // menunggu bila kota sedang dikepung pihak lain
     fire(s) {
       const old = landPortugis(s);
-      if (old === s.player) popup(s, M("Armada Portugis Menyerang Malaka"), M("Afonso de Albuquerque muncul di Selat dengan belasan kapal perang. Pasukannya mendarat dan mengepung Malaka, sementara meriam kapal menutup pelabuhan. Mereka jauh dari negerinya: bila bertahan cukup lama tanpa merebut kota, mereka akan berlayar pulang."), 'war', 'portugis');
+      if (old === s.player) popup(s, M("Armada Portugis Menyerang Malaka"), M("Afonso de Albuquerque muncul di Selat dengan belasan kapal perang. Pasukannya mendarat dan mengepung Malaka, sementara kapal-kapalnya berjaga di Selat. Mereka jauh dari negerinya: bila bertahan cukup lama tanpa merebut kota, mereka akan berlayar pulang."), 'war', 'portugis');
+      else if (old === 'rebels') popup(s, M("Armada Portugis Menyerang Malaka"), M("Afonso de Albuquerque muncul di Selat dengan belasan kapal perang dan merebut Malaka dari tangan pemberontak. Kini ada kekuatan dari seberang samudra di Nusantara."), 'news', 'portugis');
       else popup(s, M("Armada Portugis Menyerang Malaka"), M("Afonso de Albuquerque muncul di Selat dengan belasan kapal perang dan mengepung Malaka. Ia mengincar pusat dagang rempah Asia. Kini ada kekuatan dari seberang samudra di Nusantara."), 'news', 'portugis');
       s.log.push({ turn: s.turn, msg: M("Armada Portugis di bawah Afonso de Albuquerque menyerang {0}.", { prov: PORTUGIS.target }), fac: ['portugis', old], type: 'war' });
     },
   },
   {
     // Tanpa kota dan tanpa pasukan, atau terlalu lama di laut: sisa armada pulang.
-    id: 'portugis_pulang', repeat: true, when: s => s.factions.portugis.alive && s.player !== 'portugis' && !portugisAshore(s) && (!R.factionArmies(s, 'portugis').length || s.turn - (s.fired.portugis_lagi ?? s.fired.portugis_1511 ?? 0) >= PORTUGIS.stay),
+    id: 'portugis_pulang', repeat: true, when: s => s.factions.portugis.alive && s.player !== 'portugis' && !portugisAshore(s) && (!R.factionArmies(s, 'portugis').length || s.turn - Math.max(s.fired.portugis_lagi ?? s.fired.portugis_1511 ?? 0, s.factions.portugis.lostCapital ?? 0) >= PORTUGIS.stay),
     fire(s) {
       const foes = R.warsOf(s, 'portugis');
       for (const a of R.factionArmies(s, 'portugis')) delete s.armies[a.id];
       checkDestroyed(s, 'portugis');
       for (const [pid, sg] of Object.entries(s.sieges)) if (sg.by === 'portugis') delete s.sieges[pid];
       s.factions.portugis.lostCapital = s.turn;
-      for (const f of foes) s.factions[f].wibawa = clamp(s.factions[f].wibawa + 5, 0, 100);
-      popup(s, M("Armada Portugis Pulang"), foes.includes(s.player) ? M("Tanpa satu pelabuhan pun untuk berlabuh, sisa armada Portugis berlayar kembali ke India. Seluruh Nusantara mendengar kemenangan kita: Wibawa +5.") : M("Tanpa satu pelabuhan pun untuk berlabuh, sisa armada Portugis berlayar kembali ke India."), foes.includes(s.player) ? 'good' : 'news', 'portugis');
+      for (const f of foes) s.factions[f].wibawa = clamp(s.factions[f].wibawa + PORTUGIS.glory, 0, 100);
+      popup(s, M("Armada Portugis Pulang"), foes.includes(s.player) ? M("Tanpa satu pelabuhan pun untuk berlabuh, sisa armada Portugis berlayar kembali ke India. Seluruh Nusantara mendengar kemenangan kita: Wibawa +{0}.", PORTUGIS.glory) : M("Tanpa satu pelabuhan pun untuk berlabuh, sisa armada Portugis berlayar kembali ke India."), foes.includes(s.player) ? 'good' : 'news', 'portugis');
       R.touch(s);
     },
   },
   {
-    id: 'portugis_lagi', when: s => s.options.portugis && s.fired.portugis_1511 !== undefined && !s.factions.portugis.alive && s.turn - (s.factions.portugis.lostCapital ?? s.turn) >= PORTUGIS.again,
+    id: 'portugis_lagi', when: s => s.options.portugis && s.fired.portugis_1511 !== undefined && !s.factions.portugis.alive && s.turn - (s.factions.portugis.lostCapital ?? s.turn) >= PORTUGIS.again && !R.siegeOf(s, PORTUGIS.target),
     fire(s) {
       const old = landPortugis(s);
       popup(s, M("Armada Portugis Kembali"), M("Raja Portugal belum menyerah. Armada baru dari India tiba di Selat dan kembali mengepung Malaka."), old === s.player ? 'war' : 'news', 'portugis');
@@ -203,11 +204,11 @@ const EVENTS = [
       P.orderMods.push({ text: "Pendudukan Portugis", v: F.order, turns: F.orderTurns });
       for (const f of Object.keys(s.factions)) {
         if (!s.factions[f].alive || f === 'portugis' || f === 'rebels' || FACTIONS[f].culture !== CULTURE_OF_STRAIT || FACTIONS[f].religion !== 'islam') continue;
-        addMem(s, f, 'portugis', 'malaka1511', "Merebut Malaka dari kaum Muslim", F.mem);
+        addMem(s, f, 'portugis', 'malaka1511', "Merebut Malaka dan mengusir saudagar Muslim", F.mem);
         if (R.ownedProvinces(s, f).some(p => s.provinces[p].buildings.pelabuhan)) { s.factions[f].gold += F.gold; ports.push(f); }
       }
-      s.log.push({ turn: s.turn, msg: M("Malaka jatuh ke tangan Portugis. Saudagar Muslim memindahkan dagangannya ke bandar lain."), fac: ['portugis', ...ports], type: 'event' });
-      popup(s, M("Malaka Jatuh"), ports.includes(s.player) ? M("Bendera Portugal berkibar di Malaka. Saudagar Muslim menolak berdagang di bawah meriam mereka dan pindah ke pelabuhan kita: +{0} emas.", F.gold) : M("Bendera Portugal berkibar di Malaka. Saudagar Muslim menolak berdagang di bawah meriam mereka dan pindah ke bandar-bandar lain di Nusantara."), ports.includes(s.player) ? 'good' : 'news', 'portugis');
+      s.log.push({ turn: s.turn, msg: M("Malaka jatuh ke tangan Portugis. Banyak saudagar Muslim pindah ke bandar lain."), fac: ['portugis', ...ports], type: 'event' });
+      popup(s, M("Malaka Jatuh"), ports.includes(s.player) ? M("Bendera Portugal berkibar di Malaka. Banyak saudagar Muslim terusir atau memilih pergi, dan sebagian membawa dagangannya ke pelabuhan kita: +{0} emas.", F.gold) : M("Bendera Portugal berkibar di Malaka. Banyak saudagar Muslim terusir atau memilih pergi ke bandar-bandar lain di Nusantara."), R.atWar(s, s.player, 'portugis') ? 'bad' : 'news', 'portugis');
     },
   },
   {

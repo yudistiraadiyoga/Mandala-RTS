@@ -108,7 +108,7 @@ def kulit(m, K):
         Q = np.stack([np.stack([s * x, y, z], 1), np.stack([s * (x + .06), y + PAGAR * .55, z], 1), np.stack([s * (x + .06), y + PAGAR, z], 1)])
         uq = np.stack([np.broadcast_to(np.array([0, .28, .5])[:, None], Q.shape[:2]), Q[..., 2] / 2], -1)
         for luar in (True, False):
-            m.grid(Q if luar else Q - [s * .12, 0, 0], uv=uq, flip=(s < 0) == luar, layer=PAPAN, color=np.array([k['badan'], g, g]) if luar else k['badan'], team=np.array([0, .55, .55]) if luar else 0.)
+            m.grid(Q if luar else Q - [s * .12, 0, 0], uv=uq, flip=(s < 0) == luar, layer=PAPAN, color=np.array([k['badan'], (1, .97, .92), (1, .97, .92)]) if luar else k['badan'], team=np.array([0, .9, .9]) if luar else 0.)
         for tinggi, tebal, w in ((PAGAR, .10, gelapkan(k['badan'], .8)), (0., .17, g)) if not m.jauh else ((PAGAR, .13, g),):
             jalur = np.stack([s * (x + .02), y + tinggi, z], 1)
             m.tube(jalur, np.full(len(ts), tebal), 3 if m.jauh else 5, uv_scale=(.3, k['L'] / 2), layer=PAPAN, color=w)
@@ -322,6 +322,15 @@ def kain(m, P, warna, team, uv=None, lapis=KAIN):
         m.grid(P, uv=uv, flip=f, layer=lapis, color=warna, team=team)
 
 
+def salib(m, titik, w, t):
+    """Salib berujung melebar di tengah layar; `titik(u, v)` memberi letak di permukaan layar."""
+    r, merah = min(w, t) * .34, (.70, .10, .10)
+    for tegak in (False, True):
+        for arah in (-1, 1):
+            q = [[(b * lb * r, arah * b2 * r) if tegak else (arah * b2 * r, b * lb * r) for b in (-1, 1)] for b2, lb in (((0, .16), (1, .34)) if m.jauh else ((0, .16), (.55, .16), (1, .42)))]
+            kain(m, np.array([[titik(x / w, .5 + y / t) for x, y in baris] for baris in q]), merah, 0.)
+
+
 def layar(nama, i, jauh=False):
     """Layar dengan pangkal di kaki tiang. Cembung ke +x; ships.js membalik dan memutarnya menurut angin."""
     m = Bentuk(jauh)
@@ -351,7 +360,7 @@ def layar(nama, i, jauh=False):
         P = np.stack([w * .13 * np.cos(u * np.pi) * np.sin(np.pi * np.clip(v, .04, .9)), h * .2 + v * t, u * w], -1) + [.3, 0, 0]
         kain(m, P, np.array([(.84, .76, .56)] * nv), 0.)
         for z in (-.25, 0, .25):  # pita kerajaan
-            Q = np.stack([P[:, nu // 2 + round(z * (nu - 1))] + [.05, 0, -w * .05], P[:, nu // 2 + round(z * (nu - 1))] + [.05, 0, w * .05]], 1)
+            Q = np.stack([P[:, nu // 2 + round(z * (nu - 1))] + [.05, 0, -w * .15], P[:, nu // 2 + round(z * (nu - 1))] + [.05, 0, w * .15]], 1)
             kain(m, Q, (1, 1, 1), .9 if z == 0 else .0) if z == 0 else None
         for y in (P[0], P[-1]):
             m.tiang(y[0] + [-.05, 0, -.3], y[-1] + [-.05, 0, .3], .11, PAPAN, JATI, 5)
@@ -361,8 +370,10 @@ def layar(nama, i, jauh=False):
             P = np.stack([w * .16 * lb * np.cos(u * np.pi) * np.sin(np.pi * np.clip(v * .92 + .02, 0, 1)), h * a + v * t, u * w * lb], -1) + [.35, 0, 0]
             kain(m, P, np.array([(.93, .89, .79)] * nv), 0.)
             m.tiang((.3, h * b, -w * lb * .55), (.3, h * b, w * lb * .55), .13, PAPAN, JATI, 5)
-            if lb == 1.:  # salib Ordo Kristus tidak dipakai: cukup pita warna kerajaan
-                Q = P[nv // 2 - 1:nv // 2 + 2] + [.05, 0, 0]
+            if nama == 'nau' and lb == 1.:  # salib merah Ordo Kristus, seperti armada India milik Manuel I
+                salib(m, lambda a, b: np.array([w * .16 * lb * np.cos(a * np.pi) * np.sin(np.pi * np.clip(b * .92 + .02, 0, 1)) + .42, h * .16 + b * t, a * w * lb]), w, t)
+            else:
+                Q = P[-2:] + [.05, 0, 0]
                 kain(m, Q, (1, 1, 1), .85)
     else:  # segitiga (lateen): batang miring panjang, sudut depan rendah
         a, b = np.array([.25, h * .22, w * .50]), np.array([.25, h * 1.12, -w * .34])

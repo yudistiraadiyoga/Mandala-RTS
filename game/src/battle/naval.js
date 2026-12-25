@@ -2,7 +2,7 @@
 // Tampilan (battle/naval-view.js dan battle3d/sea3d.js) hanya membaca. Hasil otomatis menjalankan simulasi yang sama dengan AI di kedua pihak.
 // Arah: x ke kanan, y ke bawah; sudut 0 menghadap kanan. Penyerang (pihak 0) mulai di bawah.
 import { T, L } from '../i18n/index.js';
-import { UNITS, RANGED } from '../data/units.js';
+import { GUARD_AFLOAT, UNITS, RANGED } from '../data/units.js';
 import { factionMods, FACTIONS } from '../data/factions.js';
 import { GEN_TRAITS, addFx } from '../data/traits.js';
 import { ABOARD, BOARD, BOWS, FIRE, FLEETS, GUNS, NERVE, OARS, RAM, RESCUE, ROWERS, SEA, SEAMAN, SHIPS, WIND } from '../data/naval.js';
@@ -44,11 +44,11 @@ export class NavalSim {
     for (const sd of this.sides) { sd.start = this.ships.filter(s => s.side === sd.index).length; this.deploy(sd.index); if (!sd.isPlayer) sd.aiCtl = new NavalAI(this, sd.index); }
   }
   addShip(sd, src) {
-    const def = UNITS[src.t], culture = src.culture || FACTIONS[src.faction || sd.faction]?.culture || def.culture, key = shipKey(culture, src.t), K = SHIPS[key], fx = sd.fx, men = Math.max(1, Math.round(src.men)), xp = src.xp || 0, skill = 1 + SEAMAN.hull * sd.sea;
+    const own = UNITS[src.t], def = own.mount === 'ele' && own.general ? { ...own, ...GUARD_AFLOAT } : own, heads = def.men / own.men, culture = src.culture || FACTIONS[src.faction || sd.faction]?.culture || def.culture, key = shipKey(culture, src.t), K = SHIPS[key], fx = sd.fx, men = Math.max(1, Math.round(src.men * heads)), xp = src.xp || 0, skill = 1 + SEAMAN.hull * sd.sea;
     const aboard = ABOARD[def.cls] ?? 1, zirah = sd.techs?.includes('zirah') && def.tier >= 2 ? 8 : 0, ranged = RANGED.has(def.cls) && def.cls !== 'art' && def.range ? def : null;
     const s = {
       id: this.ships.length + 1, side: sd.index, src, def, key, ship: K, rig: K.rig, isGen: !!src.general, name: src.general ? `${L(K.name)} (${src.genName || T('Panglima')})` : `${L(K.name)}: ${def.name}`,
-      men, startMen: men, fight: aboard, hull: K.hull * skill, maxHull: K.hull * skill, sail: 1, fire: 0, spd: K.spd * (1 + SEAMAN.spd * sd.sea), half: (K.len - K.beam) / 2, rad: K.beam / 2,
+      men, startMen: men, heads, fight: aboard, hull: K.hull * skill, maxHull: K.hull * skill, sail: 1, fire: 0, spd: K.spd * (1 + SEAMAN.spd * sd.sea), half: (K.len - K.beam) / 2, rad: K.beam / 2,
       atk: def.atk + xp * 3 + (fx.atk || 0) + (fx.coastMor || 0) * 0.4, defn: def.def + xp * 3 + (fx.def || 0), arm: def.arm + zirah, mor: def.mor + xp * 4 + (fx.mor || 0) + (fx.coastMor || 0) + SEAMAN.mor * sd.sea + (sd.techs?.includes('formasi') ? 5 : 0),
       ranged, reach: ranged ? ranged.range * BOWS.scale : 0, acc: ranged ? ranged.acc * (1 + (fx.acc || 0)) : 0, ammo: ranged ? ranged.ammo : 0, load: 1 + this.rng() * 3,
       guns: gunsOf(K, def, men, sd.techs, fx), gunLoad: [4 + this.rng() * 8, 4 + this.rng() * 8], heavy: sd.techs?.includes('meriam') || def.cls === 'art' && def.tier >= 3,
@@ -106,7 +106,7 @@ export class NavalSim {
       if (d > reach * 0.72) return [to, 1];
       const guns = s.guns && s.rig === 'layar', edge = guns ? Math.PI / 2 : 0; // sisi lambung menghadap lawan, atau haluan bagi kapal dayung
       if (d < reach * 0.5 && t.stance !== 'tembak' && s.fight * s.men < t.fight * t.men * 2) return [this.away(s, to), 1]; // menjauh dari lawan yang ingin naik, searah angin bila bisa
-      if (guns) { const l = to + edge, r = to - edge; return [Math.abs(turnBy(s.a, l)) < Math.abs(turnBy(s.a, r)) ? l : r, 0.45]; }
+      if (guns) { const l = to + edge, r = to - edge, k = Math.abs(turnBy(s.a, l)) - Math.abs(turnBy(s.a, r)); return [(Math.abs(k) < 0.2 ? windPush(s.ship, l, this.wind) > windPush(s.ship, r, this.wind) : k < 0) ? l : r, 0.45]; } // sama dekat: pilih yang searah angin
       return [to, 0.05];
     }
     const lead = Math.min(18, d / Math.max(4, s.v + 2)), ax = t.x + Math.cos(t.a) * t.v * lead, ay = t.y + Math.sin(t.a) * t.v * lead; // memotong jalan lawan
@@ -195,7 +195,7 @@ export class NavalSim {
     };
     for (let side = 0; side < (oar ? 1 : 2); side++) {
       if (s.gunLoad[side] > 0) continue; const t = pick(side); if (!t) { s.gunLoad[side] = 0.4; continue; }
-      const d = this.dist(s, t), p = (GUNS.near + (GUNS.far - GUNS.near) * d / GUNS.range) * clamp(t.ship.len / 30, 0.7, 1.25), dmg = GUNS.dmg * (s.heavy ? GUNS.heavy : 1); let hits = 0; for (let i = 0; i < s.guns; i++) if ((!this.rain || this.rng() < GUNS.rain + 0.3) && this.rng() < p) hits++;
+      const d = this.dist(s, t), p = (GUNS.near + (GUNS.far - GUNS.near) * d / GUNS.range) * clamp(t.ship.len / 30, 0.7, 1.25), dmg = GUNS.dmg * (s.heavy ? GUNS.heavy : 1); let hits = 0; for (let i = 0; i < s.guns; i++) if ((!this.rain || this.rng() < GUNS.rain) && this.rng() < p) hits++;
       const fly = 0.2 + d / 170; this.pending.push({ at: this.time + fly, s, t, dead: Math.floor(hits * GUNS.kills * (0.4 + 1.2 * this.rng()) + this.rng() * (hits ? 1 : 0)), burn: 0, hull: hits * dmg / t.ship.stout, sail: hits * GUNS.sail });
       this.ev({ t: 'gun', from: s.id, to: t.id, side: s.side, port: oar ? 0 : side ? 1 : -1, n: s.guns, hits, secs: fly }); s.gunLoad[side] = GUNS.reload * (0.9 + 0.25 * this.rng()) / clamp(s.men / (s.startMen * 0.5), 0.5, 1);
     }
@@ -207,7 +207,7 @@ export class NavalSim {
   decks() {
     for (const l of [...this.links]) {
       const { a, b } = l; if (!this.alive(a) || !this.alive(b)) { this.unlink(l); continue; }
-      for (const s of [a, b]) if (s.cut > 0 && (s.cut -= DT / Math.max(1, s.holds)) <= 0) { s.cut = 0; s.free = BOARD.again; this.unlink(l); break; } if (!this.links.includes(l)) continue;
+      for (const s of [a, b]) if (s.cut > 0 && (s.cut -= DT / Math.max(1, s.holds)) <= 0) { s.cut = 0; a.free = b.free = BOARD.again; this.unlink(l); break; } if (!this.links.includes(l)) continue;
       const gap = hullGap(a, b); if (gap > 14) { this.unlink(l); continue; } // merapat dan sejajar perlahan
       const d = this.dist(a, b) || 1, k = clamp(gap - 0.3, -1, 1) * 0.5 * DT, ux = (b.x - a.x) / d, uy = (b.y - a.y) / d; a.x += ux * k; a.y += uy * k; b.x -= ux * k; b.y -= uy * k; let par = turnBy(a.a, b.a); if (Math.abs(par) > Math.PI / 2) par = turnBy(a.a, b.a + Math.PI); a.a += par * 0.05 * DT; b.a -= par * 0.05 * DT;
       if (this.time - l.t < 1.5) continue; const da = this.melee(a, b, l), db = this.melee(b, a, l); a.deck = (a.deck || 0) + da; b.deck = (b.deck || 0) + db;
@@ -229,7 +229,7 @@ export class NavalSim {
     if (s.men <= Math.max(1, s.startMen * BOARD.yield) && (s.holds || s.men < 2)) this.take(s, by);
   }
   take(s, by) { const side = by && by.side !== s.side ? by.side : 1 - s.side; s.state = 'taken'; s.by = side; s.order = null; this.prizes[side]++; this.fall(s); this.say(T('{0} direbut!', s.name), s.side); this.ev({ t: 'take', x: s.x, y: s.y, side, id: s.id }); }
-  fall(s) { s.selected = false; s.lostAt = this.time; for (const l of [...this.links]) if (l.a === s || l.b === s) this.unlink(l); const sd = this.sides[s.side]; if (sd.flag === s) { sd.flagLost = true; if (this.rng() < 0.45) { sd.genDead = true; this.say(T('Kapal panglima jatuh!'), s.side); } } }
+  fall(s) { s.selected = false; s.lostAt = this.time; for (const l of [...this.links]) if (l.a === s || l.b === s) this.unlink(l); const sd = this.sides[s.side]; if (sd.flag === s) { sd.flagLost = true; if (this.rng() < RESCUE.leader) { sd.genDead = true; this.say(T('Kapal panglima jatuh!'), s.side); } } }
   flee(s, all = false) { s.state = 'flee'; s.order = null; s.selected = false; for (const l of [...this.links]) if (l.a === s || l.b === s) this.unlink(l); if (!all) this.say(T('{0} melarikan diri.', s.name), s.side); }
 
   // ---------- semangat ----------
@@ -252,8 +252,8 @@ export class NavalSim {
   result() {
     const out = { winner: this.winner === 0 ? 'att' : 'def', att: [], def: [], genDead: { att: this.sides[0].genDead, def: this.sides[1].genDead }, burnt: 0, naval: true, prizes: { att: this.prizes[0], def: this.prizes[1] }, sunk: { att: 0, def: 0 } };
     for (const s of this.ships) {
-      const key = s.side ? 'def' : 'att', lost = s.side !== this.winner; if (s.state === 'sunk') out.sunk[key]++; const share = s.state === 'sunk' ? RESCUE.sunk : s.state === 'taken' ? (lost ? RESCUE.taken : 0.6) : s.state === 'ready' ? (lost ? RESCUE.lost : 1) : RESCUE.fled;
-      out[key].push({ army: s.src.army, idx: s.src.idx, general: s.isGen, menLeft: Math.max(0, Math.round(s.men * share)) });
+      const key = s.side ? 'def' : 'att', lost = s.side !== this.winner; if (s.state === 'sunk') out.sunk[key]++; const share = s.state === 'sunk' ? RESCUE.sunk : s.state === 'taken' ? (lost ? RESCUE.taken : RESCUE.regained) : s.state === 'ready' ? (lost ? RESCUE.lost : 1) : RESCUE.fled;
+      out[key].push({ army: s.src.army, idx: s.src.idx, general: s.isGen, menLeft: Math.max(0, Math.round(s.men / s.heads * share)) });
     }
     return out;
   }

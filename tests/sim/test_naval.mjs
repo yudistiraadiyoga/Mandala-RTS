@@ -5,7 +5,7 @@ import { FLEETS, SHIPS, STANCES, WIND } from '../../game/src/data/naval.js';
 import { UNITS, GENERAL_UNIT } from '../../game/src/data/units.js';
 import { CULTURES } from '../../game/src/data/factions.js';
 
-const G = { majapahit: 'nusantara', ming: 'tiongkok' };
+const G = { majapahit: 'nusantara', ming: 'tiongkok', ayutthaya: 'tenggara', portugis: 'portugal' };
 const side = (f, list, o = {}) => { const g = GENERAL_UNIT[G[f]]; return { faction: f, name: f, techs: [], sea: 3, isPlayer: !!o.player, ...o, units: [{ t: g.id, men: g.men, general: true, army: 'x', idx: -1 }, ...list.map((t, i) => ({ t, men: UNITS[t].men, army: 'x', idx: i }))] }; };
 const many = (n, t) => Array(n).fill(t), mix = ['nus_tombak', 'nus_tombak', 'nus_tombak', 'nus_keris', 'nus_keris', 'nus_pemanah', 'nus_pemanah', 'nus_pemanah', 'nus_cetbang'];
 const wins = (A, B, naval, n = 12) => { let w = 0; for (let i = 0; i < n; i++) w += playNaval({ seed: 40 + i, sides: [A, B], naval }).winner === 0; return w; };
@@ -26,7 +26,14 @@ const TESTS = {
     const go = (t, h) => { const d = duel(t, 'nus_pemanah'); d.put(d.x, 750, 550, h); d.put(d.y, 60, 60, 0); d.s.ships.forEach(q => { q.ammo = 0; q.guns = 0; }); d.s.orderMove(d.x, 750 + Math.cos(h) * 600, 550); d.run(40); return Math.abs(d.x.x - 750); };
     assert.ok(go('nus_pemanah', 0) > go('nus_pemanah', Math.PI) * 1.8, 'kapal layar'); const a = go('nus_keris', 0), b = go('nus_keris', Math.PI); assert.ok(Math.abs(a - b) < 6, `kapal dayung tidak terpengaruh angin: ${a} ${b}`);
   },
-  mata_angin_menguntungkan() { const A = side('majapahit', mix), up = wins(A, A, wind(UP)), down = wins(A, A, wind(-UP)); assert.ok(up > down + 2, `datang dari arah angin menang ${up}, melawan angin ${down}`); const mid = wins(A, A, wind(0), 20); assert.ok(mid >= 5 && mid <= 15, `laga cermin dengan angin samping ${mid}/20`); },
+  mata_angin_menguntungkan() { const A = side('majapahit', mix), up = wins(A, A, wind(UP), 30), down = wins(A, A, wind(-UP), 30); assert.ok(up > down + 4, `datang dari arah angin menang ${up}, melawan angin ${down}`); const mid = wins(A, A, wind(0), 20); assert.ok(mid >= 5 && mid <= 15, `laga cermin dengan angin samping ${mid}/20`); },
+  cermin_adil_dari_segala_angin() { // dua armada nau yang sama: dulu selalu berbelok ke lambung yang sama dan satu pihak menang 97%
+    const A = { ...side('portugis', [...many(5, 'por_marujo'), 'por_besteiro', 'por_espingardeiro'], { techs: ['mesiu', 'meriam'] }), fx: {} }; for (const a of [0, Math.PI]) { const w = wins(A, A, wind(a), 30); assert.ok(w >= 6 && w <= 24, `angin ${a.toFixed(1)}: ${w}/30`); }
+  },
+  lepas_dari_kait() { // tali yang diputus memberi waktu untuk menjauh
+    const d = duel('nus_keris', 'nus_pemanah'); d.put(d.x, 700, 500, 0); d.put(d.y, 700, 510, 0); d.s.orderAttack(d.x, d.y, 'naik'); for (let i = 0; i < 300 && !d.y.holds; i++) d.s.step(); assert.ok(d.y.holds, 'terkait'); d.y.cut = 0.05; d.s.step(); assert.ok(!d.y.holds && d.x.free > 5 && d.y.free > 5, `${d.x.free}`);
+  },
+  panglima_gajah_berjalan_kaki() { const s = new NavalSim({ seed: 1, sides: [{ ...side('ayutthaya', ['ten_pemanah']) }, side('majapahit', ['nus_pemanah'])], naval: wind(0) }), f = s.ships[0]; assert.equal(f.men, 30); const r = s.result().att.find(u => u.general); assert.ok(r.menLeft <= GENERAL_UNIT.tenggara.men, `${r.menLeft} penunggang kembali`); },
   pendayung_lelah() { const d = duel('nus_keris', 'nus_keris'); d.put(d.x, 100, 800, 0); d.put(d.y, 1400, 100, 0); d.x.run = true; d.s.orderMove(d.x, 1400, 800); d.run(60); assert.ok(d.x.tired > 0.6, `${d.x.tired}`); const t = d.x.tired; d.s.orderHalt(d.x); d.run(30); assert.ok(d.x.tired < t - 0.1); },
   tubruk_dari_samping() {
     const hit = h => { const d = duel('nus_keris', 'nus_keris'); d.put(d.x, 700, 500, 0, 9); d.put(d.y, h ? 726 : 738, 500, h ? Math.PI / 2 : Math.PI, 0); d.s.setStance(d.y, 'tembak'); d.y.ammo = 0; d.x.run = true; d.s.orderAttack(d.x, d.y, 'tubruk'); d.run(4); return [d.y.maxHull - d.y.hull, d.x.maxHull - d.x.hull]; };

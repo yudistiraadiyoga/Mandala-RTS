@@ -133,8 +133,8 @@ export class MainMenu {
           el('div', { class: 'seg' }, ...diffs.map(([k, t]) => el('button', { class: diff === k ? 'on' : '', onclick: () => { diff = k; render(); } }, t))),
           el('span', { class: 'dim' }, T('Peta')), el('div', { class: 'seg' }, ...[['3d', '3D'], ['2.5d', '2.5D']].map(([k, t]) => el('button', { class: mapChoice() === k ? 'on' : '', title: k === '3d' ? T('Daratan Asia 3D: pasukan bergerak bebas dengan Action Points.') : T('Peta lukisan per provinsi, untuk komputer yang lebih lama.'), onclick: () => { setMapChoice(k); render(); } }, t))),
           el('span', { class: 'dim' }, T('Portugis 1511')), el('div', { class: 'seg' }, ...[[true, T('Datang')], [false, T('Tidak datang')]].map(([k, t]) => el('button', { class: portugis === k ? 'on' : '', title: k ? T('Armada Portugis tiba di Selat Malaka pada 1511 dan mengincar kota-kota pelabuhan.') : T('Sejarah tanpa kekuatan Eropa: seluruh permainan murni antar kerajaan Asia.'), onclick: () => { portugis = k; render(); } }, t))),
-          el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff, undefined, { portugis }); } }, T("Mulai sebagai {0}", F.name)),
-          el('div', { class: 'note' }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff])));
+          el('div', { class: 'fac-go' }, el('div', { class: 'note' }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff]),
+            el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff, undefined, { portugis }); } }, T("Mulai sebagai {0}", F.name)))));
       if (this.spoken !== cur) { this.spoken = cur; audio.say(`${F.name}. ${F.intro}`, { interrupt: true }); }
     };
     this.wrap.append(el('div', { class: 'fac-screen' }, list, main));

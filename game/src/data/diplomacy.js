@@ -31,6 +31,7 @@ export const DEAL = {
 // claim: when the throne of an in-law passes on, a claim holds for `turns` turns: it adds `value` when asking for submission, `order` in captured provinces for `orderTurns`, and makes the AI `war` times as eager.
 export const MARRY = {
   turns: 60, most: 3, relation: 18, wibawa: 2, betray: -8, value: { rel: 0.5, kin: -8, faith: -14, far: -8, weak: -12, wibawa: 0.3 },
+  reign: 0.035, // peluang per giliran penguasa wafat di kerajaan tanpa daftar penguasa (rata-rata 14 tahun)
   claim: { turns: 12, value: 35, order: 3, orderTurns: 10, war: 1.6 }, ai: { chance: 0.06, relation: 12, ratio: 0.5 }, // ai: chance per turn to look for a match, the least relation, and how much more superiority it wants before attacking in-laws
 };
 // Reliability runs from 0 to 100. Breaking a promise costs at once, keeping it heals slowly.

@@ -8,6 +8,7 @@ export const PORTUGIS = {
   landing: ['por_fidalgo', 'por_fidalgo', 'por_rodeleiro', 'por_rodeleiro', 'por_piqueiro', 'por_piqueiro', 'por_espingardeiro', 'por_espingardeiro', 'por_besteiro', 'reg_mal_nair', 'por_falcao', 'por_falcao'],
   fleet: ['por_marujo', 'por_marujo', 'por_rodeleiro', 'por_besteiro', 'por_espingardeiro', 'por_falcao'],
   xp: 2,
+  glory: 5,   // Wibawa bagi lawan mereka saat armada pulang
   stay: 8,    // giliran tanpa kota sebelum armada pulang
   again: 12,  // giliran sampai armada kedua, bila yang pertama gagal; hanya sekali
   // Carreira da Índia: kapal dari Lisboa dan Goa datang setahun sekali selama mereka memegang pelabuhan

@@ -12,6 +12,7 @@ import { aiTurn } from '../../game/src/core/ai.js';
 import { endTurn } from '../../game/src/core/turn.js';
 import { PROV, PROV_IDS, NB } from '../../game/src/core/world.js';
 import { makeRng } from '../../game/src/core/util.js';
+import { FIGURES } from '../../game/src/data/figures.js';
 import { UNITS } from '../../game/src/data/units.js';
 import { FACTIONS } from '../../game/src/data/factions.js';
 import { PROV_REGION } from '../../game/src/data/regions.js';
@@ -162,6 +163,9 @@ function court(seed = 8) { // a realm with a governor
   D.declareWar(dragged, a, b, { noCascade: true }); assert(near(D.trust(dragged, a), trust) && !dragged.marriages[k]);
   // the bond and the claim fade
   const t = newGame('majapahit', { seed: 6 }); D.signDeal(t, D.single('marriage', a, b)); t.turn = MARRY.turns - 1; D.dealsTurn(t); assert(t.marriages[k]); t.factions[a].crown = t.turn; t.turn++; D.dealsTurn(t); assert(!t.marriages[k]); t.claims[a + '>' + b] = t.turn; D.dealsTurn(t); assert.deepEqual(t.claims, {});
+  // a realm without a list of rulers still changes hands now and then, and a vassal never claims the throne of its lord
+  { const u = newGame('majapahit', { seed: 6 }), c = 'champa'; assert(u.factions[c] && !FIGURES[c]?.some(x => x.reign)); D.marry(u, a, c); for (let i = 0; i < MARRY.turns - 1 && !u.claims[a + '>' + c]; i++) { u.turn++; D.dealsTurn(u); } assert(u.claims[a + '>' + c], 'claim on a realm without named rulers');
+    const w = newGame('majapahit', { seed: 6 }); D.marry(w, a, c); w.vassals[c] = a; w.factions[a].crown = ++w.turn; D.dealsTurn(w); assert(!w.claims[c + '>' + a], 'no claim on the lord'); }
   // no court has more than so many matches
   const f = Object.keys(t.factions).filter(x => t.factions[x].alive && ![a, 'ming', 'rebels'].includes(x) && !R.atWar(t, a, x)); for (const x of f.slice(0, MARRY.most)) D.marry(t, a, x); const q = D.single('marriage', a, f[MARRY.most]); assert(D.blocked(t, q, q.items[0]));
 }

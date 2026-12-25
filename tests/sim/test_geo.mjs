@@ -24,10 +24,15 @@ import { ZOC, MOVE, NODE_KINDS } from '../../game/src/data/geo.js';
 const { map } = await loadMap(readFileSync(new URL('../../game/wasm/mandala_sim_bg.wasm', import.meta.url)));
 const hooks = { battle: async b => M.autoResolve(s0, b) }; let s0 = null;
 const TESTS = {
-  portugis() {
+  async portugis() {
     const s = s0 = newGame('ryukyu', { seed: 5, geo: true }); updateFigures(s, true); runEvents(s); s.turn = PORTUGIS.arrive; updateFigures(s, true); runEvents(s);
     const [land, fleet] = R.factionArmies(s, 'portugis'); assert.equal(R.siegeOf(s, 'malaka')?.by, 'portugis'); assert.ok(fleet.sea, 'armada menunggu di laut, bukan di darat'); assert.ok(!land.sea, 'pasukan pendarat ada di darat');
-    assert.ok(G.portClosed(s, 'malaka'), 'armada menutup pelabuhan Malaka');
+    assert.ok(G.portClosed(s, 'malaka'), 'armada menutup pelabuhan Malaka'); await endTurn(s, hooks); s.defeated = false;
+    if (R.siegeOf(s, 'malaka')?.by === 'portugis' && s.armies[fleet.id]) assert.ok(G.portClosed(s, 'malaka'), 'armada tetap berjaga selama kota dikepung');
+  },
+  simpanan_dengan_armada_dibuka_tanpa_mesin() {
+    const s = newGame('ryukyu', { seed: 5, geo: true }); s.turn = PORTUGIS.arrive; runEvents(s); const id = R.factionArmies(s, 'portugis')[1].id, txt = serialize(s); assert.ok(s.armies[id].sea);
+    G.setEngine(null); try { const t = deserialize(txt); assert.ok(!t.geo && !t.armies[id].sea && t.armies[id].x === undefined, 'kembali ke aturan per provinsi'); } finally { G.setEngine(map); }
   },
   peta() {
     assert.equal(map.hash(), '06c06b8f03a76d5b', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');

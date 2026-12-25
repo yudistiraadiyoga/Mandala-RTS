@@ -161,8 +161,8 @@ u('stp_kavberat', 'stepa', 'hcav', 'Kavaleri Berat Bangsawan', 3, ['istal', 3], 
 // ---------- Portugis (datang lewat peristiwa 1511) ----------
 u('por_marujo', 'portugal', 'sword', 'Marujo Bersenjata', 1, ['barak', 1], tier('sword', 1, { mor: 4 }));
 u('por_piqueiro', 'portugal', 'spear', 'Piqueiro', 2, ['barak', 2], tier('spear', 2, { arm: 10, atk: 2 }));
-u('por_rodeleiro', 'portugal', 'sword', 'Rodeleiro', 2, ['barak', 2], tier('sword', 2, { def: 6, arm: 10, shield: LIGHT }));
-u('por_fidalgo', 'portugal', 'sword', 'Fidalgo Berzirah', 3, ['barak', 3], { ...tier('sword', 3, { arm: 14, spd: -3 }), res: ['besi'] });
+u('por_rodeleiro', 'portugal', 'sword', 'Rodeleiro', 2, ['barak', 2], tier('sword', 2, { def: 5, arm: 5, shield: LIGHT }));
+u('por_fidalgo', 'portugal', 'sword', 'Fidalgo Berzirah', 3, ['barak', 3], { ...tier('sword', 3, { arm: 10, spd: -3 }), res: ['besi'] });
 u('por_besteiro', 'portugal', 'xbow', 'Besteiro', 2, ['panahan', 1], {});
 u('por_espingardeiro', 'portugal', 'gun', 'Espingardeiro', 2, ['bengkel', 1], { tech: 'mesiu', res: ['sendawa'], arm: 20, acc: 0.4 });
 u('por_falcao', 'portugal', 'art', 'Meriam Falcão', 3, ['bengkel', 2], { tech: 'meriam', res: ['sendawa'], reload: 12, rdmg: 5.2 });
@@ -253,6 +253,8 @@ const GEN = {
   foot: { ...BASE.sword, cls: 'gen', men: 50, atk: 48, def: 44, chg: 16, arm: 62, ap: 0.25, mor: 84, spd: 27, files: 13, hp: 185, dmg: 36, leth: 0.1, shield: LIGHT },
   ele: { ...BASE.ele, cls: 'gen', mount: 'ele', men: 6, atk: 58, def: 36, chg: 70, arm: 50, mor: 85, spd: 32, hp: 1700, files: 3 },
 };
+// Pengawal panglima bergajah saat berlayar: gajahnya ditambatkan, pengawalnya bertempur berjalan kaki.
+export const GUARD_AFLOAT = (({ atk, def, chg, arm, ap, mor, spd, hp, dmg, leth, shield }) => ({ atk, def, chg, arm, ap, mor, spd, hp, dmg, leth, shield, men: 30 }))(GEN.foot);
 export const GENERAL_UNIT = {
   nusantara: { ...GEN.horse, id: 'gen_nusantara', name: 'Pengawal Panglima' },
   tenggara: { ...GEN.ele, id: 'gen_tenggara', name: 'Gajah Panglima' },

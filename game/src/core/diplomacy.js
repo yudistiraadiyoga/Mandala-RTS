@@ -8,7 +8,8 @@ import { envoyAt } from './agents.js';
 import * as R from './rules.js';
 import { addMem, setWar } from './state.js';
 import { N, CAUSES, DEAL_KINDS, MOODS } from './formulas.js';
-import { clamp } from './util.js';
+import { clamp, hashStr, makeRng } from './util.js';
+import { FIGURES } from '../data/figures.js';
 import { realmCount } from './figures.js';
 import { T, L, M } from '../i18n/index.js';
 
@@ -186,8 +187,8 @@ export const marriagesOf = (s, f) => Object.keys(s.marriages).filter(k => k.spli
 function kinTurn(s) {
   for (const k in s.marriages) {
     const m = s.marriages[k], pair = k.split('|'); if (s.turn - m.since >= MARRY.turns) { delete s.marriages[k]; if (pair.includes(s.player)) note(s, M("Ikatan pernikahan {0} dan {1} memudar bersama generasinya.", { fac: pair[0] }, { fac: pair[1] }), pair); continue; }
-    for (const f of pair) if (crownOf(s, f) !== m.crown[f]) {
-      m.crown[f] = crownOf(s, f); const g = pair.find(x => x !== f); if (s.vassals[f] === g) continue; s.claims[g + '>' + f] = s.turn + MARRY.claim.turns; const pop = (title, text, kind) => s.popups.push({ title, text, kind, fac: g });
+    for (const f of pair) if (crownOf(s, f) !== m.crown[f] || !FIGURES[f]?.some(x => x.reign) && makeRng((s.seed ^ hashStr(k + f)) + s.turn * 7919)() < MARRY.reign) {
+      m.crown[f] = crownOf(s, f); const g = pair.find(x => x !== f); if (s.vassals[f] === g || s.vassals[g] === f) continue; s.claims[g + '>' + f] = s.turn + MARRY.claim.turns; const pop = (title, text, kind) => s.popups.push({ title, text, kind, fac: g });
       note(s, M("{0} mengajukan klaim atas takhta {1} lewat ikatan pernikahan.", { fac: g }, { fac: f }), [g, f], 'event');
       if (g === s.player) pop(M("Klaim atas takhta besan"), M("Penguasa {0} berganti, dan darah istana kita mengalir di garis penerusnya. Selama {1} giliran kita bisa menuntut mereka tunduk dengan nilai kesepakatan +{2}, dan provinsi mereka yang kita rebut lebih cepat tenang.", { fac: f }, MARRY.claim.turns, MARRY.claim.value), 'good');
       else if (f === s.player) pop(M("Besan mengincar takhta"), M("Setelah pergantian penguasa, {0} menyatakan berhak atas takhta kita lewat pernikahan. Klaim itu berlaku {1} giliran. Jaga perbatasan dan hubungan dengan mereka.", { fac: g }, MARRY.claim.turns), 'bad');
@@ -219,7 +220,7 @@ export function blocked(s, d, it) {
     case 'defall': return R.allied(s, a, b) ? T("Sudah berlaku") : s.vassals[a] || s.vassals[b] ? T("Vassal tidak bisa bersekutu sendiri") : null;
     case 'alliance': return allianceKind(s, a, b) === 'mil' ? T("Sudah berlaku") : s.vassals[a] || s.vassals[b] ? T("Vassal tidak bisa bersekutu sendiri") : null;
     case 'vassal': return s.vassals[g] === r ? T("Sudah berlaku") : s.vassals[g] ? T("Sudah menjadi vassal pihak lain") : s.vassals[r] ? T("Seorang vassal tidak bisa menerima vassal") : null;
-    case 'marriage': return R.inLaws(s, a, b) ? T("Sudah berlaku") : war && !d.items.some(x => x.k === 'peace') ? T("Sedang berperang") : FACTIONS[a].marry === false || FACTIONS[b].marry === false ? T("Istana {0} tidak menikahkan keluarganya dengan raja asing", FACTIONS[FACTIONS[a].marry === false ? a : b].name) : [a, b].some(f => marriagesOf(s, f).length >= MARRY.most) ? T("Tidak ada lagi kerabat istana yang bisa dinikahkan") : null;
+    case 'marriage': return R.inLaws(s, a, b) ? T("Sudah berlaku") : war && !d.items.some(x => x.k === 'peace') ? T("Sedang berperang") : FACTIONS[a].marry === false || FACTIONS[b].marry === false ? T("{0} tidak mengikat pernikahan politik dengan penguasa di kawasan ini", FACTIONS[FACTIONS[a].marry === false ? a : b].name) : [a, b].some(f => marriagesOf(s, f).length >= MARRY.most) ? T("Tidak ada lagi kerabat istana yang bisa dinikahkan") : null;
     case 'tribute': return r !== TRIBUTE_COURT ? T("Misi ini hanya bisa dikirim ke istana Ming") : s.tributeMing[g] ? T("Sudah berlaku") : null;
     case 'gold': return s.factions[g].gold < it.n ? T("Emas tidak cukup") : null;
     case 'goldTurn': return s.payments.filter(p => p.from === g).reduce((t, p) => t + p.n, 0) + it.n > promiseLimit(s, g) ? T("Janji melebihi {0} emas per giliran", promiseLimit(s, g)) : null;

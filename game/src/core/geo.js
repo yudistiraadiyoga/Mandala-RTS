@@ -63,7 +63,7 @@ export function encamp(s, a, pid) {
 }
 // Simpanan dibuka: beri tempat kepada yang belum punya, atau kembali ke aturan per provinsi bila mesin 3D tidak ada.
 export function ready(s, on = true) {
-  if (!on) { s.geo = false; return; }
+  if (!on) { leave(s); return; }
   s.geo = true; for (const u of [...Object.values(s.armies), ...Object.values(s.agents || {})]) if (!Number.isFinite(u.x)) settle(s, u, u.prov);
 }
 export function leave(s) { s.geo = false; for (const u of [...Object.values(s.armies), ...Object.values(s.agents || {})]) { delete u.x; delete u.y; delete u.at; delete u.sea; delete u.goal; } R.touch(s); }

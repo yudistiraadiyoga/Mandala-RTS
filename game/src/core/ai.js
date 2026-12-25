@@ -333,6 +333,7 @@ async function aiMilitary(s, f, rng, hooks) {
     const power = R.armyPower(army);
     if (R.siegeOf(s, army.prov)?.by === f && G.inCity(s, army, army.prov) && await aiSiege(s, f, army, boldness, hooks)) continue;
     const full = army.units.reduce((t, u) => t + UNITS[u.t].men, 0);
+    if (army.sea && besieging(s, f, army, full)) continue;
     const cur = army.units.reduce((t, u) => t + u.men, 0);
     const P = s.provinces[army.prov];
     if (!wars.length) {
@@ -412,12 +413,16 @@ const inland = (f, pid) => !!FACTIONS[f].seaborne && !PROV[pid].coastal;
 // Peta kontinu: pulang ke kota sendiri yang terdekat, atau menjarah bangunan musuh ketika kotanya terlalu kuat.
 function homeward(s, army) {
   const f = army.faction, near = PROV_IDS.filter(p => s.provinces[p].owner === f && !R.siegeOf(s, p)).sort((a, b) => Math.hypot(PROV[a].ax - army.x, PROV[a].ay - army.y) - Math.hypot(PROV[b].ax - army.x, PROV[b].ay - army.y));
-  if (near.length) M.march(s, army, { city: near[0] });
+  if (!near.length || !M.march(s, army, { city: near[0] }).error || !army.sea) return;
+  G.settle(s, army, near[0]); army.moves = 0; // hak lewat hilang selagi berlayar: menumpang kapal dagang pulang, jangan terdampar
 }
 // Pasukan dari negeri pelaut menutup pelabuhan musuh dari laut, selama tidak ada armada musuh yang lebih kuat di dekatnya.
+// Armada yang menutup pelabuhan kota yang sedang dikepung kawannya tetap di tempat: itulah yang membuat kota kelaparan.
+const besieging = (s, f, army, full) => army.units.reduce((t, u) => t + u.men, 0) >= full * FLEET.ai.tired && Object.keys(s.sieges).some(p => s.sieges[p].by === f && G.portClosed(s, p) === army);
 function aiBlockade(s, f, army, view, whole, path, rng) {
   const L0 = FLEET.ai, held = army.sea && PROV_IDS.find(p => G.portClosed(s, p) === army);
   if (held) { if (whole < L0.tired) { homeward(s, army); return true; } if (rng() > 0.15) return true; }
+  if (!R.ownedProvinces(s, f).some(p => PROV[p].coastal) && !FACTIONS[f].seaborne) return false; // tanpa pelabuhan sendiri tidak ada tempat pulang
   if (whole < L0.tired || R.seaRange(s, f, army.prov, army) < L0.skill || rng() > L0.blockade * (path ? 0.4 : 1)) return false;
   const danger = view.foes.reduce((t, e) => t + (e.army.sea ? fleetPower(s, e.army) : 0), 0); if (fleetPower(s, army) < danger) return false;
   const pick = PROV_IDS.filter(p => PROV[p].coastal && s.provinces[p].buildings.pelabuhan && R.atWar(s, f, s.provinces[p].owner) && !G.portClosed(s, p)).map(p => ({ p, at: G.offshore(s, p) })).filter(q => q.at)

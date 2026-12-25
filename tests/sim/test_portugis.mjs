@@ -1,10 +1,13 @@
 // Kedatangan Portugis: kapan, dengan apa, bagaimana gagal, bagaimana berhasil, dan apa yang tetap sama bila pemain mematikannya.
 import assert from 'node:assert/strict';
-import { newGame, serialize, deserialize } from '../../game/src/core/state.js';
+import { createArmy, newGame, serialize, deserialize } from '../../game/src/core/state.js';
 import { runEvents } from '../../game/src/core/events.js';
 import { updateFigures } from '../../game/src/core/figures.js';
 import { endTurn } from '../../game/src/core/turn.js';
 import * as M from '../../game/src/core/military.js';
+import * as D from '../../game/src/core/diplomacy.js';
+import { besiege } from '../../game/src/core/siege.js';
+import { makeRng } from '../../game/src/core/util.js';
 import * as R from '../../game/src/core/rules.js';
 import { PROV } from '../../game/src/core/world.js';
 import { FACTIONS, CULTURES } from '../../game/src/data/factions.js';
@@ -33,6 +36,14 @@ const armies = s => R.factionArmies(s, 'portugis'), ports = s => R.ownedProvince
   const old = s.provinces.malaka.owner, [a, b] = armies(s); assert.equal(armies(s).length, 2); assert.equal(a.units.length + b.units.length, P.landing.length + P.fleet.length);
   assert(R.atWar(s, 'portugis', old)); assert.equal(R.siegeOf(s, 'malaka')?.by, 'portugis', 'pasukan pendarat langsung mengepung'); assert.equal(a.general.fig, 'albuquerque', 'dipimpin Albuquerque');
   const n = s.log.length; runEvents(s); assert.equal(armies(s).length, 2, 'hanya sekali'); assert(s.log.length >= n);
+}
+
+// ---------- kota sudah dikepung pihak lain, atau dikuasai pemberontak ----------
+{
+  const s = at(P.arrive); const o = s.provinces.malaka.owner; D.declareWar(s, 'ayutthaya', o, { noCascade: true }); const siege = createArmy(s, 'ayutthaya', 'malaka', ['ten_pemanah'], makeRng(1)); assert(besiege(s, siege, 'malaka')); runEvents(s); assert(!armies(s).length, 'menunggu sampai kepungan lain selesai'); delete s.sieges.malaka; delete s.armies[siege.id]; R.touch(s); s.turn++; runEvents(s); assert.equal(R.siegeOf(s, 'malaka')?.by, 'portugis');
+  const r = at(P.arrive); r.provinces.malaka.owner = 'rebels'; R.touch(r); runEvents(r); assert.equal(r.provinces.malaka.owner, 'portugis'); assert(r.popups.some(p => /pemberontak/.test(p.text.k)) && !r.popups.some(p => /mengepung/.test(p.text.k)), 'teks sesuai kejadian');
+  // kota terakhir hilang lama sesudah mendarat: sisa armada masih punya waktu mencari pelabuhan
+  M.captureProvince(r, 'malaka', 'rebels'); r.factions.portugis.lostCapital = r.turn += 20; runEvents(r); assert(r.factions.portugis.alive && armies(r).length); r.turn += P.stay; runEvents(r); assert(!r.factions.portugis.alive);
 }
 
 // ---------- gagal: pulang, lalu armada kedua, lalu selesai ----------

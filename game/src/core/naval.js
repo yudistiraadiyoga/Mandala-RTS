@@ -18,17 +18,19 @@ const armed = (s, f) => ({ techs: s.factions[f]?.techs || [], fx: R.factionMods(
 // Nilai satu kapal beserta isinya, dalam satuan yang sama dengan R.unitPower().
 export function shipPower(u, culture, techs, fx, sea = 2) {
   const d = UNITS[u.t]; if (!d) return 0; const K = SHIPS[shipKey(culture, u.t)], guns = gunsOf(K, d, u.men, techs, fx);
-  return (K.hull * K.stout * FLEET_WORTH.ship + guns * FLEET_WORTH.guns * (techs.includes('meriam') ? 1.4 : 1) + R.unitPower(u) * deckPower0(d) * FLEET_WORTH.men) * (0.4 + 0.6 * u.men / d.men) * (1 + 0.06 * clamp(sea - 2, -2, 5));
+  return (K.hull * K.stout * FLEET_WORTH.ship + guns * FLEET_WORTH.guns * (techs.includes('meriam') ? FLEET_WORTH.heavy : 1) + R.unitPower(u) * deckPower0(d) * FLEET_WORTH.men) * (FLEET_WORTH.crew[0] + FLEET_WORTH.crew[1] * u.men / d.men) * (1 + FLEET_WORTH.skill * clamp(sea - 2, -2, 5));
 }
-export function fleetPower(s, a) { const { techs, fx } = armed(s, a.faction), cul = cultureOf(a), sea = seamanship(s, a); return a.units.reduce((t, u) => t + shipPower(u, cul, techs, fx, sea), 0) * (1 + 0.05 * (a.general?.stars || 0)) + 400; }
+export function fleetPower(s, a) { const { techs, fx } = armed(s, a.faction), cul = cultureOf(a), sea = seamanship(s, a); return a.units.reduce((t, u) => t + shipPower(u, cul, techs, fx, sea), 0) * (1 + FLEET_WORTH.star * (a.general?.stars || 0)) + FLEET_WORTH.flag; }
 export function sidePower(s, desc, units) { const { techs, fx } = armed(s, desc.faction), lead = s.armies[desc.armies[0]], sea = lead ? seamanship(s, lead) : 2; return units.reduce((t, u) => t + shipPower(u, cultureOf(s.armies[u.army], u.faction), techs, fx, sea), 0); }
 
+// Arah tujuan angin muson di satu titik peta.
+export const windAt = (x, y, season) => (G.lonlat(x, y)[1] >= WIND.north.lat ? WIND.north : WIND.shift)[season];
 // Dua armada bertemu. Angin dihitung terhadap arah serangan: yang datang dari arah angin memulai laga dengan angin di punggungnya.
 export function navalBattle(s, army, foe) {
   const near = f => Object.values(s.armies).filter(a => a.faction === f && a !== army && a !== foe && a.sea && G.gap(a, foe) <= FLEET.join).map(a => a.id), season = seasonOf(s.turn), P = s.provinces[foe.prov];
   const from = army.cameFrom || [army.x - 1, army.y], aim = Math.atan2(foe.y - from[1], foe.x - from[0]);
   return {
-    pid: foe.prov, field: true, naval: { wind: { a: WIND.shift[season] - aim - Math.PI / 2, v: 1 }, rain: season === 'barat', season }, x: foe.x, y: foe.y, terrain: 'dataran', walls: 0, season, culture: P.culture, religion: P.religion, coastal: true, siege: null,
+    pid: foe.prov, field: true, naval: { wind: { a: windAt(foe.x, foe.y, season) - aim - Math.PI / 2, v: 1 }, rain: season === 'barat', season }, x: foe.x, y: foe.y, terrain: 'dataran', walls: 0, season, culture: P.culture, religion: P.religion, coastal: true, siege: null,
     attacker: { faction: army.faction, armies: [army.id, ...near(army.faction)] }, defender: { faction: foe.faction, armies: [foe.id, ...near(foe.faction)], garrison: null },
   };
 }

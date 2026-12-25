@@ -179,7 +179,7 @@ export const FIGURES = {
   portugis: [
     F('manuel1', 'Manuel I', { title: TT.raja, reign: [1495, 1521], rt: 'navy', bio: { id: 'Raja di Lisboa yang mengirim armada ke India setiap tahun.', en: 'The king in Lisbon who sent a fleet to India every year.' } }),
     F('joao3', 'João III', { title: TT.raja, reign: [1521, 1557], rt: 'income', bio: { id: 'Memerintah kerajaan dagang yang membentang dari Brasil sampai Maluku.', en: 'Ruled a trading empire that reached from Brazil to Maluku.' } }),
-    F('albuquerque', 'Afonso de Albuquerque', { gen: [1511, 1515], gt: 'siege', stars: 4, bio: { id: 'Gubernur Estado da Índia. Merebut Goa pada 1510 dan Malaka pada 1511.', en: 'Governor of the Estado da Índia. Took Goa in 1510 and Malacca in 1511.' } }),
+    F('albuquerque', 'Afonso de Albuquerque', { gen: [1511, 1515], gt: 'siege', stars: 4, bio: { id: 'Gubernur Estado da Índia. Merebut Goa pada 1510, lalu mengincar Malaka dan Hormuz.', en: 'Governor of the Estado da Índia. Took Goa in 1510, then set his sights on Malacca and Hormuz.' } }),
   ],
 };
 export const FIG = {};

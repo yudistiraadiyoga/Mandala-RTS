@@ -25,7 +25,7 @@ export class Sea extends THREE.Group {
         float e = 0.012; vec2 r = vec2(texture2D(butir, vP.xz * 0.083 + vec2(e, 0.0) + waktu * 0.016).r - b.x, texture2D(butir, vP.xz * 0.031 + vec2(0.0, e) + waktu * 0.012).r - a.x) * 0.17 * riak;
         float halus = 1.0 / (1.0 + d * d * 0.0006); r += (vec2(texture2D(butir, vP.xz * 0.43 + waktu * vec2(0.05, 0.03)).r, texture2D(butir, vP.zx * 0.37 - waktu * vec2(0.04, 0.06)).r) - 0.5) * 0.26 * halus; vec3 n = normalize(vec3(-l.x - r.x, 1.0, -l.y - r.y)); float hadap = max(dot(n, mata), 0.0), pantul = 0.03 + 0.70 * pow(1.0 - hadap, 4.0);
         vec3 dalam = mix(vec3(0.010, 0.060, 0.082), vec3(0.030, 0.150, 0.160), clamp(0.45 + h * 0.42, 0.0, 1.0)) * (0.55 + 0.5 * terang), atas = mix(langit, langit * vec3(0.52, 0.68, 0.86), clamp(reflect(-mata, n).y * 1.4, 0.0, 1.0));
-        vec3 c = mix(dalam, atas, pantul); vec3 s = reflect(-surya, n); c += vec3(1.0, 0.86, 0.62) * terang * (pow(max(dot(s, mata), 0.0), 220.0) * 2.2 + pow(max(dot(s, mata), 0.0), 24.0) * 0.07);
+        vec3 c = mix(dalam, atas, pantul); vec3 s = reflect(-surya, n); c += vec3(1.0, 0.86, 0.62) * terang * (pow(max(dot(s, mata), 0.0), 220.0) * 0.9 + pow(max(dot(s, mata), 0.0), 24.0) * 0.07);
         float buih = smoothstep(0.62, 0.95, h / (0.9 * kasar) + (a.x - 0.5) * 0.9) * smoothstep(0.50, 0.80, b.x) * smoothstep(0.30, 0.75, texture2D(butir, vP.xz * 0.27 + waktu * 0.01).r) * (0.10 + 0.90 * step(1.2, kasar)); c = mix(c, vec3(0.74, 0.82, 0.83) * (0.4 + 0.6 * terang), buih * 0.8 * riak);
         c = mix(c, langit, smoothstep(jauh.x, jauh.y, d)); gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
@@ -36,17 +36,17 @@ export class Sea extends THREE.Group {
   wash() {
     const g = new THREE.InstancedBufferGeometry(), p = new THREE.PlaneGeometry(2, 2, 6, 18); g.setIndex(p.index); g.setAttribute('position', p.attributes.position); const room = 64; this.at = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4); this.rupa = new THREE.InstancedBufferAttribute(new Float32Array(room * 4), 4); for (const [k, a] of [['tempat', this.at], ['rupa', this.rupa]]) { a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     const m = this.foam = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.U, side: THREE.DoubleSide, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, vertexShader: /* glsl */`
-      attribute vec4 tempat, rupa; uniform float waktu, kasar; varying vec2 vQ; varying vec4 vR; varying vec3 vP; ${SUM}
+      attribute vec4 tempat, rupa; uniform float waktu, kasar; varying vec2 vQ; varying vec4 vR; varying vec3 vP; varying float vUjung; ${SUM}
       void main() { // tempat: x, z, arah, belokan; rupa: setengah panjang, setengah lebar, laju, tebal
-        float jejak = 1.0 + min(rupa.z, 9.0) * 0.42; vec2 q = vec2(position.x * rupa.y * 3.4, position.y > 0.0 ? position.y * rupa.x * 1.25 : position.y * rupa.x * (1.2 + jejak)); vQ = q; vR = rupa; float lurus = min(0.0, q.y + rupa.x * 0.4); q.x += tempat.w * lurus * lurus;
+        float jejak = 1.0 + min(rupa.z, 9.0) * 0.42; vec2 q = vec2(position.x * rupa.y * 3.4, position.y > 0.0 ? position.y * rupa.x * 1.25 : position.y * rupa.x * (1.2 + jejak)); vQ = q; vR = rupa; vUjung = rupa.x * (1.2 + jejak); float lurus = min(0.0, q.y + rupa.x * 0.4); q.x += tempat.w * lurus * lurus;
         float c = cos(tempat.z), s = sin(tempat.z); vec2 w = tempat.xy + vec2(c * q.x + s * q.y, -s * q.x + c * q.y), l; vP = vec3(w.x, ombak(w, waktu, l) + 0.10, w.y); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }`, fragmentShader: /* glsl */`
-      uniform float waktu, terang; uniform sampler2D butir; uniform vec3 langit; uniform vec2 jauh; varying vec2 vQ; varying vec4 vR; varying vec3 vP;
+      uniform float waktu, terang; uniform sampler2D butir; uniform vec3 langit; uniform vec2 jauh; varying vec2 vQ; varying vec4 vR; varying vec3 vP; varying float vUjung;
       void main() {
         float L = vR.x, B = vR.y, v = clamp(vR.z / 6.0, 0.0, 1.4), t = clamp(vQ.y / L, -1.0, 1.0), tepi = B * sqrt(max(0.0, 1.0 - abs(t) * abs(t) * abs(t))), d = abs(vQ.x) - tepi; if (abs(vQ.y) > L) d = length(vec2(max(abs(vQ.x) - B * 0.2, 0.0), abs(vQ.y) - L));
         float serat = texture2D(butir, vP.xz * 0.11 + waktu * 0.02).r * 0.6 + texture2D(butir, vP.xz * 0.31 - waktu * 0.03).r * 0.4;
         float lambung = exp(-max(d, 0.0) * 1.1) * (0.35 + 0.65 * v) * smoothstep(-1.6, 0.0, d); // tepi lambung
         float maju = L - vQ.y, sayap = abs(vQ.x) - B * 0.4 - maju * 0.30; float haluan = exp(-sayap * sayap * 0.55) * exp(-max(maju, 0.0) / (L * 1.1)) * step(0.0, maju) * v; // gelombang haluan
-        float ekor = -vQ.y - L * 0.8, jejak = ekor > 0.0 ? exp(-pow(vQ.x / (B * (0.7 + ekor * 0.02)), 2.0) * 1.6) * exp(-ekor / (6.0 + vR.z * 7.0)) * v : 0.0;
+        float ekor = -vQ.y - L * 0.8, jejak = ekor > 0.0 ? exp(-pow(vQ.x / (B * (0.7 + ekor * 0.02)), 2.0) * 1.6) * exp(-ekor / (6.0 + vR.z * 7.0)) * v * (1.0 - smoothstep(0.55, 1.0, -vQ.y / vUjung)) : 0.0; // pudar sebelum lembarnya habis
         float a = clamp((lambung * 1.0 + haluan * 1.1 + jejak * 1.15) * smoothstep(0.24, 0.72, serat + 0.18 * (lambung + jejak)), 0.0, 0.85) * vR.w; float bayang = exp(-max(d, 0.0) * 0.42) * 0.42 * vR.w; float j = distance(vP, cameraPosition), pudar = 1.0 - smoothstep(jauh.x, jauh.y, j);
         vec3 c = mix(vec3(0.004, 0.022, 0.030), vec3(0.72, 0.81, 0.83) * (0.4 + 0.6 * terang), a / max(a + bayang * (1.0 - a), 0.001)); gl_FragColor = vec4(c, (a + bayang * (1.0 - a)) * pudar); if (gl_FragColor.a < 0.01) discard;
         #include <tonemapping_fragment>

@@ -9,6 +9,7 @@ Simpanan lama tetap bisa dibuka.
 ### Pertempuran besar lebih lancar
 
 - Panji, garis perintah, dan hujan digambar kartu grafis, pohon jauh digambar lebih ringan, dan ketajaman gambar 3D menyesuaikan kemampuan kartu grafis. Panji dan tulisan tetap tajam penuh.
+- Di laptop dengan dua kartu grafis, `Mandala.exe` sekarang memakai kartu yang lebih kuat.
 - Prajurit Majapahit dan Ashikaga disesuaikan dengan gambar acuan: rompi sisik kerang, batik kawung krem, ikat kepala, perisai anyaman, serta ashigaru dengan ikat kepala, sandal, dan pedang.
 
 ### Delapan budaya dalam 3D (Slice 5)

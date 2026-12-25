@@ -21,7 +21,7 @@ export function newGame(playerId, opts = {}) {
     version: SAVE_VERSION, seed, rng: 0, turn: 0, player: playerId, difficulty: opts.difficulty || 'normal',
     factions: {}, provinces: {}, armies: {}, nextArmyId: 1,
     wars: {}, alliances: {}, trade: {}, vassals: {}, truces: {}, tributeMing: {}, sieges: {}, // sieges: see core/siege.js
-    naps: {}, access: {}, payments: [], resDeals: [], // see core/diplomacy.js
+    naps: {}, access: {}, payments: [], resDeals: [], marriages: {}, claims: {}, // see core/diplomacy.js
     agents: {}, nextAgentId: 1, cool: {}, // see core/agents.js
     log: [], popups: [], offers: [], fired: {}, victory: null, defeated: false, rev: 0,
     stats: { battlesWon: 0, battlesLost: 0, captured: 0 },
@@ -156,7 +156,7 @@ export function deserialize(str) {
   if (!s || !s.factions || !s.provinces) throw new Error(T("File simpanan tidak valid"));
   s.sieges ||= {}; // since sieges span turns
   initPop(s); // since provinces have population classes
-  s.naps ||= {}; s.access ||= {}; s.payments ||= []; s.resDeals ||= []; s.agents ||= {}; s.nextAgentId ||= 1; s.cool ||= {}; for (const f of Object.values(s.factions)) f.trust ??= TRUST.start; // since deals have many items
+  s.naps ||= {}; s.access ||= {}; s.payments ||= []; s.resDeals ||= []; s.agents ||= {}; s.nextAgentId ||= 1; s.cool ||= {}; s.marriages ||= {}; s.claims ||= {}; for (const f of Object.values(s.factions)) f.trust ??= TRUST.start; // since deals have many items
   if (s.geo) ready(s, hasEngine());
   upgradeGenerals(s); if (!Object.values(s.factions).some(f => f.governors)) initPolitics(s); // only once: later regions get theirs at the end of a turn; since commanders have loyalty and regions have governors
   // saves up to v0.4 stored these texts already translated: turn them back into source strings

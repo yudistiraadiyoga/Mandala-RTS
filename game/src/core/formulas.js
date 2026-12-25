@@ -3,19 +3,19 @@
 // (useRules), peta 2.5D memakai JavaScript. tests/sim/test_rules.mjs membandingkan keduanya.
 import { CLASSES, CAP, GROW, POP_RULES as POP } from '../data/population.js';
 import { SIEGE, GEAR, GEAR_ORDER, WALL_LOSS as W } from '../data/siege.js';
-import { DEAL, TRUST } from '../data/diplomacy.js';
+import { DEAL, MARRY, TRUST } from '../data/diplomacy.js';
 import { LOYAL as Y, PLOT } from '../data/politics.js';
 import { clamp } from './util.js';
 
 // ---------- kesepakatan ----------
-export const DEAL_KINDS = ['peace', 'trade', 'nap', 'access', 'defall', 'alliance', 'vassal', 'tribute', 'gold', 'goldTurn', 'prov', 'res'];
+export const DEAL_KINDS = ['peace', 'trade', 'nap', 'access', 'defall', 'alliance', 'vassal', 'tribute', 'gold', 'goldTurn', 'prov', 'res', 'marriage'];
 const K = Object.fromEntries(DEAL_KINDS.map((k, i) => [k, i]));
 export const MOODS = ['ekspansionis', 'pedagang', 'bertahan']; // watak yang punya angka sendiri; yang lain dihitung netral
 // Sebab-sebab nilai sebuah kesepakatan. Dua sebab pertama dan nama provinsi atau sumber daya diisi pemanggil.
 export const CAUSES = ['', '', 'Duta mereka di istana', 'Keandalan', 'Hubungan', 'Kekuatan relatif', 'Kelelahan perang', 'Hasil perang', 'Perang baru dimulai', 'Watak', 'Untung dagang', 'Takut diserang', 'Tidak merasa terancam', 'Sibuk berperang',
   'Jalan bagi pasukan kami', 'Pasukan asing di tanah kami', 'Musuh bersama', 'Ancaman bersama', 'Terlalu jauh', 'Kekuatan mereka', 'Takut terseret perang', 'Upeti dan Wibawa', 'Vassal yang sudah dimiliki', 'Wibawa mereka', 'Sedang terdesak perang',
-  'Kerajaan besar menolak tunduk', 'Harga diri', 'Kerajaan kecil', 'Penghormatan kepada istana', 'Emas yang kami bayar', 'Emas untuk kami', 'Emas yang kami bayar tiap giliran', 'Emas tiap giliran untuk kami', 'Tanda tangan saja tidak semahal itu'];
-const [NAME, TRAIT, ENVOY, WORD, REL, POWER, WEARY, SCORE, FRESH, MOOD, PROFIT, FEAR, SAFE, BUSY, PASS, FOREIGN, FOE, THREAT, FAR, THEIRS, DRAGGED, TRIB, HELD, WIBAWA, PRESSED, GREAT, PRIDE, SMALL, HONOUR, PAY, GET, PAYT, GETT, SIGN] = CAUSES.map((_, i) => i);
+  'Kerajaan besar menolak tunduk', 'Harga diri', 'Kerajaan kecil', 'Penghormatan kepada istana', 'Emas yang kami bayar', 'Emas untuk kami', 'Emas yang kami bayar tiap giliran', 'Emas tiap giliran untuk kami', 'Tanda tangan saja tidak semahal itu', 'Menyatukan dua dinasti', 'Kepercayaan berbeda', 'Klaim takhta'];
+const [NAME, TRAIT, ENVOY, WORD, REL, POWER, WEARY, SCORE, FRESH, MOOD, PROFIT, FEAR, SAFE, BUSY, PASS, FOREIGN, FOE, THREAT, FAR, THEIRS, DRAGGED, TRIB, HELD, WIBAWA, PRESSED, GREAT, PRIDE, SMALL, HONOUR, PAY, GET, PAYT, GETT, SIGN, KIN, FAITH, CLAIM] = CAUSES.map((_, i) => i);
 // Urutan angka tentang kedua pihak; lihat dealContext() di diplomacy.js.
 export const CTX = ['war', 'far', 'rel', 'ratio', 'mood', 'unit', 'diplo', 'envoy', 'promise', 'trust', 'record', 'turns', 'ours', 'theirs', 'warsUs', 'warsThem', 'sharedFoe', 'sharedThreat', 'vassals', 'wibawa', 'great', 'provs'];
 
@@ -42,10 +42,11 @@ const JS = {
   },
   wallWorth(stage, ladder, ram, tower, sap) { return clamp(1 - W.stage[stage] - Math.min(1, ladder) * W.ladder - Math.min(1, ram) * W.ram - tower * W.tower - sap * W.sap, W.least, 1); },
   // Nilai kesepakatan di mata penilainya. ctx: urutan CTX. items: [jenis, milik penilai, jumlah] berulang; jumlah = emas, nilai provinsi, atau 1 untuk sumber daya strategis.
+  // Pernikahan: jumlah 1 bila kepercayaannya berbeda. Vassal: jumlah 1 bila peminta memegang klaim takhta.
   // Hasil: [jumlah nilai, lalu (sebab, nilai, nomor pasal atau -1) berulang].
   deal(ctx, items) {
     const [war, far, rel, ratio, mood, unit, diplo, envoy, promise, trust, record, turns, ours, theirs, warsUs, warsThem, foe, threat, vassals, wibawa, great, provs] = ctx, out = [0]; let score = 0, goods = 0, at = -1, kind = -1;
-    const add = (c, v) => { v = Math.round(v); if (v) { out.push(c, v, at); score += v; if (at >= 0 && kind >= K.gold && kind !== K.tribute) goods += v; } }, has = k => { for (let i = 0; i < items.length; i += 3) if (items[i] === k) return true; return false; };
+    const add = (c, v) => { v = Math.round(v); if (v) { out.push(c, v, at); score += v; if (at >= 0 && kind >= K.gold && kind !== K.marriage) goods += v; } }, has = k => { for (let i = 0; i < items.length; i += 3) if (items[i] === k) return true; return false; };
     if (diplo) add(TRAIT, diplo); if (envoy) add(ENVOY, envoy); if (promise) add(WORD, clamp((trust - TRUST.need) * TRUST.weight, -24, 8)); else if (rel < 0 && !war) add(REL, rel / 4);
     const loot = has(K.vassal);
     for (let i = 0; i < items.length; i += 3) {
@@ -60,12 +61,13 @@ const JS = {
       } else if (kind === K.vassal) {
         if (!mine) { add(TRIB, 40); continue; } const V = DEAL.submit;
         add(REL, rel / 3); add(POWER, clamp((ratio - V.from) * V.per, V.min, V.max)); if (far) add(FAR, DEAL.far.vassal); add(HELD, vassals * V.each); add(WIBAWA, (wibawa - 50) * V.wibawa); if (war) add(PRESSED, ratio > 2 ? 15 : -10);
-        if (great) add(GREAT, V.great); add(PRIDE, V.pride); if (provs <= 2) add(SMALL, V.small);
+        if (great) add(GREAT, V.great); add(PRIDE, V.pride); if (provs <= 2) add(SMALL, V.small); if (n) add(CLAIM, MARRY.claim.value);
       } else if (kind === K.tribute) add(HONOUR, mine ? -8 : 25);
       else if (kind === K.gold) { const v = n / unit; add(mine ? PAY : GET, mine ? -v : loot ? Math.min(v, 30) : v); }
       else if (kind === K.goldTurn) { const v = n * DEAL.turns * DEAL.later / unit; add(mine ? PAYT : GETT, mine ? -v / DEAL.later : loot ? Math.min(v, 30) : v); }
       else if (kind === K.prov) { const v = n / unit; add(NAME, mine ? -Math.max(12, v) * DEAL.provSell : v); }
       else if (kind === K.res) { const v = n ? DEAL.strategic : DEAL.resource; add(NAME, mine ? -v * DEAL.resourceGive : v); }
+      else if (kind === K.marriage) { const V = MARRY.value; add(KIN, V.kin); add(REL, rel * V.rel); if (n) add(FAITH, V.faith); if (far) add(FAR, V.far); add(WIBAWA, (wibawa - 50) * V.wibawa); if (ratio < 0.3) add(THEIRS, V.weak); }
     }
     at = -1; const free = far ? 0 : DEAL.goodwill, soft = score - goods; if (goods < 0 && soft > free && !(war && has(K.peace))) add(SIGN, free - soft);
     out[0] = score; return out;
@@ -84,7 +86,7 @@ const JS = {
 export const weights = () => new Float64Array([
   ...CLASSES.flatMap(k => [CAP[k].base, CAP[k].level, CAP[k].capital, CAP[k].foreign, GROW[k], +(k === 'rakyat')]), POP.hunger, POP.tax, POP.start,
   SIEGE.food, SIEGE.foodFarm, SIEGE.foodLevel, SIEGE.rate, SIEGE.rateWall, SIEGE.rateGunMax, SIEGE.rateGun, SIEGE.work, SIEGE.workMen, SIEGE.workGun, ...GEAR_ORDER.flatMap(k => [GEAR[k].cost, GEAR[k].max]), ...W.stage, W.ladder, W.ram, W.tower, W.sap, W.least,
-  TRUST.need, TRUST.weight, DEAL.far.ally, DEAL.far.vassal, DEAL.submit.from, DEAL.submit.per, DEAL.submit.min, DEAL.submit.max, DEAL.submit.pride, DEAL.submit.small, DEAL.submit.great, DEAL.submit.each, DEAL.submit.wibawa, DEAL.turns, DEAL.later, DEAL.provSell, DEAL.strategic, DEAL.resource, DEAL.resourceGive, DEAL.goodwill,
+  TRUST.need, TRUST.weight, DEAL.far.ally, DEAL.far.vassal, DEAL.submit.from, DEAL.submit.per, DEAL.submit.min, DEAL.submit.max, DEAL.submit.pride, DEAL.submit.small, DEAL.submit.great, DEAL.submit.each, DEAL.submit.wibawa, DEAL.turns, DEAL.later, DEAL.provSell, DEAL.strategic, DEAL.resource, DEAL.resourceGive, DEAL.goodwill, MARRY.value.kin, MARRY.value.rel, MARRY.value.faith, MARRY.value.far, MARRY.value.wibawa, MARRY.value.weak, MARRY.claim.value,
   Y.base, Y.wibawa.mid, Y.wibawa.per, Y.wibawa.min, Y.wibawa.max, Y.ambition.from, Y.ambition.per, Y.title, Y.star, Y.winsMax, Y.wins, Y.mighty.v, Y.foreign, Y.order.min, Y.order.max, Y.wide.max, Y.wide.from, Y.wide.tech, Y.wide.per, Y.unpaid, Y.lostCapital.v, Y.crown.v, Y.drift, PLOT.warn, PLOT.chance,
 ]);
 // N: salinan yang sedang dipakai. useRules(buku) memindahkannya ke Rust; useRules(null) kembali ke JavaScript.

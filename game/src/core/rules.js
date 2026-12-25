@@ -40,6 +40,8 @@ export function armiesIn(s, pid) { return Object.values(s.armies).filter(a => a.
 // ---------- diplomatic status helpers ----------
 export const atWar = (s, a, b) => a !== b && (a === 'rebels' || b === 'rebels' || !!s.wars[pairKey(a, b)]);
 export const allied = (s, a, b) => !!s.alliances[pairKey(a, b)];
+export const inLaws = (s, a, b) => s.marriages[pairKey(a, b)] || null; // see MARRY in data/diplomacy.js
+export const claimOn = (s, f, of) => (s.claims[f + '>' + of] ?? -1) > s.turn;
 export const trading = (s, a, b) => !!s.trade[pairKey(a, b)];
 export const overlordOf = (s, f) => s.vassals[f] || null;
 export const vassalsOf = (s, f) => Object.keys(s.vassals).filter(v => s.vassals[v] === f && s.factions[v]?.alive);

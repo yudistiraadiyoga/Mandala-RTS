@@ -85,6 +85,7 @@ export const FACTIONS = {
   },
   ming: {
     name: 'Ming', color: '#d9b11e', culture: 'tiongkok', religion: 'mahayana', playable: true, personality: 'oportunis',
+    marry: false, // istana Ming tidak menjalankan pernikahan politik (heqin) dengan penguasa asing
     difficulty: 'Sedang', gold: 4500, wibawa: 85, techs: ['mesiu', 'formasi'], capitalBuildings: { istal: 3, bengkel: 1 }, startBuildings: { beiping: { bengkel: 1 } },
     style: 'Raksasa birokrasi',
     trait: 'Pasukan terbesar dan senjata api; korupsi tinggi (+10% korupsi di semua lingkar).',

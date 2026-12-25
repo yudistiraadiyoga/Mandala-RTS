@@ -19,6 +19,7 @@ import { levy, sendHome, refill } from './population.js';
 import { CLASSES, POP_RULES } from '../data/population.js';
 import { ZOC } from '../data/geo.js';
 import { FLEET } from '../data/naval.js';
+import { MARRY } from '../data/diplomacy.js';
 import { T, L, M, REFS } from '../i18n/index.js';
 REFS.trait = v => L(GEN_TRAITS[v.trait]?.name);
 
@@ -401,6 +402,7 @@ export function captureProvince(s, pid, newOwner) {
   if (old !== 'rebels' && newOwner !== 'rebels') for (const k of CLASSES) P.pop[k] = Math.round(P.pop[k] * POP_RULES.conquest);
   P.owner = newOwner; P.recent = 6; P.unrest = 0; P.garrisonDmg = 0.6; P.build = null; P.orderMods = [];
   if (P.buildings.tembok) P.buildings.tembok = Math.max(0, P.buildings.tembok - 1);
+  if (old && R.claimOn(s, newOwner, old)) P.orderMods.push({ text: "Klaim takhta", v: MARRY.claim.order, turns: MARRY.claim.orderTurns });
   if (newOwner === s.player) s.stats.captured++;
   const of = s.factions[old];
   if (of) {
@@ -439,6 +441,8 @@ export function checkDestroyed(s, f) {
   delete s.vassals[f]; for (const v in s.vassals) if (s.vassals[v] === f) delete s.vassals[v];
   delete s.tributeMing[f];
   for (const k of Object.keys(s.naps)) if (k.split('|').includes(f)) delete s.naps[k];
+  for (const k of Object.keys(s.marriages)) if (k.split('|').includes(f)) delete s.marriages[k];
+  for (const k of Object.keys(s.claims)) if (k.split('>').includes(f)) delete s.claims[k];
   for (const k of Object.keys(s.access)) if (k.split('>').includes(f)) delete s.access[k];
   s.payments = s.payments.filter(p => p.from !== f && p.to !== f); s.resDeals = s.resDeals.filter(p => p.from !== f && p.to !== f);
   s.log.push({ turn: s.turn, msg: M("{0} telah runtuh.", { fac: f }), fac: [f], type: 'fall' });

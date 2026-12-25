@@ -5,7 +5,7 @@ import { UNITS, RANGED, MOUNTED } from '../data/units.js';
 import { BUILDINGS, TECHS } from '../data/buildings.js';
 import { RESOURCES } from '../data/buildings.js';
 import { AI_SIEGE } from '../data/siege.js';
-import { AI_DIPLO, AI_PEACE, COALITION } from '../data/diplomacy.js';
+import { AI_DIPLO, AI_PEACE, COALITION, MARRY } from '../data/diplomacy.js';
 import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
@@ -177,8 +177,10 @@ function aiDiplomacy(s, f, rng) {
   const wars = R.warsOf(s, f).filter(x => x !== 'rebels');
   const uneasy = people(s, f).filter(p => isPlotting(p.who)).length ? AI_PEACE.uneasy : 1; // trouble at home comes first
   const idle = s.turn - Math.max(0, fs.lastWarTurn), aggr = pers.war * (F.minor ? 0.4 : 1) * uneasy * Math.min(AI_PEACE.most, 1 + idle / AI_PEACE.calm), maxRel = pers.relation + Math.min(AI_PEACE.relationMax, idle * AI_PEACE.relation), ratio = Math.max(AI_PEACE.ratioMin, pers.ratio - Math.max(0, idle - AI_PEACE.calm) * AI_PEACE.ratio);
+  // a claim to the throne of an in-law: ask for submission first, then the sword
+  const heirs = nbs.filter(n => R.claimOn(s, f, n) && !R.atWar(s, f, n)); for (const n of heirs) if (!s.vassals[f] && rng() < 0.3 && offerDeal(s, D.single('vassal', f, n))) break;
   if (wars.length === 0 || (wars.length === 1 && fs.personality === 'ekspansionis' && rng() < 0.3)) {
-    if (s.vassals[f]) { /* vassals don't start wars */ } else if (rng() < aggr) {
+    if (s.vassals[f]) { /* vassals don't start wars */ } else if (rng() < aggr * (heirs.length ? MARRY.claim.war : 1)) {
       const cands = nbs.filter(n => {
         if (R.atWar(s, f, n) || R.friendly(s, f, n) || D.napOf(s, f, n)) return false;
         if (D.truceUntil(s, f, n) > s.turn) return false;
@@ -186,10 +188,10 @@ function aiDiplomacy(s, f, rng) {
         const rel = D.relation(s, f, n);
         if (rel > maxRel) return false;
         const friends = Object.keys(s.factions).filter(x => x !== f && x !== n && s.factions[x].alive && (R.allied(s, n, x) || s.vassals[n] === x)).reduce((t, x) => t + R.factionPower(s, x) * 0.5, 0);
-        return myP / Math.max(1, R.factionPower(s, n) + friends) > ratio;
+        return myP / Math.max(1, R.factionPower(s, n) + friends) > ratio + (R.inLaws(s, f, n) && !heirs.includes(n) ? MARRY.ai.ratio : 0);
       });
       if (cands.length) {
-        const t = cands.sort((a, b) => R.factionPower(s, a) - R.factionPower(s, b))[0];
+        const t = cands.sort((a, b) => heirs.includes(b) - heirs.includes(a) || R.factionPower(s, a) - R.factionPower(s, b))[0];
         D.declareWar(s, f, t);
       }
     }
@@ -199,6 +201,11 @@ function aiDiplomacy(s, f, rng) {
   if (rng() < pers.trade) {
     const cands = Object.keys(s.factions).filter(n => alive(n) && !R.trading(s, f, n) && !R.atWar(s, f, n) && D.relation(s, f, n) > 5 && (nbs.includes(n) || rng() < 0.05));
     if (cands.length) offerDeal(s, D.single('trade', f, rng.pick(cands)));
+  }
+  // a match between two courts
+  if (rng() < MARRY.ai.chance) {
+    const cands = Object.keys(s.factions).filter(n => alive(n) && (nbs.includes(n) || R.trading(s, f, n)) && !R.inLaws(s, f, n) && !R.atWar(s, f, n) && D.relation(s, f, n) > MARRY.ai.relation && D.evaluate(s, 'marriage', n, f).ok);
+    if (cands.length) offerDeal(s, D.single('marriage', f, rng.pick(cands)));
   }
   // a strategic resource it lacks, bought for ten turns
   if (fs.gold > 3500 && rng() < 0.08) {

@@ -62,6 +62,9 @@ struct Deal {
     resource: f64,
     give: f64,
     goodwill: f64,
+    /// Pernikahan: keberatan awal, bobot hubungan, beda kepercayaan, jauh, bobot Wibawa, kerajaan lemah.
+    marry: [f64; 6],
+    claim: f64,
 }
 #[derive(Clone, Default)]
 struct Loyal {
@@ -109,6 +112,7 @@ mod kind {
     pub const GOLD_TURN: u32 = 9;
     pub const PROV: u32 = 10;
     pub const RES: u32 = 11;
+    pub const MARRIAGE: u32 = 12;
 }
 /// Sebab nilai, dalam urutan `CAUSES`.
 mod cause {
@@ -146,6 +150,9 @@ mod cause {
     pub const PAY_TURN: f64 = 31.0;
     pub const GET_TURN: f64 = 32.0;
     pub const SIGN: f64 = 33.0;
+    pub const KIN: f64 = 34.0;
+    pub const FAITH: f64 = 35.0;
+    pub const CLAIM: f64 = 36.0;
 }
 
 /// Mengumpulkan sebab dan menjumlahkan nilainya, seperti `add` di JavaScript.
@@ -164,7 +171,7 @@ impl Sum {
         }
         self.out.extend_from_slice(&[cause, v, self.item]);
         self.score += v;
-        if self.item >= 0.0 && self.kind >= kind::GOLD {
+        if self.item >= 0.0 && self.kind >= kind::GOLD && self.kind != kind::MARRIAGE {
             self.goods += v;
         }
     }
@@ -212,6 +219,8 @@ impl Rules {
             resource: n()?,
             give: n()?,
             goodwill: n()?,
+            marry: [n()?, n()?, n()?, n()?, n()?, n()?],
+            claim: n()?,
         };
         r.loyal = Loyal {
             base: n()?,
@@ -465,6 +474,9 @@ impl Rules {
                     if provs <= 2.0 {
                         s.add(cause::SMALL, d.small);
                     }
+                    if yes(n) {
+                        s.add(cause::CLAIM, d.claim);
+                    }
                 }
                 kind::TRIBUTE => s.add(cause::HONOUR, if mine { -8.0 } else { 25.0 }),
                 kind::GOLD | kind::GOLD_TURN => {
@@ -483,6 +495,21 @@ impl Rules {
                 kind::RES => {
                     let v = if yes(n) { d.strategic } else { d.resource };
                     s.add(cause::NAME, if mine { -v * d.give } else { v });
+                }
+                kind::MARRIAGE => {
+                    let [kin, bond, faith, away, fame, weak] = d.marry;
+                    s.add(cause::KIN, kin);
+                    s.add(cause::REL, rel * bond);
+                    if yes(n) {
+                        s.add(cause::FAITH, faith);
+                    }
+                    if yes(far) {
+                        s.add(cause::FAR, away);
+                    }
+                    s.add(cause::WIBAWA, (wibawa - 50.0) * fame);
+                    if ratio < 0.3 {
+                        s.add(cause::THEIRS, weak);
+                    }
                 }
                 _ => {}
             }

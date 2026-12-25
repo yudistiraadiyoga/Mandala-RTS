@@ -19,7 +19,7 @@ import { Things } from './things.js';
 import { DUST, FIRE, FLASH, MUD, Puffs, SMOKE, SOOT } from './puffs.js';
 
 export const FOV = 40;
-const BUSY = 10.5, SOFT = 0.66, NEAR = 48, NEAR_MIN = 16; // milidetik kartu grafis per frame, ketajaman terendah, jatah prajurit paling rinci
+const BUSY = 10.5, SOFT = 0.66, NEAR = 48, NEAR_MIN = 24; // milidetik kartu grafis per frame, ketajaman terendah, jatah prajurit paling rinci
 const SHOT = 5, LAND = 6, BURST = 7, STOMP = 8, BALL = 5, ROCKET = 6; // `Kind` dan `Shot` di Rust
 const rand = (a, b) => a + Math.random() * (b - a), V = new THREE.Vector3(), M4 = new THREE.Matrix4();
 const AIR = { // langit, matahari, cahaya langit, kekuatan matahari, kabut dekat, kabut jauh

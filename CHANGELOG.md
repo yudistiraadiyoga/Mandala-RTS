@@ -9,7 +9,7 @@ Simpanan lama tetap bisa dibuka.
 ### Kerajaan besar lebih tahan dan armada lebih seimbang
 
 - Kerajaan yang diperintah komputer menjaga wilayah di sekitar ibu kotanya. Mereka jarang lagi merebut kota yang sangat jauh, atau memerangi kerajaan di luar lingkar Mandala mereka.
-- Kerajaan yang hampir kalah menawarkan diri menjadi vassal daripada lenyap, juga kepadamu. Vassalnya ikut berpindah. Ayutthaya, Ming, dan Majapahit sekarang jauh lebih sering bertahan melewati giliran 100.
+- Kerajaan yang hampir kalah menawarkan diri menjadi vassal daripada lenyap, juga kepadamu. Vassalnya ikut berpindah. Ayutthaya, Ming, dan Majapahit sekarang lebih sering bertahan: di giliran 200, Ming dan Majapahit masih hidup di semua 16 kampanye uji.
 - Setiap ibu kota dijaga 3 pasukan pengawal istana. Malaka, Ayutthaya, dan Đại Việt memulai kampanye dengan tembok yang lebih kuat.
 - Koalisi melawan kerajaan yang terlalu besar lebih sering terbentuk.
 - Meriam kapal lebih lemah dan mesiunya habis setelah 8 salvo, jadi kapal dayung tetap berguna sampai akhir kampanye. Sisa mesiu tampil di keterangan kapal.

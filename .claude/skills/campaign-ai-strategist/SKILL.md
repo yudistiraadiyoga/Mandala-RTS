@@ -27,16 +27,10 @@ AI menilai pilihan dengan skor, bermain sesuai wataknya, tunduk pada aturan yang
 
 - Kepribadian memengaruhi peluang menyatakan perang (`aggr`: ekspansionis 0,1; oportunis 0,06; pedagang 0,025; bertahan 0,02) dan keberanian menyerang.
 - Keputusan masih urutan aturan dengan skor lokal (sasaran serangan, bangunan), belum satu daftar utilitas.
-- Vassal hanya ditawarkan ke faksi kecil tetangga yang jauh lebih lemah. Lingkar Mandala belum menjadi alasan memilih vassal.
-- Acuan 300 giliran, seed 12345 (Desember 2026):
-
-  | Faksi uji | Terbesar di giliran 300 | Kerajaan hidup |
-  | --- | --- | --- |
-  | `majapahit` | Ming, 71 dari 138 provinsi | 15 |
-  | `ming` | Ming, 51 | 18 |
-  | `ayutthaya` | Timuriyah, 121 | 6 |
-
-  Satu kekuatan sering menelan peta. Itu masalah terbuka, bukan target.
+- Vassal ditawarkan ke faksi kecil tetangga yang jauh lebih lemah. Kerajaan yang kalah perang menawarkan dirinya sendiri (`bendKnee()`, `AI_PEACE.submit`).
+- Lingkar Mandala membatasi sasaran: `AI_REACH` di `data/diplomacy.js` memberi peluang mengejar kota atau memulai perang di lingkar luar.
+- Acuan 16 benih × 300 giliran ada di GDD, "Ukuran kesehatan kampanye". Ukur dengan `npm run sweep`, jangan dari satu kampanye: Ming, Timuriyah, dan Majapahit bergantian menang menurut benih.
+- Terbuka: Ming terbesar di 11 dari 16 kampanye; Đại Việt, Malaka, dan Mongol Utara sering runtuh sebelum giliran 100.
 
 ## Langkah Kerja Wajib
 

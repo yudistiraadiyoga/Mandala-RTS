@@ -518,6 +518,42 @@ Unit dikelompokkan ke 8 kelompok budaya Asia, ditambah Portugis sebagai kelompok
 - Angka statistik disimpan di file data, bukan di kode, supaya penyeimbangan bisa diubah tanpa membangun ulang game.
 - Nama unit memakai istilah asli dengan keterangan bahasa Indonesia dan Inggris di tooltip.
 
+### Ukuran kesehatan kampanye
+
+Semua kerajaan dijalankan AI. "Sebelum" adalah versi Wave 3, "Sesudah" versi Wave 4 (2026-12-25). Dengan 16 benih, selisih di bawah sekitar 20 poin persen belum tentu nyata.
+
+| 16 benih, 300 giliran, peta 3D | Sebelum | Sesudah |
+| --- | --- | --- |
+| Ayutthaya bertahan, giliran 100 | 38% | 69% |
+| Ayutthaya bertahan, giliran 200 | 38% | 44% |
+| Ming bertahan, giliran 100 | 88% | 100% |
+| Ming bertahan, giliran 200 | 44% | 100% |
+| Majapahit bertahan, giliran 100 | 100% | 100% |
+| Majapahit bertahan, giliran 200 | 69% | 100% |
+| Kerajaan hidup, giliran 100 | 17.4 | 36.4 |
+| Kerajaan hidup, giliran 200 | 9.8 | 32.8 |
+| Kerajaan hidup, giliran 300 | 7.4 | 29.6 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 100 | 39 / 65 | 34 / 50 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 200 | 64 / 93 | 39 / 57 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 300 | 77 / 113 | 42 / 61 |
+| Perang per kampanye | 197 | 226 |
+| Pertempuran darat per kampanye | 1943 | 924 |
+| Pertempuran laut per kampanye | 6 | 30 |
+| Blokade per kampanye | 89 | 125 |
+| Malaka bertahan, giliran 100 | 19% | 44% |
+| Đại Việt bertahan, giliran 100 | 25% | 25% |
+| Ava bertahan, giliran 100 | 31% | 69% |
+| Joseon bertahan, giliran 100 | 63% | 69% |
+| Vijayanagara bertahan, giliran 100 | 69% | 88% |
+| Timuriyah bertahan, giliran 100 | 88% | 100% |
+| Ashikaga bertahan, giliran 100 | 81% | 100% |
+| Bahmani bertahan, giliran 100 | 31% | 63% |
+| Mongol Utara bertahan, giliran 100 | 13% | 25% |
+
+- Ming menjadi kerajaan terbesar di 11 dari 16 kampanye, rata-rata dengan kurang dari sepertiga peta.
+- Pertempuran darat berkurang karena kerajaan yang kalah menjadi vassal, bukan dikejar sampai kota terakhir. Jumlah perang justru naik.
+- Masih lemah: Đại Việt, Malaka, dan Mongol Utara, ketiganya bertetangga dengan kekuatan besar.
+
 ### Pasukan khas wilayah
 
 Peta dibagi menjadi 41 wilayah rekrutmen, mengikuti sistem Rome 2. Setiap wilayah punya 1–2 prajurit khas, total 74 unit, sehingga roster lengkap berisi 166 unit (84 unit inti budaya, 74 unit khas wilayah, dan 8 unit Portugis).

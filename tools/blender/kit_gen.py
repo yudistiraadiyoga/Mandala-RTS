@@ -204,7 +204,7 @@ def body(name, lod):
         full = S.get('penuh')  # rompi utuh sampai pangkal leher
         if full:
             r = r[:5] + [(1.395, .176 + fat * .6, .114 + fat * .6), (1.440, .150, .098, -.007), (1.468, .104, .088, -.010)]
-        rows = by(lod, r, [r[0], r[3], r[-2], r[-1]] if full else [r[0], r[3], r[6]], [r[0], r[5]])
+        rows = by(lod, r, [(q[0], q[1] * 1.05, q[2] * 1.05, *q[3:]) for q in (r[0], r[4], r[-2])] + [r[-1]] if full else [r[0], r[3], r[6]], [r[0], r[5]])  # LOD1: lingkar dada terlebar ikut, supaya kulit tidak tembus
         rings(m, rows, by(lod, 20, 9, 5), [hipchest(q[0]) for q in rows], uv_scale=(9, 4), ao=by(lod, [.72, .82, .95, 1, 1, 1] + [.92, .85][-(len(r) - 6):], .95, .95), **kw_of(S['zirah']))
         if lod == 0:
             for q in (r[0], r[-1]):

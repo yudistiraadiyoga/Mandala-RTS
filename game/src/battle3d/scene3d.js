@@ -19,7 +19,7 @@ import { Things } from './things.js';
 import { DUST, FIRE, FLASH, MUD, Puffs, SMOKE, SOOT } from './puffs.js';
 
 export const FOV = 40;
-const BUSY = 10.5, SOFT = 0.66; // milidetik kartu grafis per frame, ketajaman terendah
+const BUSY = 10.5, SOFT = 0.66, NEAR = 48, NEAR_MIN = 16; // milidetik kartu grafis per frame, ketajaman terendah, jatah prajurit paling rinci
 const SHOT = 5, LAND = 6, BURST = 7, STOMP = 8, BALL = 5, ROCKET = 6; // `Kind` dan `Shot` di Rust
 const rand = (a, b) => a + Math.random() * (b - a), V = new THREE.Vector3(), M4 = new THREE.Matrix4();
 const AIR = { // langit, matahari, cahaya langit, kekuatan matahari, kabut dekat, kabut jauh
@@ -51,12 +51,14 @@ export class Scene3D extends Scene {
     const frame = this.frame = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); frame.isXRRenderTarget = true; r.info.autoReset = false;
     const c = (R, G, B, a) => [R / 255, G / 255, B / 255, a]; this.screen = new Screen({ all: T.rain ? c(44, 58, 84, 0.2) : T.season === 'barat' ? c(70, 110, 90, 0.05) : c(255, 196, 96, 0.07), top: T.fog ? c(232, 232, 226, 0.55) : c(226, 226, 210, 0.13), fade: T.fog ? [0.24, 1] : [0, 0.4] });
     this.screen.material.uniforms.gambar.value = frame.texture; this.pen = new Pen(r); this.top = new THREE.Scene(); this.top.add(this.screen, this.pen.mesh); this.flat = new THREE.Camera();
-    this.clock = new GpuClock(r.getContext()); this.spent = []; this.clock.got = ms => this.spent.push(ms); this.sharp = 1; this.pacer = new Pacer(n => bridge.sim.set_lod(14, 55, 48, n)); this.heavy = 0; this.lastEffect = -1; this.townKey = ''; this.oil = 0;
+    this.clock = new GpuClock(r.getContext()); this.spent = []; this.clock.got = ms => this.spent.push(ms); this.sharp = 1; this.near = NEAR; this.pacer = new Pacer(n => bridge.sim.set_lod(14, 55, this.near, n)); this.heavy = 0; this.lastEffect = -1; this.townKey = ''; this.oil = 0;
   }
   resize(W, H, dpr) { this.W = W; this.H = H; const k = this.scale = Math.min(1.25, dpr); this.renderer.setPixelRatio(k); this.renderer.setSize(W, H, false); this.frame.setSize(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))); this.screen.material.uniforms.layar.value.set(W, H); this.focus(this.sharp); this.camera.aspect = W / H; this.camera.updateProjectionMatrix(); }
-  // Ketajaman gambar 3D: hanya sebagian tekstur yang diisi, jadi mengubahnya tidak membuat tekstur baru.
+  // Ketajaman gambar 3D: hanya sebagian tekstur yang diisi, jadi mengubahnya tidak membuat tekstur baru. Jatah prajurit paling rinci ikut
+  // turun: yang terdekat tetap rinci, sisanya memakai LOD1, yang juga berwajah.
   focus(k) {
     const f = this.frame, w = Math.max(1, Math.round(f.width * k)), h = Math.max(1, Math.round(f.height * k)), U = this.screen.material.uniforms; this.sharp = k; this.size = [w, h];
+    const near = Math.round(NEAR_MIN + (NEAR - NEAR_MIN) * Math.max(0, k - SOFT) / (1 - SOFT)); if (near !== this.near) { this.near = near; this.pacer.apply(this.pacer.quota); }
     f.viewport.set(0, 0, w, h); f.scissor.set(0, 0, w, h); f.scissorTest = true; U.bagian.value.set(w / f.width, h / f.height, 1 / f.width, 1 / f.height); U.tajam.value = k < 0.97 ? 0.10 + 0.35 * (1 - k) : 0;
   }
   // Model dan teksturnya dipakai lagi oleh laga berikutnya; dispose() hanya melepas salinannya di kartu grafis.

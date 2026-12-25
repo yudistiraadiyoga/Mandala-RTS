@@ -141,7 +141,8 @@ export function speedMul(T, x, y, mount) {
 
 // ---- obstacles & path planning (coarse grid + A*) ----
 export const CELL = 20;
-const GC = Math.ceil(BW / CELL), GR = Math.ceil(BH / CELL);
+export const GC = Math.ceil(BW / CELL); // cells in a row
+const GR = Math.ceil(BH / CELL);
 function segDist(px, py, x0, y0, x1, y1) {
   const dx = x1 - x0, dy = y1 - y0; const t = Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(px - x0 - t * dx, py - y0 - t * dy);
@@ -170,8 +171,8 @@ export const connected = (T, ax, ay, bx, by) => !T.parts.length || areaAt(T, ax,
 // own: the unit belongs to the defenders, for whom closed gates open
 export function isBlocked(T, x, y, own) {
   if (!T.grid) buildGrid(T);
-  if (x < 0 || y < 0 || x >= BW || y >= BH) return true;
-  const [c, r] = cellOf(x, y); return shut(T.grid[r * GC + c], own);
+  if (!(x >= 0 && y >= 0 && x < BW && y < BH)) return true;
+  const v = T.grid[((y / CELL) | 0) * GC + ((x / CELL) | 0)]; return v === 1 || (v === 3 && !own); // cellOf() without its array: asked several times per soldier per step
 }
 export function lineFree(T, x0, y0, x1, y1, own) {
   const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy), n = Math.ceil(L / 4), startBlocked = isBlocked(T, x0, y0, own), g = T.grid || buildGrid(T);

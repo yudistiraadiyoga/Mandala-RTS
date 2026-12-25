@@ -18,7 +18,14 @@ export const DT = 0.05;
 const SPACING = { foot: [6, 6], horse: [9, 11], ele: [22, 26], gun: [28, 24] };
 const TAU = Math.PI * 2;
 
-const cross = (x0, y0, x1, y1, [a, b, c, d]) => { const s = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px); return s(x0, y0, x1, y1, a, b) * s(x0, y0, x1, y1, c, d) < 0 && s(a, b, c, d, x0, y0) * s(a, b, c, d, x1, y1) < 0; };
+const turnOf = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
+// Does the line from (x0, y0) to (x1, y1) run through the wall w = [x0, y0, x1, y1]?
+const cross = (x0, y0, x1, y1, w) => turnOf(x0, y0, x1, y1, w[0], w[1]) * turnOf(x0, y0, x1, y1, w[2], w[3]) < 0 && turnOf(w[0], w[1], w[2], w[3], x0, y0) * turnOf(w[0], w[1], w[2], w[3], x1, y1) < 0;
+const behindWall = (T, a, b) => { for (const w of T.wallSegs) if (cross(a.x, a.y, b.x, b.y, w)) return true; return false; };
+// Separating axis (ux, uy) between two blocks: forward (cos, sin) and side (-sin, cos) of each, half sizes with margin.
+const apart = (ux, uy, dx, dy, ac, as, ahw, ahd, bc, bs, bhw, bhd) => Math.abs(dx * ux + dy * uy) > Math.abs(-as * ux + ac * uy) * ahw + Math.abs(ac * ux + as * uy) * ahd + (Math.abs(-bs * ux + bc * uy) * bhw + Math.abs(bc * ux + bs * uy) * bhd);
+const marching = u => u.path.length > 0 && u.order?.type === 'move';
+const tire = (u, v) => { u.fatigue = clamp(u.fatigue + v * DT, 0, 1); };
 export class BattleSim {
   constructor(setup) {
     this.T = setup.T;
@@ -62,11 +69,16 @@ export class BattleSim {
       chg: def.chg + (mounted ? fx.chg || 0 : 0), accMul: accFx, dmgMul: def.cls === 'art' || def.cls === 'rocket' ? 1 + (fx.siegeDmg || 0) : 1,
       x: 0, y: 0, a: side === 0 ? -Math.PI / 2 : Math.PI / 2, files: 1, ranks: 1, sx, sy,
       path: [], destA: null, run: false, order: null, fireAtWill: true,
-      state: 'ready', morale: mor, shock: 0, recentLoss: 0, fatigue: 0, engaged: [], meleeTarget: null, breakT: 0, repathT: 0, dealt: 0, taken: 0, flankedT: 0, rearT: 0, // morale.js
+      state: 'ready', morale: mor, shock: 0, recentLoss: 0, fatigue: 0, engaged: [], lastFoes: [], meleeTarget: null, breakT: 0, repathT: 0, dealt: 0, taken: 0, flankedT: 0, rearT: 0, // morale.js
       base: [sx, sy], form: 'line', formT: 0, skirmish: !!sd.isPlayer && !!def.range && mount !== 'gun', guard: false, stillT: 0, wear: 0, down: 0, swing: 0, chargePow: 0,
       ammo: def.ammo || 0, reload: 1 + this.rng() * 2, rangedTarget: null, chargeT: 99, speedNow: 0, wasEngaged: false,
       routCount: 0, rallyTimer: 0, panicT: 0, inTown: false, kills: 0,
       soldiers: [], slotMap: [], reflowT: 0, selected: false, aiHold: false, lastHitT: -99, px: 0, py: 0, pa: 0,
+      // Filled in later by the modules named here. Every unit lists them from the start, so that all units keep one hidden class: with a
+      // shape per unit, V8 boxes each number read from a unit, a hundred bytes per soldier per step. New fields belong in this list too.
+      w: 0, d: 0, wantFiles: 1, guns: 0, loose: 1, shape: null, aboutT: 0, slide: 0, climb: null, escape: null, amokA: 0, // steering.js and below
+      why: null, moraleTo: 0, doc: null, assaultT: undefined, gear: null, fire: undefined, wayT: 0, openT: undefined, goX: undefined, goY: undefined, escaped: false, // morale.js, formations.js, siege.js
+      kite: 0, back: null, again: null, prefer: null, lookT: undefined, stuck: undefined, slotA: undefined, slotAt: undefined, inT: undefined, menIn: undefined, noSight: false, sightOf: null, sightT: 0, sight: false, // ai.js
     };
     if (def.cls === 'rocket' || def.cls === 'art') u.guns = Math.max(1, Math.ceil(men / (def.crewPer || 8)));
     this.setFiles(u, def.files || 20);
@@ -261,31 +273,24 @@ export class BattleSim {
     this.checkEnd();
   }
 
-  // OBB overlap test with margin
+  // OBB overlap test with margin. Runs for every pair of enemies that stand close, so it makes no arrays.
   overlap(a, b, m = 3) {
-    const ax = [Math.cos(a.a), Math.sin(a.a)], ay = [-ax[1], ax[0]];
-    const bx = [Math.cos(b.a), Math.sin(b.a)], by = [-bx[1], bx[0]];
+    const ac = Math.cos(a.a), as = Math.sin(a.a), bc = Math.cos(b.a), bs = Math.sin(b.a), dx = b.x - a.x, dy = b.y - a.y;
     const ahw = a.w / 2 + m, ahd = a.d / 2 + m, bhw = b.w / 2 + m, bhd = b.d / 2 + m;
-    const dx = b.x - a.x, dy = b.y - a.y;
-    for (const ax_ of [ax, ay, bx, by]) {
-      const proj = (x, y) => Math.abs(x * ax_[0] + y * ax_[1]);
-      const ra = proj(ay[0], ay[1]) * ahw + proj(ax[0], ax[1]) * ahd;
-      const rb = proj(by[0], by[1]) * bhw + proj(bx[0], bx[1]) * bhd;
-      if (proj(dx, dy) > ra + rb) return false;
-    }
-    return true;
+    return !apart(ac, as, dx, dy, ac, as, ahw, ahd, bc, bs, bhw, bhd) && !apart(-as, ac, dx, dy, ac, as, ahw, ahd, bc, bs, bhw, bhd)
+      && !apart(bc, bs, dx, dy, ac, as, ahw, ahd, bc, bs, bhw, bhd) && !apart(-bs, bc, dx, dy, ac, as, ahw, ahd, bc, bs, bhw, bhd);
   }
   contacts() {
     const us = this.units;
-    for (const u of us) { u.wasEngaged = u.engaged.length > 0; u.lastFoes = u.engaged; u.engaged = []; }
+    for (const u of us) { u.wasEngaged = u.engaged.length > 0; const old = u.lastFoes; u.lastFoes = u.engaged; old.length = 0; u.engaged = old; } // the two lists change places every step
     for (let i = 0; i < us.length; i++) {
       const a = us[i]; if (a.state === 'gone' || a.state === 'shattered' && a.men <= 0) continue;
       for (let j = i + 1; j < us.length; j++) {
         const b = us[j]; if (b.side === a.side || b.state === 'gone') continue;
         const r = (Math.max(a.w, a.d) + Math.max(b.w, b.d)) / 2 + 8;
         if (Math.abs(a.x - b.x) > r || Math.abs(a.y - b.y) > r) continue;
-        if (this.siege && !a.climb && !b.climb && this.T.wallSegs.some(w => cross(a.x, a.y, b.x, b.y, w))) continue; // a wall between them
-        if (this.overlap(a, b, a.lastFoes.includes(b) && !(a.path.length && a.order?.type === 'move') && !(b.path.length && b.order?.type === 'move') ? 9 : 3)) { // a fight that has begun does not flicker while the blocks turn
+        if (this.siege && !a.climb && !b.climb && behindWall(this.T, a, b)) continue; // a wall between them
+        if (this.overlap(a, b, a.lastFoes.includes(b) && !marching(a) && !marching(b) ? 9 : 3)) { // a fight that has begun does not flicker while the blocks turn
           a.engaged.push(b); b.engaged.push(a); }
       }
     }
@@ -339,7 +344,7 @@ export class BattleSim {
     if (u.panicT > 0) { this.amok(u); return; }
     if (u.formT > 0) u.formT -= DT; u.down = Math.max(0, u.down - DT / 3.5); u.chargeT += DT;
     u.stillT = u.path.length || u.speedNow > 4 ? 0 : u.stillT + DT;
-    const load = 0.8 + u.arm / 125, form = FORMATIONS[u.form], hot = this.T.type === 'gurun' ? TIRE.desert : 1, tire = v => { u.fatigue = clamp(u.fatigue + v * DT, 0, 1); }; if (form.run === false) u.run = false;
+    const load = 0.8 + u.arm / 125, form = FORMATIONS[u.form], hot = this.T.type === 'gurun' ? TIRE.desert : 1; if (form.run === false) u.run = false;
     if (form.still) u.path = [];
     if (u.climb || u.order?.part) { if (siegeMove(this, u)) return; }
     // attack order: chase target
@@ -373,7 +378,7 @@ export class BattleSim {
       const want = Math.atan2(t.y - u.y, t.x - u.x);
       if (!(u.order?.type === 'move' && u.order.disengage)) {
         u.a += clamp(angDiff(u.a, want), -0.3 * DT, 0.3 * DT);
-        u.speedNow = 0; tire(TIRE.fight * load * hot);
+        u.speedNow = 0; tire(u, TIRE.fight * load * hot);
         return;
       }
     }
@@ -383,14 +388,14 @@ export class BattleSim {
       else if (u.destA !== null) { if (Math.abs(angDiff(u.a, u.destA)) > 2.15) aboutFace(this, u); else if (Math.abs(turnTo(u, u.destA, DT)) < 0.02) u.destA = null; }
       // ranged: turn toward target
       if (u.rangedTarget && RANGED.has(u.cls)) { const want = Math.atan2(u.rangedTarget.y - u.y, u.rangedTarget.x - u.x); turnTo(u, want, DT); }
-      tire(u.rangedTarget ? TIRE.shoot : TIRE.rest);
+      tire(u, u.rangedTarget ? TIRE.shoot : TIRE.rest);
       if (u.order?.type === 'move') u.order = null;
       return;
     }
     advance(this, u, DT);
     u.inTown = TR.insideTown(this.T, u.x, u.y);
-    if (u.run) tire((u.mount === 'horse' ? TIRE.ride : TIRE.run) * load * hot * (TR.inMarsh(this.T, u.x, u.y) ? TIRE.mud : 1) * (TR.elevation(this.T, u.x + Math.cos(u.a) * 20, u.y + Math.sin(u.a) * 20) > TR.elevation(this.T, u.x, u.y) + 0.02 ? TIRE.climb : 1));
-    else tire(TIRE.walk);
+    if (u.run) tire(u, (u.mount === 'horse' ? TIRE.ride : TIRE.run) * load * hot * (TR.inMarsh(this.T, u.x, u.y) ? TIRE.mud : 1) * (TR.elevation(this.T, u.x + Math.cos(u.a) * 20, u.y + Math.sin(u.a) * 20) > TR.elevation(this.T, u.x, u.y) + 0.02 ? TIRE.climb : 1));
+    else tire(u, TIRE.walk);
     for (const o of this.units) {
       if (o === u || o.side !== u.side || o.state !== 'ready' || o.path.length) continue;
       const r = Math.min(u.w, u.d, o.w, o.d) * 0.5 + 6;
@@ -623,19 +628,23 @@ export class BattleSim {
     else if (u.rangedTarget && !u.path.length) faceA = Math.atan2(u.rangedTarget.y - u.y, u.rangedTarget.x - u.x);
     // among trees and in mud the ranks open up
     const rough = !fighting && (TR.inForest(this.T, u.x, u.y) || TR.inMarsh(this.T, u.x, u.y)) ? 3.2 : 1; u.loose = (u.loose || 1) + (rough - (u.loose || 1)) * DT;
-    let i = 0; const hf = (u.files - 1) / 2, hr = (u.ranks - 1) / 2;
-    for (const s of u.soldiers) {
+    // The loop below runs for every soldier in every step. TR.isBlocked(), angDiff() and clamp() are written out in it: as calls they
+    // would box their numbers, a hundred bytes per soldier per step for the garbage collector.
+    const grid = this.T.grid || TR.buildGrid(this.T), list = u.soldiers; let i = 0, cell = 0; const hf = (u.files - 1) / 2, hr = (u.ranks - 1) / 2;
+    const ux = u.x, uy = u.y, usx = u.sx, usy = u.sy, loose = u.loose, files = u.files, shape = u.shape, square = u.form === 'square' && !fighting, climbing = !!u.climb;
+    for (let n = 0; n < list.length; n++) {
+      const s = list[n];
       if (!s.alive) continue;
-      let tx, ty, out = faceA;
-      if (gun) { const g = Math.floor(i / (u.def.crewPer || 8)) % (u.guns || 1); [tx, ty] = this.slot(u, g); const ang = (i % 8) / 8 * TAU + 0.3; tx += Math.cos(ang) * 9; ty += Math.sin(ang) * 7; }
-      else if (u.shape && s.slot * 2 < u.shape.length) { const f = u.shape[s.slot * 2], l = u.shape[s.slot * 2 + 1]; tx = u.x + fx * f - fy * l + s.jx; ty = u.y + fy * f + fx * l + s.jy; if (u.form === 'square' && !fighting) out = Math.atan2(fy * f + fx * l, fx * f - fy * l); }
-      else { const j = s.slot, rank = (j / u.files) | 0, ox = (j - rank * u.files - hf) * u.sx, oy = (rank - hr) * u.sy; tx = u.x - fy * ox - fx * oy + s.jx * u.loose; ty = u.y + fx * ox - fy * oy + s.jy * u.loose; } // slotPos() without its array
+      let tx = 0, ty = 0, out = faceA;
+      if (gun) { const g = Math.floor(i / (u.def.crewPer || 8)) % (u.guns || 1), p = this.slot(u, g); tx = +p[0]; ty = +p[1]; const ang = (i % 8) / 8 * TAU + 0.3; tx += Math.cos(ang) * 9; ty += Math.sin(ang) * 7; }
+      else if (shape && s.slot * 2 < shape.length) { const f = shape[s.slot * 2], l = shape[s.slot * 2 + 1]; tx = ux + fx * f - fy * l + s.jx; ty = uy + fy * f + fx * l + s.jy; if (square) out = Math.atan2(fy * f + fx * l, fx * f - fy * l); }
+      else { const j = s.slot, rank = (j / files) | 0, ox = (j - rank * files - hf) * usx, oy = (rank - hr) * usy; tx = ux - fy * ox - fx * oy + s.jx * loose; ty = uy + fx * ox - fy * oy + s.jy * loose; } // slotPos() without its array
       if (routing) { s.ph += DT * 2.2; tx += Math.sin(s.ph * 1.7 + i) * 16; ty += Math.cos(s.ph * 1.3 + i * 0.7) * 16; s.lunge = 0; }
-      else if (fighting && !gun && s.slot < u.files * 2) {
+      else if (fighting && !gun && s.slot < files * 2) {
         // front ranks press forward and strike in their own rhythm
         s.ph += DT * s.tempo;
         const l = Math.max(0, Math.sin(s.ph)) ** 2; s.lunge = l;
-        const push = (s.slot < u.files ? 1.8 : 0.8) + l * 2.4;
+        const push = (s.slot < files ? 1.8 : 0.8) + l * 2.4;
         tx += fx * push; ty += fy * push;
       } else {
         s.lunge *= 0.7; s.ph += DT * 0.7;
@@ -646,13 +655,13 @@ export class BattleSim {
       const dl = Math.sqrt(dvx * dvx + dvy * dvy); if (dl > maxV) { dvx *= maxV / dl; dvy *= maxV / dl; }
       s.vx += (dvx - s.vx) * resp; s.vy += (dvy - s.vy) * resp;
       let nx = s.x + s.vx * DT, ny = s.y + s.vy * DT;
-      if (!u.climb && TR.isBlocked(this.T, nx, ny, own) && !TR.isBlocked(this.T, s.x, s.y, own) && Math.abs(tx - s.x) + Math.abs(ty - s.y) < 150) { // slide along walls and water; a man left far behind catches up
+      if (!climbing && !(nx >= 0 && ny >= 0 && nx < TR.BW && ny < TR.BH && (cell = grid[((ny / TR.CELL) | 0) * TR.GC + ((nx / TR.CELL) | 0)]) !== 1 && (cell !== 3 || own)) && !TR.isBlocked(this.T, s.x, s.y, own) && Math.abs(tx - s.x) + Math.abs(ty - s.y) < 150) { // slide along walls and water; a man left far behind catches up
         if (!TR.isBlocked(this.T, nx, s.y, own)) { ny = s.y; s.vx += Math.sign(s.vx) * 6; } else if (!TR.isBlocked(this.T, s.x, ny, own)) { nx = s.x; s.vy += Math.sign(s.vy) * 6; } else { nx = s.x; ny = s.y; }
       }
       s.px = s.x; s.py = s.y; s.x = nx; s.y = ny;
       const sp = Math.sqrt(s.vx * s.vx + s.vy * s.vy);
       const wantH = sp > 10 && !fighting ? Math.atan2(s.vy, s.vx) : out;
-      s.h += clamp(angDiff(s.h, wantH), -5 * DT, 5 * DT);
+      let d = wantH - s.h; if (d >= TAU || d <= -TAU) d %= TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; s.h += d < -5 * DT ? -5 * DT : d > 5 * DT ? 5 * DT : d;
       s.wp += sp * DT * 0.5;
       i++;
     }

@@ -19,14 +19,16 @@ const { map } = await loadMap(readFileSync(new URL('../../game/wasm/mandala_sim_
 const hooks = { battle: async b => M.autoResolve(s0, b) }; let s0 = null;
 const TESTS = {
   peta() {
-    assert.equal(map.hash(), '348965cdf5053276', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');
-    const sites = map.sites(); let miss = 0;
+    assert.equal(map.hash(), '06c06b8f03a76d5b', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');
+    const sites = map.sites(), [,, cols] = map.size(), step = MAP.w / cols, near = [[step, 0], [-step, 0], [0, step], [0, -step]], closed = [];
     MAP.provinces.forEach((p, i) => {
       if (p.wild) return;
       assert.equal(map.province_at(p.ax, p.ay), i, `kota ${p.id} tidak berada di provinsinya`); assert.ok(map.passable(p.ax, p.ay), p.id);
-      NODE_KINDS.forEach((k, j) => { if (k === 'pelabuhan' && !p.coastal) return; const x = sites[(i * 5 + j) * 2], y = sites[(i * 5 + j) * 2 + 1]; if (Number.isNaN(x)) { miss++; return; } assert.equal(map.province_at(x, y), i, `${k} ${p.id}`); assert.ok(map.passable(x, y)); });
+      NODE_KINDS.forEach((k, j) => { if (k === 'pelabuhan' && !p.coastal) return; const x = sites[(i * 5 + j) * 2], y = sites[(i * 5 + j) * 2 + 1]; assert.ok(!Number.isNaN(x), `${k} ${p.id} tidak punya tempat`); assert.equal(map.province_at(x, y), i, `${k} ${p.id}`); assert.ok(map.passable(x, y));
+        if (k === 'pelabuhan') { const wet = near.filter(([a, b]) => map.at_sea(x + a, y + b)); assert.ok(wet.length, `pelabuhan ${p.id} tidak menyentuh air`); if (!wet.some(([a, b]) => map.passable(x + a, y + b))) closed.push(p.id); } });
     });
-    assert.ok(miss <= 8, `${miss} tempat bangunan hilang`);
+    // Setiap provinsi pesisir punya pelabuhan yang menyentuh laut terbuka; hanya pantai Kaspia yang lautnya tertutup.
+    assert.deepEqual(closed, ['mazandaran']);
     assert.ok(map.bridges().length / 5 > 50);
   },
   setiap_tetangga_darat_bisa_dicapai() {

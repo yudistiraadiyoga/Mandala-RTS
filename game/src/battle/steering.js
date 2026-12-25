@@ -8,7 +8,7 @@ import { fatigueOf } from './combat-math.js';
 import { FORMATIONS } from '../data/combat.js';
 
 const TAU = Math.PI * 2;
-export const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
+export const angDiff = (a, b) => { let d = b - a; if (d >= TAU || d <= -TAU) d %= TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 export const TURN_RATE = { foot: 2.2, horse: 2.8, ele: 1.5, gun: 0.9 };
 export const ACCEL = { foot: 28, horse: 40, ele: 18, gun: 12 };
 const ABOUT = { foot: 0.7, horse: 0.45 }; // seconds to turn every man about where he stands

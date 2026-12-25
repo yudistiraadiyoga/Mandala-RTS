@@ -22,7 +22,7 @@ export class Grass extends THREE.Mesh {
         void main() {
           vec2 p = pusat + mod(letak.xy - pusat, ${WIDE.toFixed(1)}) - ${(WIDE / 2).toFixed(1)}; float jauh = distance(p, pusat) / ${(WIDE / 2).toFixed(1)};
           vec2 uvs = vec2(p.x / ${FIELD_W.toFixed(3)} + 0.5, p.y / ${FIELD_D.toFixed(3)} + 0.5); vec3 c = textureLod(lukisan, uvs, 1.0).rgb;
-          float subur = 1.0 - smoothstep(0.02, 0.09, c.r - c.g), ukur = letak.z * (1.0 - smoothstep(0.7, 1.0, jauh)) * subur;
+          float subur = 1.0 - smoothstep(0.02, 0.09, c.r - c.g), ukur = letak.z * (1.0 - smoothstep(0.7, 1.0, jauh)) * subur * smoothstep(0.7, 2.2, distance(p, cameraPosition.xz)); // rumpun tepat di depan kamera menciut, tidak menutupi layar
           vec2 q = (p - petak.xy) / petak.z; ivec2 i = ivec2(floor(q)); vec2 f = fract(q); float y = f.x + f.y < 1.0 ? h(i) + (h(i + ivec2(1, 0)) - h(i)) * f.x + (h(i + ivec2(0, 1)) - h(i)) * f.y : h(i + 1) + (h(i + ivec2(0, 1)) - h(i + 1)) * (1.0 - f.x) + (h(i + ivec2(1, 0)) - h(i + 1)) * (1.0 - f.y);
           if (ukur < 0.05 || y < -0.12 || max(abs(uvs.x - 0.5), abs(uvs.y - 0.5)) > 0.5) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
           float a = letak.w, k = cos(a), s = sin(a); vec3 v = vec3(position.x * k - position.z * s, position.y, position.x * s + position.z * k) * ukur; v.x += ujung * (0.03 + 0.02 * sin(waktu * 1.9 + p.x * 0.7 + p.y * 0.4)) * ukur;
@@ -34,8 +34,8 @@ export class Grass extends THREE.Mesh {
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }` }));
-    this.frustumCulled = false; this.matrixAutoUpdate = false; this.renderOrder = 9;
+    this.all = n; this.frustumCulled = false; this.matrixAutoUpdate = false; this.renderOrder = 9;
   }
-  // `d` = jarak pandang; dari jauh rumput tidak terbaca, jadi tidak digambar.
-  update(focus, d, time, light, fog) { this.visible = d < 60; const U = this.material.uniforms; U.pusat.value.set(focus.x, focus.z); U.waktu.value = time; U.cahaya.value = light; U.fogColor.value.copy(fog.color); U.fogNear.value = fog.near; U.fogFar.value = fog.far; }
+  // `d` = jarak pandang; dari jauh rumput tidak terbaca, jadi rumpunnya berkurang mulai 18 m (letaknya acak, sehingga berkurang rata) dan habis di 60 m.
+  update(focus, d, time, light, fog) { this.visible = d < 60; this.geometry.instanceCount = Math.ceil(this.all * Math.min(1, 1 - 0.65 * (d - 18) / 42)); const U = this.material.uniforms; U.pusat.value.set(focus.x, focus.z); U.waktu.value = time; U.cahaya.value = light; U.fogColor.value.copy(fog.color); U.fogNear.value = fog.near; U.fogFar.value = fog.far; }
 }

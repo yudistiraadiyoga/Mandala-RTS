@@ -61,6 +61,8 @@ jobs:
         if: ${{ !cancelled() }}
       - run: npm run build:wasm
         if: ${{ !cancelled() }}
+      - run: npm ci
+        if: ${{ !cancelled() }}
       - run: npm run test:3d
 
   build:

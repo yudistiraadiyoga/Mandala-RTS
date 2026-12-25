@@ -8,22 +8,25 @@
     "build": "sh scripts/build.sh",
     "build:wasm": "node scripts/build-wasm.mjs",
     "build:models": "node scripts/build-models.mjs",
+    "pack:models": "node scripts/pack-models.mjs",
     "vendor": "node scripts/vendor-three.mjs",
     "test": "node tests/sim/test_traits.mjs && node tests/sim/test_i18n.mjs && node tests/sim/test_movement.mjs && node tests/sim/test_combat.mjs && node tests/sim/test_siege.mjs && node tests/sim/test_statecraft.mjs && node tests/sim/test_economy.mjs",
     "sim:battle": "node tests/sim/sim_battle.mjs",
     "stress": "node tests/sim3d/stress.mjs",
+    "sweep": "node scripts/sweep.mjs",
     "sim:campaign": "node tests/sim/sim_campaign.mjs",
     "check:i18n": "node scripts/check-i18n.mjs",
     "check:headless": "node .claude/skills/headless-sim-architect/scripts/cek-headless.mjs",
     "check:skills": "node .claude/skills/studio-router/scripts/cek-skill.mjs",
     "test:rust": "cargo test --workspace --release",
-    "test:3d": "node tests/sim3d/test_models.mjs && node tests/sim3d/test_wasm.mjs && node tests/sim3d/test_combat3d.mjs && node tests/sim3d/test_theatre.mjs && node tests/sim/test_geo.mjs && node tests/sim/test_rules.mjs",
+    "test:3d": "node tests/sim3d/test_models.mjs && node tests/sim3d/test_wasm.mjs && node tests/sim3d/test_combat3d.mjs && node tests/sim3d/test_theatre.mjs && node tests/sim3d/test_gore.mjs && node tests/sim3d/test_pack.mjs && node tests/sim/test_geo.mjs && node tests/sim/test_rules.mjs",
     "setup:3d": "node scripts/setup-3d.mjs",
     "bench:3d": "node tools/bench-3d.mjs",
     "verify": "npm test && npm run sim:battle && npm run sim:campaign && npm run check:i18n && npm run check:headless && npm run check:skills",
     "verify:3d": "npm run test:rust && npm run build:wasm && npm run test:3d"
   },
   "devDependencies": {
+    "meshoptimizer": "1.3.0",
     "three": "0.188.0"
   }
 }

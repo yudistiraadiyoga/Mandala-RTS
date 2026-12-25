@@ -14,7 +14,9 @@ export const LEVELS = {
   sedang: { parts: HELMET | SHIELD, stain: 0.55, ground: 0.55, drops: 9, corpse: 0 },
   penuh: { parts: HEAD | ARM | HELMET | SHIELD | STUCK, stain: 1, ground: 1, drops: 26, corpse: 0 },
 };
-const DROPS = 2048, PIECES = 24, POOLS = 96, STAMPS = 256, GRAVITY = 9.8;
+export const PIECES = 128; // benda lepas per jenis pasukan dan bagian; yang tertua diganti bila penuh
+const REACH = 220, REACH_MIN = 40, REACH_MAX = 110, SHADE = 24; // jarak gambar benda = ukurannya × REACH (sekitar 4 piksel di layar 1080), dan jarak bayangannya, dalam meter
+const DROPS = 2048, POOLS = 96, STAMPS = 256, GRAVITY = 9.8;
 export const FIELD = { w: 240, d: 120, px: 2048 }; // luas peta noda dalam meter; 12 cm per piksel, tepinya ditajamkan shader tanah
 
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -97,36 +99,48 @@ class Ground {
 }
 
 // ---------- benda lepas ----------
-class Pieces extends THREE.InstancedMesh {
+// Benda disimpan di `list`; yang digambar hanya yang masih terbaca dari kamera. Yang dekat ditulis lebih dulu, karena hanya itu yang berbayangan.
+export class Pieces extends THREE.InstancedMesh {
   constructor(geometry, skin, stain, share) {
     const g = geometry.clone(), look = new THREE.InstancedBufferAttribute(new Float32Array(PIECES * 3), 3), anim = new THREE.InstancedBufferAttribute(new Float32Array(PIECES * 4), 4);
     g.setAttribute('look', look); g.setAttribute('anim', anim);
     // `dress` mengharapkan deklarasi dari vat.js; benda lepas tidak beranimasi, jadi cukup yang ini.
     const wear = dress(skin, { stain, declared: false }), mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     mat.onBeforeCompile = s => { wear(s); s.vertexShader = 'attribute vec4 anim; int sendiPutus() { return -1; }\n' + s.vertexShader; }; mat.customProgramCacheKey = () => 'lepas' + wear.key;
-    super(g, mat, PIECES); this.look = look; this.anim = anim; this.bit = share.bit; this.list = []; this.at = 0; this.count = 0; this.frustumCulled = false; this.castShadow = true; this.receiveShadow = true;
-    this.low = Math.min(g.boundingBox.max.x - g.boundingBox.min.x, g.boundingBox.max.y - g.boundingBox.min.y, g.boundingBox.max.z - g.boundingBox.min.z) / 2;
+    super(g, mat, PIECES); this.look = look; this.anim = anim; this.bit = share.bit; this.list = []; this.at = 0; this.count = 0; this.near = 0; this.shown = 0; this.frustumCulled = false; this.castShadow = true; this.receiveShadow = true;
+    const b = g.boundingBox || (g.computeBoundingBox(), g.boundingBox), w = b.max.x - b.min.x, h = b.max.y - b.min.y, d = b.max.z - b.min.z; this.low = Math.min(w, h, d) / 2;
+    this.reach = Math.min(REACH_MAX, Math.max(REACH_MIN, Math.hypot(w, h, d) / 2 * REACH)); this.eye = new THREE.Vector3(1e9, 0, 0); this.dirty = false;
+    for (const a of [this.instanceMatrix, look, anim]) a.setUsage(THREE.DynamicDrawUsage);
+    this.onBeforeShadow = () => { this.count = this.near; }; this.onAfterShadow = () => { this.count = this.shown; };
   }
   // `still` = langsung diam di tempatnya (tombak tertancap).
   launch(e, p, v, spin, q, still = false) {
-    const k = this.at; this.at = (this.at + 1) % PIECES; this.count = Math.max(this.count, k + 1);
-    this.list[k] = { p, v, q, spin, moving: !still, size: 0.95 + e.variant * 0.1 };
-    this.look.setXYZ(k, e.side, e.variant, 0); this.anim.setXYZW(k, 0, 0, 0, this.bit & (HEAD | ARM) ? 0.55 : 0.3); this.look.needsUpdate = this.anim.needsUpdate = true; this.put(k);
+    this.list[this.at] = { p, v, q, spin, moving: !still, size: 0.95 + e.variant * 0.1, side: e.side, variant: e.variant }; this.at = (this.at + 1) % PIECES; this.dirty = true;
   }
-  put(k) { const o = this.list[k]; this.setMatrixAt(k, M.compose(o.p, o.q, S.setScalar(o.size))); this.instanceMatrix.needsUpdate = true; }
-  tick(dt, onHit, height) {
-    for (let k = 0; k < this.count; k++) {
-      const o = this.list[k]; if (!o.moving) continue;
+  // `eye` = letak kamera; tanpa itu semua benda digambar.
+  tick(dt, onHit, height, eye = null) {
+    for (const o of this.list) {
+      if (!o.moving) continue; this.dirty = true;
       o.v.y -= GRAVITY * dt; o.p.addScaledVector(o.v, dt); const w = o.spin.length(); if (w > 0.01) o.q.premultiply(Q.setFromAxisAngle(A.copy(o.spin).divideScalar(w), w * dt));
       const floor = height(o.p.x, o.p.z) + this.low;
       if (o.p.y < floor) {
         o.p.y = floor; if (o.v.y < -1.2) onHit(this, o); o.v.y = Math.abs(o.v.y) * 0.32; o.v.x *= 0.6; o.v.z *= 0.6; o.spin.multiplyScalar(0.55);
         if (o.v.lengthSq() < 0.12) o.moving = false;
       }
-      this.put(k);
     }
+    if (this.dirty || eye && this.list.length && this.eye.distanceToSquared(eye) > 1) this.sift(eye);
   }
-  reset() { this.count = 0; this.at = 0; this.list.length = 0; }
+  sift(eye) {
+    this.dirty = false; if (eye) this.eye.copy(eye); let n = 0; const far = this.reach;
+    for (const close of [true, false]) {
+      for (const o of this.list) { const d = eye ? o.p.distanceTo(eye) : 0; if (d < far && d < SHADE === close) this.write(n++, o, Math.min(1, (1 - d / far) * 8)); } // mengecil di ujung jarak gambar, tidak lenyap mendadak
+      if (close) this.near = n;
+    }
+    this.count = this.shown = n; if (!n) return;
+    for (const [a, w] of [[this.instanceMatrix, 16], [this.look, 3], [this.anim, 4]]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * w); a.needsUpdate = true; }
+  }
+  write(k, o, shrink) { this.setMatrixAt(k, M.compose(o.p, o.q, S.setScalar(o.size * shrink))); this.look.setXYZ(k, o.side, o.variant, 0); this.anim.setXYZW(k, 0, 0, 0, this.bit & (HEAD | ARM) ? 0.55 : 0.3); }
+  reset() { this.count = this.near = this.shown = 0; this.at = 0; this.list.length = 0; }
 }
 const M = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), A = new THREE.Vector3();
 
@@ -139,6 +153,7 @@ export class Gore extends THREE.Group {
     this.uniforms = { parts: { value: 0 }, stain: { value: 0 } }; this.groundUniforms = ground;
     this.drops = new Drops(); this.drops.height = height; this.ground = new Ground(renderer, field); ground.map.value = this.ground.target.texture;
     this.kinds = kinds; this.pieces = []; this.loose = new Map(); // benda lepas dibuat saat pertama kali dibutuhkan: `${jenis}/${bit}`
+    this.hit = (piece, o) => { if (piece.bit & (HEAD | ARM)) this.ground.stamp(o.p.x, o.p.z, 0, 0.28, 0.28, 0.5); };
     this.pools = []; this.now = 0; this.heard = []; this.add(this.drops); this.setLevel('sedang');
   }
   setLevel(name) {
@@ -149,11 +164,12 @@ export class Gore extends THREE.Group {
   }
 
   // Panggil sekali per frame sebelum menggambar. `heard` = kejadian yang baru terlihat di frame ini, untuk suara.
-  update(events, dt) {
+  // `eye` = letak kamera, untuk melewatkan benda lepas yang terlalu jauh untuk terbaca.
+  update(events, dt, eye = null) {
     this.now += dt; this.heard.length = 0;
     for (const e of events) this.waiting.push({ ...e, due: this.now + this.lag - 0.008 });
     let k = 0; for (const e of this.waiting) if (e.due <= this.now + 1e-6) this.react(e); else this.waiting[k++] = e; this.waiting.length = k;
-    for (const p of this.pieces) if (p.visible) p.tick(dt, (piece, o) => { if (piece.bit & (HEAD | ARM)) this.ground.stamp(o.p.x, o.p.z, 0, 0.28, 0.28, 0.5); }, this.height);
+    for (const p of this.pieces) if (p.visible) p.tick(dt, this.hit, this.height, eye);
     // Genangan melebar pelan di bawah mayat.
     let n = 0; for (const p of this.pools) { p.t += dt; if (p.t > p.next) { p.next += 0.5; const r = p.size * Math.sqrt(p.t / 6); this.ground.stamp(p.x + rand(-0.12, 0.12), p.z + rand(-0.12, 0.12), rand(0, 6), r, r * rand(0.7, 1), 0.075); } if (p.t < 6) this.pools[n++] = p; } this.pools.length = n;
     this.ground.draw(); this.drops.tick(this.now);

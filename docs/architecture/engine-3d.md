@@ -122,7 +122,7 @@ Yang terbukti paling berpengaruh di GPU acuan:
 - Pohon medan laga punya shader sendiri (`TREE_V`, `TREE_F` di `campaign3d/pieces.js`): warna dan kadar tembus pandang dihitung per titik, bukan per piksel daun. Biaya pohon turun dari sekitar 20 menjadi 14 ms pada ketajaman penuh.
 - Pohon laga yang lebih jauh dari 70 m digambar sebagai foto dari modelnya sendiri (`battle3d/woods.js`): satu bidang datar per pohon, difoto ulang bila arah kamera bergeser. Bayangannya memakai bentuk sederhana khusus bayangan.
 - Kanvas 2D seluas layar di atas WebGL memakan 10–20 FPS, walau isinya sedikit. Panji, garis, panah tujuan, dan hujan sekarang digambar `battle3d/pen.js` sebagai satu panggilan WebGL; perintahnya meniru kanvas 2D, jadi `battle/scene.js` tetap dipakai bersama versi 2.5D.
-- Gambar 3D ditulis ke tekstur lalu disalin ke layar. **Ketajamannya mengikuti waktu kartu grafis** (`render3d/gpuclock.js`, `quality` di `battle3d/scene3d.js`): di atas 10,5 ms turun, paling rendah 0,66 per sisi, dan naik lagi bila longgar. Tepinya ditajamkan saat disalin. Jatah LOD0 ikut turun dari 48 sampai 24 prajurit terdekat, karena pada jarak dekat titik segitiga lebih mahal daripada piksel (48 menjadi 24 menghemat sekitar 2 ms). Panji, garis, dan tulisan selalu setajam layar.
+- Gambar 3D ditulis ke tekstur lalu disalin ke layar. **Ketajamannya mengikuti waktu kartu grafis** (`render3d/gpuclock.js`, `quality` di `battle3d/scene3d.js`): di atas 10,5 ms turun, paling rendah 0,58 per sisi, dan naik lagi bila longgar. Tepinya ditajamkan saat disalin. Jatah LOD0 ikut turun dari 48 sampai 24 prajurit terdekat, karena pada jarak dekat titik segitiga lebih mahal daripada piksel (48 menjadi 24 menghemat sekitar 2 ms). Panji, garis, dan tulisan selalu setajam layar.
 - Jangan menurunkan kelas dari `THREE.Object3D` untuk alat yang punya metode `scale`, `rotate`, atau sejenisnya: sifat bawaan dengan nama yang sama menutupi metode itu.
 - Noda darah dicap ke tekstur tanah setiap 12 frame. Berpindah tekstur tujuan membuat kartu grafis menunggu 5 sampai 20 ms, berapa pun jumlah nodanya.
 
@@ -143,13 +143,23 @@ Hasil Slice 3 dengan gore Penuh sesudah 70 detik bentrokan (alat yang sama, 2026
 | Dekat, di tengah barisan | 60,1 | 0 | 9,9 ms | 15,3 ms | 58,9, 9,6 ms |
 | Laga, tepat di garis tempur | 60,1 | 0 | 9,6 ms | 15,3 ms | belum ada |
 
-Hasil Slice 5, pertempuran lengkap dengan panel, panji, dan medan (`bench:3d -- --laga`, 1902×985, 2026-12-24, laptop sepi). **Target 60 FPS belum tercapai untuk pertempuran sebesar ini**; pertempuran sekitar 1.060 prajurit berjalan 59,8 FPS dengan ketajaman penuh.
+Hasil Slice 5, pertempuran lengkap dengan panel, panji, dan medan (`bench:3d -- --laga`, 1902×985, 2026-12-24, laptop sepi). Pertempuran sekitar 1.060 prajurit berjalan 59,8 FPS dengan ketajaman penuh.
 
 | Medan | Semua barisan | Seluruh medan | Bentrokan | Dekat | Wajah | GPU |
 | --- | --- | --- | --- | --- | --- | --- |
 | Dataran, 3.186 prajurit | 50,9 | 43,6 | 44,5 | 54,2 | 53,0 | 10,0–13,4 ms |
 | Kota bertembok, 1.828 prajurit | 43,4 | 50,8 | 60,1 | 54,8 | 59,8 | 4,8–11,3 ms |
 | Hutan saat hujan, 3.186 prajurit | 33,7 | 37,7 | 37,6 | 35,0 | 32,9 | 14,2–18,4 ms |
+
+Hasil sesudah lapisan atas WebGL, foto pohon jauh, dan ketajaman otomatis (alat yang sama, 2026-12-25, laptop sepi; ketajaman terendah di kolom terakhir):
+
+| Medan | Semua barisan | Seluruh medan | Bentrokan | Dekat | Wajah | GPU | Ketajaman |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Dataran, 3.186 prajurit | 60,1 | 57,2 | 57,2 | 58,8 | 58,1 | 5,5–9,8 ms | 0,61 |
+| Kota bertembok, 1.828 prajurit | 60,1 | 60,1 | 60,1 | 60,1 | 60,1 | 4,4–9,3 ms | 1,00 |
+| Hutan saat hujan, 3.186 prajurit | 60,1 | 58,4 | 59,6 | 59,1 | 54,0 | 5,9–12,2 ms | 0,58 |
+
+Yang tersisa: pandangan sedekat wajah di dalam hutan (lembar daun bertumpuk di depan kamera), dan sesekali frame telat karena langkah aturan. Bila laptop panas atau program lain berjalan, adegan yang sama pernah turun ke 40–48 FPS.
 
 Angkanya berubah menurut panas laptop dan program lain: pada malam yang sama adegan laga terukur antara 55 dan 60 FPS. Karena itu ada **penjaga kelancaran** (`pacer.js`): bila ada frame terlambat, jatah LOD1 turun bertahap dari 500 sampai paling sedikit 160, lalu naik lagi setelah lama lancar. `rinci=500` di alamat mematikan penjaga, untuk mengukur beban penuh.
 

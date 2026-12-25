@@ -233,6 +233,7 @@ if __name__ == '__main__':
         raise SystemExit(__doc__)
     KERJA = os.environ.get('MANDALA_KERJA', os.path.join(GAME, 'hasil-colab'))
     HASIL = os.path.join(KERJA, 'hasil')
+    LINGKUNGAN.update(CARGO_HOME=f'{KERJA}/cargo', RUSTUP_HOME=f'{KERJA}/rustup')
     siapkan(pilih)
     for huruf, kerja in (('A', job_a), ('C', job_c), ('B', job_b), ('D', job_d)):
         if huruf in pilih:

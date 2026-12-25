@@ -84,8 +84,8 @@ export class Things extends THREE.Group {
   }
   // Pohon dan batu; dipasang ulang saat ada yang berganti tembus pandang atau kamera berpindah. Urut dari yang terdekat, supaya yang di belakang tertutup lebih dulu.
   plant(eye) {
-    const L = this.land, ex = Math.round(eye.x / 6), ez = Math.round(eye.z / 6); let same = ex === this.ex && ez === this.ez;
-    for (const o of L) { const see = o.s.to < 0.9; if (see !== o.see) { o.see = see; same = false; } } if (same) return; this.ex = ex; this.ez = ez;
+    const L = this.land, ex = Math.round(eye.x / 6), ey = Math.round(eye.y / 6), ez = Math.round(eye.z / 6); let same = ex === this.ex && ey === this.ey && ez === this.ez;
+    for (const o of L) { const see = o.s.to < 0.9; if (see !== o.see) { o.see = see; same = false; } } if (same) return; this.ex = ex; this.ey = ey; this.ez = ez;
     for (const o of L) o.far = (o.x - eye.x) ** 2 + (o.z - eye.z) ** 2; L.sort((a, b) => a.far - b.far);
     const S = this.trees, W = this.woods, B = this.shade, up = eye.y * eye.y; S.begin(); W?.begin(); B?.begin();
     for (const { shape, shade, sheer, x, y, z, turn, k, wide, sy, hue, leaf, see, far } of L) {

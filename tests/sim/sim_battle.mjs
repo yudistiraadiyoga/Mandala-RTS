@@ -10,7 +10,7 @@ function side(name, faction, culture, ids, isPlayer = false) {
   const units = [{ t: g.id, men: g.men, general: true, army: 'x', idx: -1 }, ...ids.map((t, i) => ({ t, men: UNITS[t].men, army: 'x', idx: i }))];
   return { name, faction, color: '#f00', units, isPlayer, techs: [] };
 }
-const results = [], [first = 1, last = 2] = process.argv.slice(2).filter(a => !a.startsWith('--')).map(Number), json = process.argv.find(a => a.startsWith('--json='))?.slice(7);
+const results = [], [first = 1, last = Math.max(first, 2)] = process.argv.slice(2).filter(a => !a.startsWith('--')).map(Number), json = process.argv.find(a => a.startsWith('--json='))?.slice(7);
 function run(label, A, B, terrain = 'dataran', walls = 0, seed = 1) {
   const T = generateTerrain({ terrain, walls, seed });
   const sim = new BattleSim({ T, seed, sides: [A, B] });

@@ -74,7 +74,7 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 
 `MANDALA_MUTU=2` melipatduakan ukuran tekstur wajah prajurit, bahan, dan miniatur peta. Potret tetap 512 px, karena paling besar tampil 132 px di layar. Permainan membaca ukurannya dari berkas, dan `test_models.mjs` memastikan semua wajah prajurit semutu. Notebook di `tools/colab/` menjalankannya di Google Colab.
 
-`npm run pack:models` memampatkan semua `.glb` dengan Meshopt (`EXT_meshopt_compression`). Titik dan segitiganya sama; hanya `peta.glb` yang juga dibulatkan ke 16 dan 8 bit. Isi folder turun dari 21,6 menjadi 13,4 MB, dan perintah itu gagal bila lebih dari 24 MB. Permainan membuka berkas mampat maupun biasa lewat `render3d/glb.js`, dan `test_pack.mjs` membandingkan isinya.
+`npm run pack:models` memampatkan semua `.glb` dengan Meshopt (`EXT_meshopt_compression`). Titik dan segitiganya sama; hanya `peta.glb` yang juga dibulatkan ke 16 dan 8 bit. Berkas di Git belum dimampatkan (21,6 MB); sesudah perintah itu isinya 13,4 MB, dan perintah itu gagal bila lebih dari 24 MB. Permainan membuka berkas mampat maupun biasa lewat `render3d/glb.js`, dan `test_pack.mjs` membandingkan isinya.
 
 `scripts/qa-scene.mjs` merakit prajurit dan bangunan seperti permainan, lalu `tools/blender/qa_render.py` memotretnya untuk diperiksa mata (Job B di Colab).
 

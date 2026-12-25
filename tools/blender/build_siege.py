@@ -85,8 +85,9 @@ def bahan(out):
     bs.save_strip(os.path.join(out, 'benteng-detail.webp'), list(rinci), 86)
 
 
-args = sys.argv[sys.argv.index('--') + 1:]
-os.makedirs(args[1], exist_ok=True)
-bs.reset()
-{'benteng': benteng, 'benteng-bahan': bahan}[args[0]](args[1])
-bs.log('selesai')
+if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--') + 1:]
+    os.makedirs(args[1], exist_ok=True)
+    bs.reset()
+    {'benteng': benteng, 'benteng-bahan': bahan}[args[0]](args[1])
+    bs.log('selesai')

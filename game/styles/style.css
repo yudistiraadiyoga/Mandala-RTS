@@ -525,3 +525,8 @@ kbd { font-family: var(--sans); font-size: 11px; padding: 0 4px; border-radius: 
 .quick .none { color: #a59a7c; } .qcell { width: 100%; min-width: 58px; padding: 3px 4px; font-weight: 700; } .qcell.ok { background: linear-gradient(180deg, #357a52, #235339); border-color: #6cc092; color: #eafff0; } .qcell.no { background: transparent; border-color: rgba(120,90,40,.25); box-shadow: none; color: #a8301f; }
 .qcell.no:hover { background: rgba(255,255,255,.6) !important; }
 @media (max-width: 1180px) { .ap-gen { grid-template-columns: 1fr; } .ap-gen .person:only-child { grid-column: 1; } .court-row { grid-template-columns: 1fr; } }
+/* Pertempuran laut */
+.sea-stances { display: grid; gap: 3px; padding-bottom: 5px; margin-bottom: 3px; border-bottom: 1px solid rgba(212,173,91,.3); }
+.battle-screen.sea .ob.on { background: linear-gradient(180deg, #6d5320, #4a3714); box-shadow: 0 0 0 1px var(--prada-hi); } .battle-screen.sea .ob:disabled { opacity: .4; cursor: default; }
+.sea-wind { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); z-index: 3; margin-top: 18px; display: flex; align-items: center; gap: 9px; padding: 4px 14px 4px 7px; color: var(--prada-hi); background: rgba(14,20,38,.72); border-radius: 24px; box-shadow: var(--edge); font-size: 12.5px; } .sea-wind i { display: block; width: 40px; height: 40px; } .sea-wind b { display: block; font-weight: 600; } .sea-wind span { color: var(--lontar); }
+.ucard.ship .mor + .mor { margin-top: 2px; } .ucard.ship { height: 88px; }

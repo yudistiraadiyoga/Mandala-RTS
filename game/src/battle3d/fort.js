@@ -11,16 +11,22 @@ const FAR = 75, STEP = 8; // meter: mulai memakai bentuk ringan, dan jarak kamer
 // Seberapa rusak satu bagian benteng: 0 utuh, 1 retak (pada gerbang: daun pintunya pecah), 2 rusak berat.
 export const wear = p => p.hp < p.max * 0.35 ? 2 : p.hp < p.max * 0.7 ? 1 : 0;
 
-let ready = null;
-export const loadFort = () => ready ||= build().catch(e => { ready = null; throw e; });
-async function build() {
-  const [glb, color, detail] = await Promise.all([readFile('benteng.glb'), readStrip(modelUrl('benteng-warna.webp'), 256), readStrip(modelUrl('benteng-detail.webp'), 256)]), shapes = {};
-  for (const [name, m] of parseGlb(glb).meshes) {
+let ready = null, skin = null;
+export const loadFort = () => ready ||= Promise.all([loadShapes('benteng.glb'), loadStone()]).then(([k, s]) => ({ shapes: k.shapes, ...s })).catch(e => { ready = null; throw e; });
+// Bentuk dari satu berkas .glb, dan tekstur bahannya. Kapal (ships.js) memakai bahan yang sama.
+export async function loadShapes(file) {
+  const { info, meshes } = parseGlb(await readFile(file)), shapes = {};
+  for (const [name, m] of meshes) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 4, true)); g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
     g.setAttribute('warna', new THREE.BufferAttribute(m.warna, 4, true)); g.setAttribute('rupa', new THREE.BufferAttribute(m.rupa, 4)); g.setIndex(new THREE.BufferAttribute(m.index, 1)); shapes[name] = g;
   }
+  return { info, shapes };
+}
+export const loadStone = () => skin ||= stone().catch(e => { skin = null; throw e; });
+async function stone() {
+  const [color, detail] = await Promise.all([readStrip(modelUrl('benteng-warna.webp'), 256), readStrip(modelUrl('benteng-detail.webp'), 256)]);
   const warna = arrayTexture([color.data], color.size, true); warna.anisotropy = 2; // tembok memenuhi layar dari dekat
-  return { shapes, color: warna, detail: arrayTexture([detail.data], detail.size, false) };
+  return { color: warna, detail: arrayTexture([detail.data], detail.size, false) };
 }
 
 // Satu bacaan warna dan satu bacaan noda untuk tiap piksel; relief batu, bata, dan genting hanya dihitung dalam 24 meter dari kamera,
@@ -42,16 +48,17 @@ const NORMAL = `
     if (besar > 0.0) normal = normalize(normal * sqrt(max(1.0 - dot(miring, miring), 0.05)) + (tx * miring.x + ty * miring.y) * inversesqrt(besar));
   } }`;
 
-class Walls extends Stock {
-  constructor(kit, seen) {
+// `moving`: pola nodanya menempel pada benda, bukan pada tempatnya di dunia.
+export class Walls extends Stock {
+  constructor(kit, seen, moving = false) {
     super({ shapes: kit.shapes, face: null }, {});
     this.mat = new THREE.MeshLambertMaterial(); this.mat.shadowSide = THREE.FrontSide;
     this.mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, { bahan: { value: kit.color }, relief: { value: kit.detail }, pola: { value: grain }, lihat: seen });
-      s.vertexShader = `attribute vec4 warna; attribute vec4 rupa; attribute vec4 corak; ${SHARE}` + s.vertexShader.replace('#include <begin_vertex>', VERT);
-      s.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray bahan; uniform sampler2DArray relief; uniform sampler2D pola; uniform vec4 lihat; ${SHARE}` + s.fragmentShader.replace('#include <color_fragment>', COLOR).replace('#include <normal_fragment_maps>', NORMAL);
+      const own = moving ? 'varying vec3 vBenda;\n' : ''; s.vertexShader = `attribute vec4 warna; attribute vec4 rupa; attribute vec4 corak; ${SHARE}${own}` + s.vertexShader.replace('#include <begin_vertex>', moving ? VERT + '\nvBenda = position;' : VERT);
+      s.fragmentShader = `precision highp sampler2DArray; uniform sampler2DArray bahan; uniform sampler2DArray relief; uniform sampler2D pola; uniform vec4 lihat; ${SHARE}${own}` + s.fragmentShader.replace('#include <color_fragment>', moving ? COLOR.replace(CELAH_F, '').replace('vDunia.xz * 0.045 + vDunia.y', 'vBenda.xz * 0.045 + vBenda.y') : COLOR).replace('#include <normal_fragment_maps>', NORMAL);
     };
-    this.mat.customProgramCacheKey = () => 'benteng';
+    this.mat.customProgramCacheKey = () => moving ? 'kapal' : 'benteng';
   }
   grow(name, old) { const m = super.grow(name, old); m.receiveShadow = true; return m; }
 }

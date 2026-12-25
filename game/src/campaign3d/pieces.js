@@ -133,6 +133,11 @@ export class Stock extends THREE.Group {
     a[o] = c * s; a[o + 1] = 0; a[o + 2] = -q * s; a[o + 3] = 0; a[o + 4] = 0; a[o + 5] = sy; a[o + 6] = 0; a[o + 7] = 0; a[o + 8] = q * sz; a[o + 9] = 0; a[o + 10] = c * sz; a[o + 11] = 0; a[o + 12] = x; a[o + 13] = y; a[o + 14] = z; a[o + 15] = 1;
     const k = m.corak.array, p = i * 4; k[p] = color.r; k[p + 1] = color.g; k[p + 2] = color.b; k[p + 3] = face;
   }
+  // Seperti put(), dengan matriks bebas: kapal yang oleng, layar, dan awaknya.
+  set(name, matrix, color, face = 0) {
+    let m = this.sets[name]; if (!m || m.count >= m.room) m = this.grow(name, m);
+    const i = m.count++, k = m.corak.array, p = i * 4; m.instanceMatrix.array.set(matrix.elements, i * 16); k[p] = color.r; k[p + 1] = color.g; k[p + 2] = color.b; k[p + 3] = face;
+  }
   grow(name, old) {
     const shape = this.shapes[name]; if (!shape) throw new Error(`bentuk "${name}" tidak ada di peta.glb`);
     const room = old ? old.room * 2 : 16, g = new THREE.BufferGeometry(); for (const k in shape.attributes) g.setAttribute(k, shape.attributes[k]); g.setIndex(shape.index);

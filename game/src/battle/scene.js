@@ -93,19 +93,20 @@ export class Scene {
     for (const s of this.statics) if (s.stair) s.hide = s.part.down;
   }
   // Trees and houses turn see-through while men stand among or behind them.
-  fade() {
-    for (const s of this.statics) {
+  // Looks at statics[from..to) only, so that a caller can spread one round over several frames.
+  fade(from = 0, to = this.statics.length) {
+    const units = this.sim.units.filter(u => u.state !== 'gone').map(u => ({ u, c: Math.cos(u.a), n: Math.sin(u.a) }));
+    for (let i = from; i < Math.min(to, this.statics.length); i++) {
+      const s = this.statics[i];
       if (s.cover) { // walls and gatehouses: only for men right behind them (north), as deep as the picture reaches
         const [w, deep] = s.cover; s.to = 1;
-        for (const u of this.sim.units) { if (u.state === 'gone') continue; const c = Math.abs(Math.cos(u.a)), n = Math.abs(Math.sin(u.a)), hx = (u.d * c + u.w * n) / 2, hy = (u.d * n + u.w * c) / 2; if (Math.abs(u.x - s.x) < hx + w && u.y - hy < s.y - 4 && u.y + hy > s.y - deep) { s.to = 0.62; break; } }
+        for (const o of units) { const u = o.u, c = Math.abs(o.c), n = Math.abs(o.n), hx = (u.d * c + u.w * n) / 2, hy = (u.d * n + u.w * c) / 2; if (Math.abs(u.x - s.x) < hx + w && u.y - hy < s.y - 4 && u.y + hy > s.y - deep) { s.to = 0.62; break; } }
         continue;
       }
       if (!s.r) continue; s.to = 1;
       const y = s.y - s.r * 0.8;
-      for (const u of this.sim.units) {
-        if (u.state === 'gone') continue;
+      for (const { u, c, n } of units) {
         const dx = s.x - u.x, dy = y - u.y, R = s.r + 8; if (Math.abs(dx) > 260 || Math.abs(dy) > 260) continue;
-        const c = Math.cos(u.a), n = Math.sin(u.a);
         if (Math.abs(dx * c + dy * n) < u.d / 2 + R && Math.abs(dy * c - dx * n) < u.w / 2 + R) { s.to = 0.42; break; }
       }
     }
@@ -312,15 +313,18 @@ export class Scene {
     for (const [k, col] of [['blood', 'rgba(128,22,14,0.85)'], ['dirt', 'rgba(78,58,36,0.95)']]) { const q = dots[k]; if (!q.length) continue; ctx.fillStyle = col; ctx.beginPath(); for (let i = 0; i < q.length; i += 3) ctx.rect(q[i], q[i + 1], q[i + 2], q[i + 2]); ctx.fill(); }
     if (sp.length) { ctx.strokeStyle = 'rgba(255,232,160,0.85)'; ctx.lineWidth = Math.max(1, 0.8 * this.sc); ctx.beginPath(); for (let i = 0; i < sp.length; i += 4) { ctx.moveTo(sp[i], sp[i + 1]); ctx.lineTo(sp[i + 2], sp[i + 3]); } ctx.stroke(); }
   }
-  weather(ctx) {
-    const v = this.v, W = v.W, H = v.H, T = this.T, tt = performance.now() / 1000; ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-    const key = W + 'x' + H + 'x' + v.dpr; if (this.gradeKey !== key) { // season light, haze and vignette in one veil, painted once per window size
+  // Season light, haze and vignette over the whole picture. The 3D battle does the same in a shader (battle3d/pen.js).
+  tint(ctx) {
+    const v = this.v, W = v.W, H = v.H, T = this.T, key = W + 'x' + H + 'x' + v.dpr; if (this.gradeKey !== key) { // season light, haze and vignette in one veil, painted once per window size
       this.gradeKey = key; const q = 1 / v.dpr, c = this.veil = document.createElement('canvas'); c.width = Math.ceil(W / q); c.height = Math.ceil(H / q); const g = c.getContext('2d'), w = c.width, h = c.height;
       g.fillStyle = T.rain ? 'rgba(44,58,84,0.2)' : T.season === 'barat' ? 'rgba(70,110,90,0.05)' : 'rgba(255,196,96,0.07)'; g.fillRect(0, 0, w, h);
       const s = g.createLinearGradient(0, 0, 0, h * 0.4); s.addColorStop(0, T.fog ? 'rgba(232,232,226,0.55)' : 'rgba(226,226,210,0.13)'); s.addColorStop(1, T.fog ? 'rgba(232,232,226,0.24)' : 'rgba(226,226,210,0)'); g.fillStyle = s; g.fillRect(0, 0, w, T.fog ? h : h * 0.4);
       const r = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.5, w / 2, h / 2, Math.max(w, h) * 0.72); r.addColorStop(0, 'rgba(14,12,18,0)'); r.addColorStop(1, 'rgba(14,12,18,0.42)'); g.fillStyle = r; g.fillRect(0, 0, w, h);
     }
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.veil, 0, 0); ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(this.veil, 0, 0);
+  }
+  weather(ctx) {
+    const v = this.v, W = v.W, H = v.H, T = this.T, tt = performance.now() / 1000; this.tint(ctx); ctx.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
     if (T.rain) { const d = this.wind * 0.55, f = this.calm ? 0 : tt; ctx.strokeStyle = 'rgba(208,220,238,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); for (let i = 0; i < 190; i++) { const x = ((i * 137.5 + f * d * 60) % (W + 100) + W + 100) % (W + 100) - 50, y = ((i * 71.3 + f * 900 + i * i) % (H + 60)) - 30; ctx.moveTo(x, y); ctx.lineTo(x - d, y - 17); } ctx.stroke(); }
     const d = v.mouse.down; if (d && d.box) { ctx.fillStyle = 'rgba(255,232,140,0.1)'; ctx.strokeStyle = 'rgba(255,232,140,0.9)'; ctx.lineWidth = 1.3; ctx.beginPath(); ctx.rect(d.sx, d.sy, v.mouse.x - d.sx, v.mouse.y - d.sy); ctx.fill(); ctx.stroke(); }
   }

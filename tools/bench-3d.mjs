@@ -44,4 +44,6 @@ else if (o.peta) {
   console.log(`${r.gpu}\n${r.ukuran.join('×')}, ${r.prajurit} prajurit, ${r.bertempur} berhadapan, gore ${r.gore}, galat WebGL ${r.galatGL}`);
   for (const [k, s] of Object.entries(r.adegan)) console.log(`${k.padEnd(7)} ${String(s.fps).padStart(5)} FPS, ${s.telat} dari 300 frame telat | kerja ${s.kerjaMs.median} ms (p95 ${s.kerjaMs.p95}) | GPU ${s.gpuMs ? `${s.gpuMs.median} ms (p95 ${s.gpuMs.p95})` : 'tidak terukur'} | WASM ${s.wasmMs.median} ms | LOD ${s.lod.join('/')} | ${(s.segitiga / 1e6).toFixed(2)} juta segitiga, ${s.panggilan} panggilan`);
 }
-process.exit(Object.values(r.adegan).every(s => s.fps >= 59) && !(r.galatGL ?? r.glError) ? 0 : 1);
+// Skrip yang berhenti karena galat tetap terbaca 60 FPS, sebab layarnya diam. Jadi galat apa pun menggagalkan benchmark.
+if (r.galatSkrip?.length) console.error(`GALAT SKRIP, angka di atas tidak sah: ${[...new Set(r.galatSkrip)].slice(0, 5).join(' | ')}`);
+process.exit(!r.galatSkrip?.length && Object.values(r.adegan).every(s => s.fps >= 59) && !(r.galatGL ?? r.glError) ? 0 : 1);

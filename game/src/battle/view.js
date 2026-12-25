@@ -345,10 +345,10 @@ export class BattleView {
     if (!this.alive) return;
     const dt = clamp((t - this.lastT) / 1000, 0, 0.1); this.lastT = t;
     this.updateCamera(dt);
-    const S = this.sim;
+    const S = this.sim; let n = 0;
     if (!this.paused && S.phase === 'battle') {
       this.acc += dt * this.speed;
-      let n = 0; while (this.acc >= DT && n < 12) { S.step(); this.scene.stepped(); this.acc -= DT; n++; }
+      while (this.acc >= DT && n < 12) { S.step(); this.scene.stepped(); this.acc -= DT; n++; }
       if (n >= 12) this.acc = 0;
     }
     this.al = S.phase === 'battle' && !this.paused ? clamp(this.acc / DT, 0, 1) : 1;
@@ -356,7 +356,7 @@ export class BattleView {
     this.handleEvents();
     this.scene.update(dt, this.paused ? 0 : dt * this.speed);
     this.render(dt);
-    if ((this.hudT = (this.hudT || 0) + dt) > 0.2) { this.hudT = 0; this.updateHud(); this.updateSound(); }
+    if ((this.hudT = (this.hudT || 0) + dt) > (n ? 0.3 : 0.2)) { this.hudT = 0; this.updateHud(); this.updateSound(); } // preferably in a frame without a rules step
     if (S.over && !this.ended) { this.ended = true; setTimeout(() => this.showEnd(), 1400); }
     requestAnimationFrame(tt => this.frame(tt));
   }

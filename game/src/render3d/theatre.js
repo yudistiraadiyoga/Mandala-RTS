@@ -9,6 +9,7 @@ import { readEvents, splitGroups } from './bridge.js';
 import { WALL_HIGH, fieldGrid, mx, mz, yawOf } from './field.js';
 
 const MELEE = 0, MISSILE = 1, CHARGE = 2, TRAMPLE = 3, BLAST = 4, OTHER = 5; // `theatre::cause`
+const LAG = 1 / 3; // bagian dari satu langkah aturan (0,05 detik)
 const AMOK = 1, RUSH = 2, WAVER = 4; // `theatre::flag`
 
 export class TheatreBridge {
@@ -43,8 +44,12 @@ export class TheatreBridge {
   }
 
   // Panggil setelah setiap langkah aturan. `placed` = pasukan masih diatur sebelum laga.
-  step(placed = false) {
-    this.refresh();
+  step(placed = false) { this.take(placed); this.run(); }
+  // Langkah aturan dan langkah panggung sama-sama berat. take() hanya mencatat keadaan aturan; run() yang menggerakkan prajurit
+  // boleh menyusul satu frame kemudian (lihat frame()), supaya keduanya tidak menumpuk di frame yang sama.
+  run() { if (!this.due) return; const [n, placed] = this.due; this.due = null; this.sim.step(n, placed); }
+  take(placed = false) {
+    this.run(); this.refresh();
     const S = this.rules, M = this.manIn, U = this.unitIn, index = u => u && u.state !== 'gone' ? u.id - 1 : -1;
     S.units.forEach((u, k) => {
       let o = this.first[k] * this.MAN; for (const s of u.soldiers) { if (s.alive) { M[o] = mx(s.x); M[o + 1] = mz(s.y); M[o + 2] = yawOf(s.h); } o += this.MAN; }
@@ -56,7 +61,7 @@ export class TheatreBridge {
     let n = 0; const cue = (...v) => { if (n < this.CUES) this.cueIn.set(v, n++ * this.CUE); };
     for (; this.heard < S.events.length; this.heard++) { const e = S.events[this.heard]; if (e.t !== 'volley' || !e.by) continue; if (e.wall) cue(2 + e.by - 1, mx(e.wall[0]), mz(e.wall[1]), e.flight); else cue(1, e.by - 1, e.on - 1, e.flight); }
     for (; this.corpse < S.corpses.length; this.corpse++) { const c = S.corpses[this.corpse]; cue(0, this.first[c.unit - 1] + c.k, this.cause(c), c.by - 1); }
-    this.sim.step(n, placed);
+    this.due = [n, placed];
   }
 
   // Sebab kematian untuk gambarnya, dibaca dari unit yang membunuh. Aturan sendiri hanya mencatat siapa dan siapa.
@@ -70,11 +75,13 @@ export class TheatreBridge {
   // Aturan mengosongkan antrean kejadiannya sekali per frame; panggil tepat setelah itu.
   drained() { this.heard = 0; }
 
-  // Tulis satu frame. `alpha` 0..1 adalah letak frame di antara dua langkah.
+  // Tulis satu frame. `alpha` 0..1 adalah letak frame di antara dua langkah aturan. Panggung berjalan LAG langkah di belakangnya
+  // (1/60 detik pada kecepatan biasa), jadi gerak tetap mulus walaupun langkahnya baru dijalankan di frame berikutnya.
   frame(alpha, viewProj, eye) {
+    let at = alpha >= 1 ? 1 : alpha - LAG; if (at < 0) at = this.due ? at + 1 : 0; else this.run();
     this.refresh(); readEvents(this);
     this.camera.set(viewProj); this.camera[16] = eye.x; this.camera[17] = eye.y; this.camera[18] = eye.z;
-    this.sim.write_frame(alpha);
+    this.sim.write_frame(at);
     return this.refresh();
   }
   dispose() { this.sim.free(); }

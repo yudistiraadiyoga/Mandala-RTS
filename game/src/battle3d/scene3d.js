@@ -1,5 +1,5 @@
 // Pertempuran 3D untuk battle/view.js: medan, kota, dan prajurit digambar dengan WebGL; panji, garis perintah, dan hujan digambar
-// di kanvas 2D di atasnya dengan kode yang sama seperti versi 2.5D. Berkas ini hanya membaca simulasi.
+// oleh Pen (pen.js) di atasnya dengan kode yang sama seperti versi 2.5D. Berkas ini hanya membaca simulasi.
 import * as THREE from 'three';
 import '../render3d/shadow.js';
 import { Scene } from '../battle/scene.js';
@@ -13,10 +13,13 @@ import { blotch, grain } from '../render3d/surface.js';
 import { heightAt, mx, mz } from '../render3d/field.js';
 import { audio } from '../audio.js';
 import { Land, STAIN } from './land.js';
+import { Pen, Screen } from './pen.js';
+import { GpuClock } from '../render3d/gpuclock.js';
 import { Things } from './things.js';
 import { DUST, FIRE, FLASH, MUD, Puffs, SMOKE, SOOT } from './puffs.js';
 
 export const FOV = 40;
+const BUSY = 10.5, SOFT = 0.58, NEAR = 48, NEAR_MIN = 24; // milidetik kartu grafis per frame, ketajaman terendah, jatah prajurit paling rinci
 const SHOT = 5, LAND = 6, BURST = 7, STOMP = 8, BALL = 5, ROCKET = 6; // `Kind` dan `Shot` di Rust
 const rand = (a, b) => a + Math.random() * (b - a), V = new THREE.Vector3(), M4 = new THREE.Matrix4();
 const AIR = { // langit, matahari, cahaya langit, kekuatan matahari, kabut dekat, kabut jauh
@@ -32,7 +35,7 @@ export class Scene3D extends Scene {
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     const [sky, sunC, hemiC, power, near, far] = AIR[T.rain ? 'hujan' : T.fog ? 'kabut' : T.type === 'gurun' ? 'gurun' : 'cerah'];
     const s = this.world = new THREE.Scene(); s.background = new THREE.Color(sky); s.fog = new THREE.Fog(sky, near, far); this.haze = [near, far];
-    s.add(new THREE.HemisphereLight(hemiC, 0x6d5b3c, T.rain || T.fog ? 2.1 : 1.6)); const sun = this.sun = new THREE.DirectionalLight(sunC, power);
+    const dome = this.dome = new THREE.HemisphereLight(hemiC, 0x6d5b3c, T.rain || T.fog ? 2.1 : 1.6); s.add(dome); const sun = this.sun = new THREE.DirectionalLight(sunC, power);
     this.sunAt = this.v.player === 0 ? new THREE.Vector3(-118, 128, 74) : new THREE.Vector3(118, 128, -74); // dari belakang bahu pemain, supaya barisannya terang
     sun.castShadow = true; sun.shadow.mapSize.set(1536, 1536); sun.shadow.bias = -0.0009; sun.shadow.normalBias = 0.04; s.add(sun, sun.target); this.span = 0;
     this.camera = new THREE.PerspectiveCamera(FOV, 1, 0.3, 1400); this.pv = new THREE.Matrix4(); this.height = (x, z) => heightAt(grid, x, z);
@@ -43,17 +46,29 @@ export class Scene3D extends Scene {
     this.gore = new Gore(r, kinds, blood, { lag: bridge.dt, height: this.height, field: STAIN }); this.level = null;
     this.crowd = new Crowd(bridge, kinds, { gore: this.gore.uniforms }); this.shots = new Shots(bridge); this.puffs = new Puffs(); this.puffs.material.uniforms.wind.value.set(this.T.season === 'barat' ? 1.5 : -1.5, 0.3);
     s.add(this.land, this.things, this.crowd, this.gore, this.shots, this.puffs);
-    this.sharp = 1; this.pacer = new Pacer(n => bridge.sim.set_lod(14, 55, 48, n)); this.heavy = 0; this.lastEffect = -1; this.townKey = ''; this.oil = 0;
+    // Gambar 3D masuk ke `frame` dulu, lalu disalin ke layar bersama lapisan atas. Tanda isXRRenderTarget membuat Three.js menulis warna layar
+    // yang sudah jadi (ACES dan sRGB) ke tekstur 8 bit biasa, jadi tidak perlu tekstur 16 bit yang berat.
+    const frame = this.frame = new THREE.WebGLRenderTarget(4, 4, { colorSpace: THREE.SRGBColorSpace, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false }); frame.isXRRenderTarget = true; r.info.autoReset = false;
+    const c = (R, G, B, a) => [R / 255, G / 255, B / 255, a]; this.screen = new Screen({ all: T.rain ? c(44, 58, 84, 0.2) : T.season === 'barat' ? c(70, 110, 90, 0.05) : c(255, 196, 96, 0.07), top: T.fog ? c(232, 232, 226, 0.55) : c(226, 226, 210, 0.13), fade: T.fog ? [0.24, 1] : [0, 0.4] });
+    this.screen.material.uniforms.gambar.value = frame.texture; this.pen = new Pen(r); this.top = new THREE.Scene(); this.top.add(this.screen, this.pen.mesh); this.flat = new THREE.Camera();
+    this.clock = new GpuClock(r.getContext()); this.spent = []; this.clock.got = ms => this.spent.push(ms); this.sharp = 1; this.near = NEAR; this.pacer = new Pacer(n => bridge.sim.set_lod(14, 55, this.near, n)); this.heavy = 0; this.lastEffect = -1; this.townKey = ''; this.oil = 0;
   }
-  resize(W, H, dpr) { this.W = W; this.H = H; this.renderer.setPixelRatio(Math.min(1.25, dpr) * this.sharp); this.renderer.setSize(W, H, false); this.camera.aspect = W / H; this.camera.updateProjectionMatrix(); }
+  resize(W, H, dpr) { this.W = W; this.H = H; const k = this.scale = Math.min(1.25, dpr); this.renderer.setPixelRatio(k); this.renderer.setSize(W, H, false); this.frame.setSize(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))); this.screen.material.uniforms.layar.value.set(W, H); this.focus(this.sharp); this.camera.aspect = W / H; this.camera.updateProjectionMatrix(); }
+  // Ketajaman gambar 3D: hanya sebagian tekstur yang diisi, jadi mengubahnya tidak membuat tekstur baru. Jatah prajurit paling rinci ikut
+  // turun: yang terdekat tetap rinci, sisanya memakai LOD1, yang juga berwajah.
+  focus(k) {
+    const f = this.frame, w = Math.max(1, Math.round(f.width * k)), h = Math.max(1, Math.round(f.height * k)), U = this.screen.material.uniforms; this.sharp = k; this.size = [w, h];
+    const near = Math.round(NEAR_MIN + (NEAR - NEAR_MIN) * Math.max(0, k - SOFT) / (1 - SOFT)); if (near !== this.near) { this.near = near; this.pacer.apply(this.pacer.quota); }
+    f.viewport.set(0, 0, w, h); f.scissor.set(0, 0, w, h); f.scissorTest = true; U.bagian.value.set(w / f.width, h / f.height, 1 / f.width, 1 / f.height); U.tajam.value = k < 0.97 ? 0.10 + 0.35 * (1 - k) : 0;
+  }
   // Model dan teksturnya dipakai lagi oleh laga berikutnya; dispose() hanya melepas salinannya di kartu grafis.
   dispose() {
-    this.bridge.dispose(); this.land.dispose(); const seen = new Set(), drop = o => { if (o?.dispose && !seen.has(o)) { seen.add(o); o.dispose(); } };
+    this.bridge.dispose(); this.land.dispose(); this.things.woods?.dispose(); this.frame.dispose(); this.pen.dispose(); this.screen.geometry.dispose(); this.screen.material.dispose(); const seen = new Set(), drop = o => { if (o?.dispose && !seen.has(o)) { seen.add(o); o.dispose(); } };
     this.world.traverse(o => { drop(o.geometry); for (const m of [o.material, o.customDepthMaterial].flat()) { if (!m) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) if (v?.isTexture) drop(v); drop(m); } });
     for (const k of this.v.kit.kinds) for (const v of [...Object.values(k.skin), ...[k.motion, k.face].flatMap(x => x?.isTexture ? [x] : Object.values(x || {}))]) if (v?.isTexture) drop(v);
     drop(grain); drop(blotch); drop(this.v.kit.pieces.face); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
-  stepped() { this.bridge.step(false); }
+  stepped() { this.bridge.take(false); }
 
   // ---------- kejadian ----------
   sparks() {} muzzle() {} // digambar dari kejadian Rust, tepat di senjatanya
@@ -85,8 +100,13 @@ export class Scene3D extends Scene {
     const on = S.siege?.on; if (on?.length && sdt > 0) { // api: beberapa sel per frame, bergiliran
       const n = Math.min(on.length, Math.ceil(on.length * sdt * 5)); for (let i = 0; i < n; i++) { const c = on[(this.oil = (this.oil + 1) % on.length)]; if (c.heat <= 0) continue; const x = mx(c.x) + rand(-1.4, 1.4), z = mz(c.y) + rand(-1.4, 1.4), y = this.height(x, z); P.add1(FIRE, x, y + rand(0.4, 3), z, { r: rand(0.8, 1.4), to: 0.4, life: rand(0.5, 1), a: 0.85 }); if (Math.random() < 0.35) P.add1(SOOT, x, y + 4, z, { r: 1.2, to: rand(4, 7), life: rand(4, 7), a: 0.5, v: [0, 2.4, 0] }); }
     }
-    if ((this.fadeT -= dt) < 0) { this.fadeT = 0.25; this.fade(); this.things.plant(this.camera.position); this.syncTown(); }
+    this.chores();
     this.land.time.value += dt; this.sdt = sdt;
+  }
+  // Pohon tembus pandang, daftar pohon jauh dan dekat, dan keadaan kota: satu putaran dibagi ke 15 frame, supaya tidak ada frame yang berat.
+  chores() {
+    const k = this.chore = ((this.chore ?? -1) + 1) % 15, part = Math.ceil(this.statics.length / 13);
+    if (k < 13) this.fade(k * part, (k + 1) * part); else if (k === 13) this.things.plant(this.camera.position); else this.syncTown();
   }
   effect(e) {
     const P = this.puffs, x = mx(e.x), z = mz(e.y), y = this.height(x, z);
@@ -101,7 +121,7 @@ export class Scene3D extends Scene {
 
   // ---------- satu frame ----------
   render() {
-    const v = this.v, S = this.sim, al = v.al, ctx = v.ctx, cam = this.camera, t = performance.now();
+    const v = this.v, S = this.sim, al = v.al, ctx = this.pen, cam = this.camera, r = this.renderer, t = performance.now(); r.info.reset();
     for (const u of S.units) { u.rx = u.px + (u.x - u.px) * al; u.ry = u.py + (u.y - u.py) * al; let d = (u.a - u.pa) % 6.28318; if (d > Math.PI) d -= 6.28318; if (d < -Math.PI) d += 6.28318; u.ra = u.pa + d * al; }
     v.placeCamera(cam, this.calm ? 0 : v.shake); this.light(); this.quality(t);
     const F = v.focus; this.things.seen.value.set(F.x, F.y + 1, F.z, 0.32 * Math.max(0, Math.min(1, (100 - v.dist()) / 30))); // atap di depan titik yang dilihat jadi tembus pandang
@@ -109,12 +129,14 @@ export class Scene3D extends Scene {
     const moved = this.bridge.frame(al, this.pv.elements, cam.position); this.crowd.update(moved); this.shots.update(moved);
     this.gore.update(this.bridge.events, this.sdt); for (const e of this.gore.heard) if (e.kind >= SHOT) this.react(e); this.trails();
     this.things.carry(S.units); this.towerShots(); this.puffs.tick(this.sdt, this.world.fog);
-    this.renderer.render(this.world, cam); this.stats = this.renderer.info.render;
+    this.clock.begin(); this.things.woods?.shoot(r, cam, [this.dome, this.sun]); r.setRenderTarget(this.frame); r.render(this.world, cam); r.setRenderTarget(null); this.stats = r.info.render;
     // lapisan atas
-    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.clearRect(0, 0, v.W * v.dpr, v.H * v.dpr); this.sc = v.scaleAt() * v.dpr;
+    ctx.begin(v.W * v.dpr, v.H * v.dpr, this.scale / v.dpr); this.sc = v.scaleAt() * v.dpr;
     this.groundMarks(ctx); this.weather(ctx); ctx.setTransform(1, 0, 0, 1, 0, 0); if (S.siege) this.points(ctx);
     const list = S.units.filter(u => u.state !== 'gone').map(u => [this.depth(u.rx, u.ry), u]).sort((a, b) => b[0] - a[0]); for (const [d, u] of list) if (d > 0) this.banner(ctx, u);
+    ctx.end(); r.render(this.top, this.flat); this.clock.end();
   }
+  tint() {} // dikerjakan Screen
   // Bayangan dan kabut menyesuaikan jarak pandang.
   light() {
     const v = this.v, d = v.dist(), half = Math.min(120, Math.max(16, d * 0.62)), sun = this.sun, step = half * 2 / 1536, f = v.focus;
@@ -122,10 +144,13 @@ export class Scene3D extends Scene {
     const ahead = this.span * 0.45, x = f.x - Math.sin(v.yaw) * ahead, z = f.z - Math.cos(v.yaw) * ahead; sun.target.position.set(Math.round(x / step) * step, f.y, Math.round(z / step) * step); sun.position.copy(sun.target.position).add(this.sunAt);
     this.world.fog.near = this.haze[0] + d * 0.6; this.world.fog.far = this.haze[1] + d * 1.6; this.land.grass.update(f, d, this.land.time.value, this.T.rain || this.T.fog ? 0.75 : 1.15, this.world.fog);
   }
-  // Komputer yang kewalahan: kurangi prajurit rinci dulu, lalu ketajaman gambar.
+  // Komputer yang kewalahan: pacer mengurangi prajurit rinci bila frame terlambat, dan ketajaman mengikuti waktu kartu grafis. Satu frame
+  // 60 FPS = 16,7 ms, tetapi kartu itu juga harus menggambar panel dan jendela lain, jadi sasarannya BUSY.
   quality(t) {
-    const gap = t - (this.lastT || t); this.lastT = t; this.pacer.tick(t); if (gap > 250) return;
-    this.heavy = this.heavy * 0.98 + (gap > 21 ? 0.02 : 0); if (this.heavy > 0.5 && this.pacer.quota <= 170 && this.sharp > 0.6) { this.sharp = Math.max(0.6, this.sharp - 0.12); this.heavy = 0; this.resize(this.W, this.H, this.v.dpr); }
+    const gap = t - (this.lastT || t), L = this.spent; this.lastT = t; this.pacer.tick(t); if (gap > 250) { L.length = 0; return; }
+    if (!this.clock.works) { this.heavy = this.heavy * 0.98 + (gap > 21 ? 0.02 : 0); if (this.heavy > 0.4 && this.sharp > SOFT) { this.heavy = 0; this.focus(Math.max(SOFT, this.sharp - 0.08)); } return; }
+    if (L.length < 5) return; const ms = L.splice(0).sort((a, b) => a - b)[2];
+    if (ms > BUSY && this.sharp > SOFT) this.focus(Math.max(SOFT, this.sharp * Math.max(0.88, 1 - 0.7 * (ms - BUSY * 0.92) / ms))); else if (ms < BUSY * 0.72 && this.sharp < 1) this.focus(Math.min(1, this.sharp + 0.03));
   }
   // Asap di belakang roket yang sedang terbang.
   trails() { const n = this.bridge.shotCount[ROCKET], a = this.bridge.shotMatrix[ROCKET]; if (!n || !(this.sdt > 0)) return; for (let i = 0; i < Math.min(n, 60); i++) if (Math.random() < 0.3) { const o = i * 16; this.puffs.add1(SMOKE, a[o + 12] - a[o + 8] * 1.4, a[o + 13] - a[o + 9] * 1.4, a[o + 14] - a[o + 10] * 1.4, { r: 0.14, to: 0.8, life: 1.5, a: 0.5 }); } }

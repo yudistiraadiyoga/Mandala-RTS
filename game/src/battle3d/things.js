@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { Stock, tint } from '../campaign3d/pieces.js';
 import { makeRng } from '../core/util.js';
 import { grain } from '../render3d/surface.js';
+import { Woods } from './woods.js';
 import { UNIT, WALL_HIGH, mx, mz, yawOf } from '../render3d/field.js';
 
 const CHAR = 128, SEE = 256; // bendera `face` di Stock.put
 const LEAF = { leaf: ['#5d7a32', '#6f8a3a', '#4f6b2c'], palm: ['#6f9238', '#7fa044', '#86a24c'], pine: ['#38512f', '#446036', '#30472c'], bush: ['#6b7d3c', '#7b8646', '#59702f'] };
-const TREE = { leaf: ['pohon_rimbun', 8.2], palm: ['pohon_1', 8.6], pine: ['pohon_cemara', 9.6], bush: ['semak', 1.7] }, FAR = 80, SHEER = new Set(['pohon_rimbun', 'pohon_cemara']); // SHEER punya bentuk jarang untuk pohon yang sedang tembus pandang
+const TREE = { leaf: ['pohon_rimbun', 8.2], palm: ['pohon_1', 8.6], pine: ['pohon_cemara', 9.6], bush: ['semak', 1.7] }, FAR = 70, SHEER = new Set(['pohon_rimbun', 'pohon_cemara']); // SHEER punya bentuk jarang untuk pohon yang sedang tembus pandang. Lebih jauh dari FAR, pohon digambar Woods
+const SHADE = { leaf: 'bayang_rimbun', pine: 'bayang_cemara', palm: 'pohon_1_jauh' };
 
 // Bentuk kecil yang tidak ada di peta.glb. Lapis 0 (`rupa.a` = 40) = warna biasa.
 function boxes(list) {
@@ -26,12 +28,12 @@ function boulder() {
 }
 // Pohon laga: batang, inti tajuk yang padat dan gelap, lalu lembar-lembar daun kecil yang tepinya dibentuk shader (uv 1..2). Arah cahayanya
 // mengikuti tajuk, bukan lembarnya. Inti digambar lebih dulu: ia menutup lembar di sisi belakang, sehingga hutan lebat tetap ringan.
-function tree(seed, { cards, size, trunk, place, core = [] }) {
+function tree(seed, { cards, size, trunk, place, core = [], rough }) {
   const rng = makeRng(seed), pos = [], nor = [], uv = [], col = [], idx = [], bark = tint('#6b4f35');
   const ring = (y, r, x) => Array.from({ length: 6 }, (_, i) => [x + Math.cos(i * 1.0472) * r, y, Math.sin(i * 1.0472) * r]);
   if (trunk) { const rows = [ring(0, trunk.r * 1.5, 0), ring(trunk.h * 0.3, trunk.r, 0), ring(trunk.h, trunk.r * 0.45, trunk.lean || 0)]; for (const row of rows) row.forEach(([x, y, z], i) => { pos.push(x, y, z); nor.push(Math.cos(i * 1.0472), 0.1, Math.sin(i * 1.0472)); uv.push(0, 0); col.push(bark.r * 255, bark.g * 255, bark.b * 255, 40); }); for (let j = 0; j < 2; j++) for (let i = 0; i < 6; i++) { const a = j * 6 + i, b = j * 6 + (i + 1) % 6; idx.push(a, a + 6, b, b, a + 6, b + 6); } }
   for (const [x, y, z, r, tall = 0] of core) { // bola, atau kerucut bila `tall` diisi
-    const shape = tall ? new THREE.ConeGeometry(r, tall, 7, 3) : new THREE.IcosahedronGeometry(r, 1), P = shape.attributes.position, k = pos.length / 3;
+    const shape = tall ? new THREE.ConeGeometry(r, tall, 7, 3) : new THREE.IcosahedronGeometry(r, rough ? 0 : 1), P = shape.attributes.position, k = pos.length / 3;
     for (let i = 0; i < P.count; i++) { const n = new THREE.Vector3(P.getX(i), P.getY(i) * (tall ? 0.3 : 1), P.getZ(i)).normalize(), g = 128 + 52 * n.y; pos.push(P.getX(i) + x, P.getY(i) + y, P.getZ(i) + z); nor.push(n.x, n.y, n.z); uv.push(-1, 0); col.push(g, g, g, 72); if (!shape.index) idx.push(k + i); }
     if (shape.index) for (const i of shape.index.array) idx.push(k + i);
   }
@@ -54,7 +56,7 @@ const extra = () => ({
   pendobrak: boxes([[0, 1.0, 0.5, 0.42, 0.42, 6.2, '#6b4526'], [0, 1.0, 3.7, 0.5, 0.5, 0.35, '#5c5d60'], [-1.0, 0.55, 0, 0.16, 0.2, 4.4, DARK], [1.0, 0.55, 0, 0.16, 0.2, 4.4, DARK], ...[-1, 1].flatMap(x => [-1.8, 1.8].flatMap(z => [[x, 1.4, z, 0.14, 1.9, 0.14, WOOD], [x * 1.12, 0.42, z, 0.12, 0.84, 0.84, '#5d4023']])), [-0.62, 2.55, 0, 1.5, 0.08, 4.9, '#6a5238', 0, 0.55], [0.62, 2.55, 0, 1.5, 0.08, 4.9, '#6a5238', 0, -0.55]]),
   batu: boulder(),
   pohon_rimbun: tree(3, { ...BROAD, cards: 72, core: CROWN.map(([x, y, z, r]) => [x, y, z, r * 0.8]) }), pohon_rimbun_tipis: tree(3, { ...BROAD, cards: 26 }),
-  pohon_rimbun_jauh: tree(3, { ...BROAD, size: 0.15, cards: 42, core: CROWN.map(([x, y, z, r]) => [x, y, z, r * 0.82]) }), pohon_cemara_jauh: tree(4, { ...PINE, size: 0.125, cards: 46, core: [[0, 0.56, 0, 0.19, 0.84]] }), // lebih jauh dari FAR
+  bayang_rimbun: tree(3, { ...BROAD, cards: 0, core: CROWN.map(([x, y, z, r]) => [x, y, z, r * 1.04]), rough: true }), bayang_cemara: tree(4, { ...PINE, cards: 0, core: [[0, 0.56, 0, 0.23, 0.9]] }), // hanya untuk bayangan pohon jauh
   pohon_cemara: tree(4, { ...PINE, cards: 84, core: [[0, 0.56, 0, 0.19, 0.84]] }), pohon_cemara_tipis: tree(4, { ...PINE, cards: 34 }),
   semak: tree(5, { cards: 34, size: 0.3, place: crown([[0, 0.3, 0, 0.42], [0.35, 0.22, 0.1, 0.3], [-0.3, 0.2, -0.14, 0.32]]) }),
 });
@@ -68,15 +70,20 @@ export class Things extends THREE.Group {
     this.trees = new Stock(pieces, U(2), { trees: true }); this.town = new Stock(pieces, U(1)); this.mobile = new Stock(pieces, U(1)); this.add(this.trees, this.town, this.mobile); this.matrixAutoUpdate = false;
     for (const s of [this.trees, this.town, this.mobile]) s.mat.shadowSide = THREE.FrontSide;
     this.land = statics.filter(s => /^(tree|rock)\|/.test(s.key)); this.key = '';
+    const kinds = [...new Set(this.land.map(s => s.key.split('|')).filter(k => SHADE[k[1]]).map(k => k[1]))].flatMap(a => LEAF[a].map((hex, hue) => ({ shape: TREE[a][0], hue, color: tint(hex) })));
+    if (kinds.length) { this.woods = new Woods(pieces, kinds, U(2), this.seen, this.land.length); this.shade = new Stock(pieces, U(2), { trees: true }); this.shade.mat.shadowSide = THREE.FrontSide; this.add(this.woods, this.shade); }
   }
   // Pohon dan batu; dipasang ulang saat ada yang berganti tembus pandang atau kamera berpindah. Urut dari yang terdekat, supaya yang di belakang tertutup lebih dulu.
   plant(eye) {
-    const far = s => (mx(s.x) - eye.x) ** 2 + (mz(s.y) - eye.z) ** 2, key = `${Math.round(eye.x / 6)} ${Math.round(eye.z / 6)} ` + this.land.map(s => s.to < 0.9 ? 1 : 0).join(''); if (key === this.key) return; this.key = key; const S = this.trees; S.begin();
+    const far = s => (mx(s.x) - eye.x) ** 2 + (mz(s.y) - eye.z) ** 2, key = `${Math.round(eye.x / 6)} ${Math.round(eye.z / 6)} ` + this.land.map(s => s.to < 0.9 ? 1 : 0).join(''); if (key === this.key) return; this.key = key; const S = this.trees, W = this.woods, B = this.shade; S.begin(); W?.begin(); B?.begin();
     for (const s of [...this.land].sort((a, b) => far(a) - far(b))) {
       const x = mx(s.x), z = mz(s.y), [kind, a, v] = s.key.split('|'), seed = Math.abs(Math.sin(s.x * 12.9 + s.y * 78.2) * 43758.5) % 1, turn = seed * 6.283;
       if (kind === 'rock') { const r = +a / UNIT; S.put('batu', x, this.height(x, z) - r * 0.12, z, turn, r, tint('#8a8377'), 0, r * (0.7 + seed * 0.4)); continue; }
-      const [shape, tall] = TREE[a], k = tall * (0.78 + 0.44 * seed), leaf = tint(LEAF[a][+v % 3]); const see = s.to < 0.9; S.put(SHEER.has(shape) ? shape + (see ? '_tipis' : far(s) + eye.y * eye.y > FAR * FAR ? '_jauh' : '') : shape, x, this.height(x, z) - 0.1, z, turn, k, leaf, see ? SEE : 0, k * (a === 'bush' ? 0.8 : 1));
+      const [shape, tall] = TREE[a], k = tall * (0.78 + 0.44 * seed), hue = +v % 3, leaf = tint(LEAF[a][hue]), see = s.to < 0.9, y = this.height(x, z) - 0.1;
+      if (SHADE[a] && far(s) + eye.y * eye.y > FAR * FAR) { W.put(shape, hue, x, y, z, turn, k, see ? 0.375 : 1); B.put(SHADE[a], x, y, z, turn, k, leaf); continue; }
+      S.put(SHEER.has(shape) && see ? shape + '_tipis' : shape, x, y, z, turn, k, leaf, see ? SEE : 0, k * (a === 'bush' ? 0.8 : 1));
     }
+    if (W) { W.end(); B.end(); for (const n in B.sets) { const m = B.sets[n], all = m.count; m.onBeforeShadow = () => { m.count = all; }; m.onBeforeRender = () => { m.count = 0; }; } } // B hanya tampak di peta bayangan
     S.end();
   }
   // Kota. Dipanggil saat ada bagian yang rusak, rumah yang terbakar, atau tangga yang terpasang.

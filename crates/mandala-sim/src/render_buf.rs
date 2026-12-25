@@ -140,10 +140,12 @@ impl RenderBuf {
         let limit = |max_dist: f32, max_count: usize| {
             let mut total = 0;
             for (k, c) in hist[..BUCKETS].iter().enumerate() {
-                total += c;
-                if total > max_count {
-                    return (k as f32 * width).min(max_dist);
+                if total + c > max_count {
+                    // Batasnya di dalam kelompok ini, sebanding dengan sisa jatah. Tanpa ini jatah kecil hampir tak terpakai.
+                    let part = (max_count - total) as f32 / *c as f32;
+                    return ((k as f32 + part) * width).min(max_dist);
                 }
+                total += c;
             }
             max_dist
         };
@@ -165,15 +167,20 @@ impl RenderBuf {
         }
 
         self.count.fill(0);
+        let mut left = [lim.max_near, lim.max_near + lim.max_mid]; // jatah tetap batas keras; sudah urut dari yang terdekat
         for k in 0..visible {
             let i = self.order[k] as usize;
-            let lod = if self.dist[i] < near {
+            let lod = if self.dist[i] < near && left[0].min(left[1]) > 0 {
+                left[0] -= 1;
                 0
-            } else if self.dist[i] < mid {
+            } else if self.dist[i] < mid && left[1] > 0 {
                 1
             } else {
                 2
             };
+            if lod < 2 {
+                left[1] -= 1;
+            }
             let group = cast.kind(i) * LODS + lod;
             let at = self.first[group] + self.count[group] as usize;
             self.count[group] += 1;

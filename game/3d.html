@@ -19,6 +19,7 @@
 </head>
 <body>
 <pre id="hud"></pre>
+<script>window.galatSkrip = []; for (const e of ["error", "unhandledrejection"]) window.addEventListener(e, x => galatSkrip.push(String(x.message || x.reason)));</script>
 <script type="module">const q = new URLSearchParams(location.search); import(q.has("potret") ? "./src/render3d/devpotret.js" : q.has("peta") ? "./src/campaign3d/devpeta.js" : q.has("laga") ? "./src/battle3d/devlaga.js" : "./src/render3d/main.js");</script>
 </body>
 </html>

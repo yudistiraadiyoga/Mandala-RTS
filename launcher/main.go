@@ -242,6 +242,7 @@ func openWindow(url string, done chan struct{}) bool {
 		"--disable-features=Translate,msEdgeTranslate,EdgeCollections,msEdgeShopping,msHubApps",
 		"--window-size=1600,900",
 		"--start-maximized",
+		"--force_high_performance_gpu", // laptops with two GPUs: without it the browser picks the weaker one
 	}
 	for _, exe := range browserCandidates() {
 		if _, err := os.Stat(exe); err != nil {

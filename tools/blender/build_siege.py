@@ -42,7 +42,8 @@ def bayangan(m, sinar, tetangga):
     for k in range(3):
         np.add.at(pusat, m['faces'][:, k], pos[m['faces']].mean(1))
         np.add.at(banyak, m['faces'][:, k], 1)
-    awal = pos + (pusat / np.maximum(banyak, 1)[:, None] - pos) * .22 + n * .02
+    awal = (pusat / np.maximum(banyak, 1)[:, None] - pos) * .22
+    awal = pos + awal + n * (.02 - np.minimum((awal * n).sum(1, keepdims=True), 0))  # di kubah, tarikan itu tidak boleh masuk ke balik kulitnya
     sisi = np.where(np.abs(n[:, :1]) < .8, np.array([[1., 0, 0]]), np.array([[0, 1., 0]]))
     t = np.cross(sisi, n)
     t /= np.linalg.norm(t, axis=1, keepdims=True) + 1e-9

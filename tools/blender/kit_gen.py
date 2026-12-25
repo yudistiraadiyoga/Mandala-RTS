@@ -194,8 +194,8 @@ def body(name, lod):
                 rx, rz, _ = hias.luar(dalam, min(v[1], .99), -.020 - .030 * float(smooth((v[1] - S['hem']) / .12)))
                 v[[0, 2]] /= max(1., np.hypot(v[0] / rx, v[2] / rz))
         shoe(m, k, lod, S['alas'])
-    if S['kaki'] in ('polos', 'chong'):
-        legs_skin(m, lod, by(lod, 10, 6, 3), .5 if S['kaki'] == 'polos' else .95)
+    if S['kaki'] in ('polos', 'chong') or S['alas'] == 'polos' and lod < 2:  # yang bercelana panjang hanya mata kakinya
+        legs_skin(m, lod, by(lod, 10, 6, 3), {'polos': .5, 'chong': .95}.get(S['kaki'], 1.7))
     if S.get('kyahan') and lod < 2:  # pembalut betis dari kain hitam
         for k in 'LR':
             prof = [(1.12, .052, .060), (1.16, .057, .067), (1.35, .055, .068), (1.65, .045, .053), (1.90, .038, .045), (1.94, .035, .041)]
@@ -1038,12 +1038,16 @@ def bake_man(m, parts, pose, at, body, arm):
         m.parts.append(q)
 
 
-def riders(culture, lod, face):
-    """Pawang di tengkuk dan penombak di atas pelana gajah."""
+def riders(culture, lod, face, panglima=False):
+    """Pawang di tengkuk dan penombak, atau panglima, di atas pelana gajah."""
     m = Mesh()
     sit = dict(foot_L=(.42, .62, .16), foot_R=(-.42, .62, .16), leg_front=(0, .45, 1), splay=.4, hips=(0, 0, 0), chest_pitch=.06, hold_R=0, edge=(0, 0, 1), elbow_R=(-.8, -.4, -.3))
     crew = [('tenggara_1' if culture != 'india' else 'india_1', 'topi_tembaga' if culture != 'india' else 'serban_faksi', None, dict(sit, grip=(-.26, 1.24, .30), shaft=(.1, .5, 1), fist_L=(.16, 1.08, .34)), (0, 1.46, .72), 'm1', 'm1_arm'),
             ({'tenggara': 'tenggara_2', 'india': 'india_2', 'nusantara': 'nusantara_2'}[culture], {'tenggara': 'caping', 'india': 'khud', 'nusantara': 'jamang'}[culture], 'tombakpanjang', dict(foot_L=(.16, .085, .10), foot_R=(-.16, .085, -.10), hips=(0, -.06, 0), chest_pitch=.04, grip=(-.34, 1.22, .16), shaft=(-.12, .62, .78), edge=(0, 0, 1), hold_R=0, fist_L=(.30, .98, .26), elbow_L=(.8, -.3, -.3)), (0, 2.60, -.30), 'm2', 'm2_arm')]
+    if panglima:
+        crew[1] = (f'{culture}_{3 if lod < 2 else 2}', {'tenggara': 'chada', 'india': 'serban_raja'}[culture], *crew[1][2:])
+        if lod == 2 and culture == 'tenggara':  # hemat segitiga di jarak jauh
+            crew[0] = (crew[0][0], 'jamang', *crew[0][2:])
     for bodyname, hat, arms, pose, at, b, arm in crew:
         k = Mesh()
         ag.neck_and_head(k, max(lod, 1), face)  # dari jarak gajah, kepala LOD1 sudah cukup rinci

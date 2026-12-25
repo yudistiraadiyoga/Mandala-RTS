@@ -24,6 +24,7 @@ from textures import PLAIN
 
 REGIONS = tuple(fg.REGIONS)  # urutan ini = nomor kawasan di game/src/data/look3d.js
 RIDERS = ('nusantara', 'tenggara', 'india')  # gaya awak gajah
+PANGLIMA = {'rajatenggara': 'tenggara', 'rajaindia': 'india'}  # panglima di atas gajah, pengganti penombak
 B = {b: i for i, b in enumerate(poses.BONES)}
 
 # ---------- bayangan lekuk (ambient occlusion) ----------
@@ -146,14 +147,15 @@ def soldiers(out):
             put('pelana', n, lod, bake(m, [horse], .25, .5) if soft else m)
         ele = kit.elephant_mesh(lod).merged()
         put('hewan', 'gajah', lod, bake(ele, (), .9) if soft else ele)
-        for n in RIDERS:
-            for a in (0, 1):
+        for n in (*RIDERS, *PANGLIMA):
+            raja, n = n, PANGLIMA.get(n, n)
+            for a in (0, 1) if raja == n else ():
                 m = kit.howdah(n, lod, a).merged()
                 put('pelana', f'gajah{a}{n}', lod, bake(m, [ele], .5, .5) if soft else m)
             face = mean_face({'nusantara': 'nusantara', 'tenggara': 'tenggara', 'india': 'asia_selatan'}[n])
-            m = kit.riders(n, lod, face).merged()
+            m = kit.riders(n, lod, face, raja != n).merged()
             second = np.array([w[0][0].startswith('m2') for w in m['bones']], np.uint8) * 5  # wajah pawang dan penombak berbeda
-            put('awak', n, lod, bake(m, (), .25) if soft else m, second)
+            put('awak', raja, lod, bake(m, (), .25) if soft else m, second)
         for n in kit.MACHINES:
             m = kit.machine(n, lod).merged()
             put('mesin', n, lod, bake(m, (), .5) if soft else m)

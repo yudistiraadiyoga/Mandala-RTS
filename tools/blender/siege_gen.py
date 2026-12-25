@@ -7,18 +7,19 @@ sama dengan WALL_HIGH di game/src/render3d/field.js. `lapis` = nomor bahan di te
 import numpy as np
 
 from meshkit import Mesh, rot, smooth
-from textures import BALOK, BATA, BATU, BESI, GENTING, IJUK, KAIN, KALI, LATERIT, PAPAN, PLESTER, POLOS, PUING, UKIR
+from textures import BALOK, BATA, BATU, BESI, GENTING, KAIN, KALI, LATERIT, PAPAN, PLESTER, POLOS, PUING, UKIR
 
 JAGA, TEBAL, BAWAH = 5.2, 2.7, -.8
 GELAP, KAYU, KAYU_TUA, JATI, BESI_TUA = (.10, .08, .07), (.52, .36, .22), (.33, .22, .14), (.60, .36, .20), (.36, .36, .38)
 EMAS, KAPUR, GADING, MERAH = (.86, .64, .24), (.93, .90, .83), (.86, .80, .68), (.62, .17, .11)
+LUMPUR, PAPAN_JEPANG = (.68, .56, .40), (.40, .31, .22)  # benteng Jepang sebelum 1576: anyaman berlapis lumpur, papan, dan sirap; plester putih dan genting datang kemudian
 # lapis dan warna: kaki tembok, badan tembok, atap
 GAYA = {
-    'nusantara': dict(kaki=(BATA, (.66, .35, .24)), badan=(BATA, (.78, .40, .27)), atap=(IJUK, (.34, .27, .22))),
-    'tenggara': dict(kaki=(LATERIT, (.56, .36, .25)), badan=(LATERIT, (.72, .47, .31)), atap=(GENTING, (.86, .42, .20))),
+    'nusantara': dict(kaki=(BATA, (.66, .35, .24)), badan=(BATA, (.78, .40, .27)), atap=(PAPAN, (.44, .33, .24))),
+    'tenggara': dict(kaki=(LATERIT, (.56, .36, .25)), badan=(BATA, (.72, .44, .31)), atap=(GENTING, (.86, .42, .20))),
     'tiongkok': dict(kaki=(BATU, (.62, .61, .58)), badan=(BATA, (.58, .58, .57)), atap=(GENTING, (.44, .48, .47))),
     'korea': dict(kaki=(BATU, (.74, .71, .65)), badan=(BATU, (.90, .86, .78)), atap=(GENTING, (.36, .39, .41))),
-    'jepang': dict(kaki=(KALI, (.60, .59, .57)), badan=(KALI, (.74, .72, .68)), atap=(GENTING, (.42, .46, .51))),
+    'jepang': dict(kaki=(KALI, (.60, .59, .57)), badan=(KALI, (.74, .72, .68)), atap=(PAPAN, (.46, .39, .32))),
     'india': dict(kaki=(BATU, (.62, .37, .28)), badan=(BATU, (.84, .50, .36)), atap=(PLESTER, (.88, .80, .70))),
     'persia': dict(kaki=(BATA, (.70, .56, .40)), badan=(BATA, (.86, .70, .50)), atap=(UKIR, (.80, 1., 1.))),
     'stepa': dict(kaki=(PAPAN, KAYU_TUA), badan=(PAPAN, KAYU), atap=(KAIN, GADING)),
@@ -276,7 +277,9 @@ def puncak_tembok(m, s, ada):
                 m.kotak((0, JAGA - .34, f + .06), (4, .20, .30), BATU, GAYA[s]['kaki'][1], buang='lr')
             if s == 'tiongkok':
                 m.kotak((0, JAGA, f - .30), (4, .62, .50), lap, c, buang='blr')
-            m.kotak((0, JAGA, .22 - f), (4, .75 if s != 'persia' else .9, .40), lap, c, buang='blr')  # pagar dalam
+            utuh = [q for q in np.arange(-1.5, 2) if min(ada(q - .5), ada(q), ada(q + .5)) > .98]  # pagar dalam; tidak menjembatani tembok yang gugur
+            for q, w in [(0, 4)] if len(utuh) == 4 else [(q, 1) for q in utuh]:
+                m.kotak((q, JAGA, .22 - f), (w, .75 if s != 'persia' else .9, .40), lap, c, buang='b' + ('l' if q - 1 in utuh or w == 4 or q == -1.5 else '') + ('r' if q + 1 in utuh or w == 4 or q == 1.5 else ''))
         if s == 'persia' and ada(0) > .98:  # penyangga setengah bundar
             a = np.linspace(-np.pi / 2, np.pi / 2, 4 if j else 7)
             y = np.array([BAWAH, .8, JAGA - .6, JAGA - .34])
@@ -291,8 +294,8 @@ def puncak_tembok(m, s, ada):
                 continue
             z = f - .55
             m.kotak((x, 3.3, z), (w, .62, .42), PAPAN, (.17, .15, .14), buang='balr')
-            m.kotak((x, 3.92, z), (w, atas - 3.92, .36), PLESTER, KAPUR, buang='ba')
-            m.pelana((x, atas - .02, z), w + (0 if w > 3 else .1), 1.15, .42, *GAYA[s]['atap'], (PLESTER, KAPUR))
+            m.kotak((x, 3.92, z), (w, atas - 3.92, .36), PLESTER, LUMPUR, buang='ba')
+            m.pelana((x, atas - .02, z), w + (0 if w > 3 else .1), 1.15, .42, *GAYA[s]['atap'], (PLESTER, LUMPUR))
             for q in np.arange(x - w / 2 + .5, x + w / 2, 1.0):
                 lubang(m, q, 4.12, z + .19, .22, .22 if int(round(q * 2)) % 4 else .36)
             if not j:
@@ -409,7 +412,7 @@ def runtuhan(s, jauh=False):
     if s in ('jepang', 'korea') and not jauh:
         for x in (-4.6, 3.9):
             i = len(m.parts)
-            m.pelana((0, 0, 0), 2.2, 1.1, .4, *GAYA[s]['atap'], (PLESTER, KAPUR))
+            m.pelana((0, 0, 0), 2.2, 1.1, .4, *GAYA[s]['atap'], (PLESTER, LUMPUR if s == 'jepang' else KAPUR))
             m.pindah(i, (x, .7, 1.7), rot('y', x) @ rot('x', .5))
     return m
 
@@ -466,15 +469,13 @@ def irimoya(m, y, w, d, h, s, lift=.3, dinding=None, naik=.16):
     lap, c = GAYA[s]['atap']
     nok, pz = w * .34, d * .20
     m.atap((0, y, 0), w, d, h * .52, lap, c, nok=nok, puncak=pz, lift=lift, cekung=.10)
-    m.pelana((0, y + h * .46, 0), nok * 2 + .35, pz * 2 + .5, h * .54, lap, c, dinding or (PLESTER, KAPUR), naik=naik)
+    m.pelana((0, y + h * .46, 0), nok * 2 + .35, pz * 2 + .5, h * .54, lap, c, dinding or (PLESTER, LUMPUR if s == 'jepang' else KAPUR), naik=naik)
     if m.jauh:
         return
     g = gelapkan(c, .66)
     m.kotak((0, y + h - .02, 0), (nok * 2 + .4, .26, .26), POLOS, g)
     for x in (-1, 1):
-        if s == 'jepang':  # onigawara: genting penutup ujung bubungan
-            m.prisma([[-.16, -.25], [.16, -.25], [.20, .15], [0, .52], [-.20, .15]], -.24, .24, POLOS, g, (x * (nok + .22), y + h + .05, 0), alas=True)
-        else:
+        if s != 'jepang':
             m.prisma([[-.24, 0], [.24, 0], [.30, .42], [.10, .78], [-.12, .60], [-.28, .40]], -.10, .10, POLOS, g, (x * (nok + .12), y + h + .05, 0))
 
 
@@ -515,7 +516,7 @@ def menara(s, jauh=False):
         keliling(m, q, q, y, lap, c, kaki=G['kaki'])
         lantai(m, 2.85, 2.85, 3.3, PUING, c)
         for (a, b, y0, h), z in (((2.65, 2.65, 3.3, 2.6), 0), ((1.95, 1.95, 6.9, 2.0), 1)):
-            keliling(m, a, b, [y0, y0 + h * .48, y0 + h], PLESTER, KAPUR, kaki=(PAPAN, (.19, .17, .16)))
+            keliling(m, a, b, [y0, y0 + h * .48, y0 + h], *((PLESTER, LUMPUR) if z else (PAPAN, PAPAN_JEPANG)), kaki=(PAPAN, gelapkan(PAPAN_JEPANG, .7)))
             for k in range(4):
                 for x in ((-1.2, 1.2) if not z else (0,)):
                     jendela(m, x, y0 + h * .54, a + .02, .9 if not z else 1.3, .62, 4, k * np.pi / 2, (.62, .58, .52))
@@ -535,11 +536,8 @@ def menara(s, jauh=False):
         balai(m, 2.1, 2.1, 4.2, 2.9, 3, 3, JATI, .13, PAPAN)
         m.kotak((0, 4.2, 0), (4.4, .9, 4.4), PAPAN, KAYU)
         m.kotak((0, 6.85, 0), (4.6, .22, 4.6), PAPAN, KAYU_TUA, buang='', baring=True)
-        for w, y, h, n in ((6.4, 6.95, 1.25, 1.35), (4.4, 8.25, 1.15, .85), (2.7, 9.45, 1.5, .02)):  # atap tumpang
-            m.atap((0, y, 0), w, w, h, atap, ca, nok=n, puncak=n, lift=.10, cekung=.12)
-            if n > .1:
-                keliling(m, n * .92, n * .92, [y + h - .1, y + h + .35], PAPAN, KAYU)
-        m.putar([(.16, 0), (.20, .2), (.07, .35), (.10, .5), (0, .95)], 6, (0, 10.85, 0), POLOS, EMAS)
+        m.atap((0, 6.95, 0), 6.4, 6.4, 2.3, atap, ca, nok=.9, puncak=.02, lift=.10, cekung=.12)  # satu atap sirap; atap tumpang ijuk milik pelinggih (meru), bukan menara jaga
+        m.kotak((0, 9.2, 0), (2.0, .16, .22), PAPAN, KAYU_TUA)
     elif s == 'tenggara':
         keliling(m, [3.2, 3.05, 2.75], [3.2, 3.05, 2.75], [BAWAH, .8, 4.2], lap, c, kaki=G['kaki'])
         m.kotak((0, 4.1, 0), (6.0, .28, 6.0), LATERIT, gelapkan(c, .8), buang='')
@@ -549,12 +547,9 @@ def menara(s, jauh=False):
             m.pindah(i, R=rot('y', k * np.pi / 2))
         balai(m, 1.9, 1.9, 4.3, 3.1, 3, 3, (.62, .24, .14), .13)
         m.kotak((0, 7.3, 0), (4.2, .22, 4.2), PAPAN, JATI, buang='', baring=True)
-        for w, d, y, h in ((6.2, 5.6, 7.35, 2.2), (4.9, 4.4, 8.1, 2.3), (3.6, 3.2, 8.9, 2.4)):  # pelana bersusun
-            m.pelana((0, y, 0), w, d, h, atap, ca if w != 4.9 else (.40, .50, .30), (PAPAN, (.72, .50, .20)), naik=.30, cekung=.12)
+        m.pelana((0, 7.35, 0), 6.2, 5.6, 2.9, atap, ca, (PAPAN, (.66, .30, .18)), naik=.30, cekung=.12)  # atap bersusun, chofa, dan puncak emas hanya untuk kuil dan istana
         if not jauh:
-            for x in (-1, 1):  # chofa
-                m.tube([(x * 1.85, 11.5, 0), (x * 2.15, 12.0, 0), (x * 2.0, 12.6, 0)], [.10, .08, .015], 5, layer=POLOS, color=EMAS)
-        m.putar([(.55, 0), (.34, .3), (.30, .7), (.12, 1.1), (.10, 1.6), (0, 2.8)], 6, (0, 10.9, 0), POLOS, EMAS)
+            m.kotak((0, 10.2, 0), (6.3, .16, .24), PAPAN, KAYU_TUA)
     elif s == 'india':
         seg = 8 if jauh else 14
         m.putar([(3.55, BAWAH), (3.35, .8)], seg, (0, 0, 0), *G['kaki'])
@@ -748,7 +743,7 @@ def gerbang(s, jauh=False):
         m.kotak((0, 4.4, .5), (11.6, .75, .75), PAPAN, (.32, .24, .17), buang='', baring=True)
         m.kotak((0, 4.4, -1.6), (11.6, .6, .6), PAPAN, (.28, .20, .14), buang='', baring=True)
         m.kotak((0, 5.1, 0), (13.4, .26, 5.0), PAPAN, (.26, .20, .15), buang='', baring=True)
-        keliling(m, 6.2, 2.15, [5.36, 6.4, 7.9], PLESTER, KAPUR, kaki=(PAPAN, (.19, .17, .16)))
+        keliling(m, 6.2, 2.15, [5.36, 6.4, 7.9], PLESTER, LUMPUR, kaki=(PAPAN, PAPAN_JEPANG))
         for x in (-4.4, -1.5, 1.5, 4.4):
             for t in (0, np.pi):
                 jendela(m, x, 6.6, 2.17, 1.7, .8, 6, t, (.62, .58, .52))
@@ -784,12 +779,9 @@ def gerbang(s, jauh=False):
             m.pindah(i, R=rot('y', k * np.pi))
         balai(m, 4.6, 1.6, 6.0, 2.6, 5, 2, (.62, .24, .14), .16)
         m.kotak((0, 8.5, 0), (10, .26, 3.8), PAPAN, JATI, buang='', baring=True)
-        for w, d, y, h in ((13.0, 6.0, 8.55, 2.5), (10., 4.8, 9.4, 2.6), (7., 3.6, 10.3, 2.7)):
-            m.pelana((0, y, 0), w, d, h, atap, ca if w != 10. else (.40, .50, .30), (PAPAN, (.72, .50, .20)), naik=.45, cekung=.12)
-            if not jauh:
-                for x in (-1, 1):
-                    m.tube([(x * w * .52, y + h + .4, 0), (x * (w * .52 + .35), y + h + .9, 0), (x * (w * .52 + .2), y + h + 1.5, 0)], [.12, .09, .015], 5, layer=POLOS, color=EMAS)
-        m.putar([(.9, 0), (.95, .3), (.6, .5), (.55, 1.0), (.25, 1.5), (.2, 2.1), (0, 3.8)], 6 if jauh else 8, (0, 12.6, 0), POLOS, EMAS)
+        for w, d, y, h in ((13.0, 6.0, 8.55, 2.5), (9., 4.6, 9.5, 2.7)):
+            m.pelana((0, y, 0), w, d, h, atap, ca, (PAPAN, (.66, .30, .18)), naik=.45, cekung=.12)
+        m.putar([(.9, 0), (.95, .3), (.6, .5), (.55, 1.0), (.25, 1.5), (.2, 2.1), (0, 3.4)], 6 if jauh else 8, (0, 11.9, 0), POLOS, MERAH)  # puncak gerbang Ayutthaya bercat merah
     elif s == 'india':
         massa(m, s, 'lancip', 3.0, 3.1, 7.6, D, bingkai=(BATU, (.94, .82, .68)))
         m.kotak((0, 7.2, 0), (16, .28, D + .5), BATU, (.92, .78, .64), buang='lr')
@@ -849,7 +841,7 @@ def gerbang_runtuh(s, jauh=False):
         for i in range(6):
             x = -5 + i * 2
             m.tiang((x, .5, -1.5 + (i % 3)), (x + 1.8 * (-1) ** i, .8 + .25 * (i % 2), 1.4 - (i % 2)), .14, PAPAN, gelapkan(KAYU_TUA, .6 + .1 * (i % 4)), 5, tutup=True)
-        if G['atap'][0] in (GENTING, IJUK):
+        if G['atap'][0] in (GENTING, PAPAN) and s != 'stepa':
             for x, q in ((-4.4, .5), (4.7, -.9)):
                 i = len(m.parts)
                 m.pelana((0, 0, 0), 3., 2.4, .8, *G['atap'], (PAPAN, KAYU_TUA))

@@ -81,7 +81,9 @@ def legs_skin(m, lod, seg, top=.5):
     for k in 'LR':
         n0 = len(m.parts)
         prof = [(top, .066, .070), (.90, .052, .055), (1.0, .050, .054), (1.12, .046, .050), (1.32, .050, .062), (1.60, .040, .048), (1.88, .030, .034), (2.02, .034, .040)]
-        limb(m, k, ('leg', 'shin', 'foot'), prof if lod == 0 else by(lod, None, [prof[i] for i in (0, 2, 4, 6)], [prof[i] for i in (0, 6)]), seg)
+        if top > 1.5:  # hanya mata kaki, di bawah celana panjang
+            prof = [(top, .036, .042), (1.88, .032, .037), (2.02, .034, .040)]
+        limb(m, k, ('leg', 'shin', 'foot'), prof if lod == 0 or top > 1.5 else by(lod, None, [prof[i] for i in (0, 2, 4, 6)], [prof[i] for i in (0, 6)]), seg)
         skin(m, n0)
 
 

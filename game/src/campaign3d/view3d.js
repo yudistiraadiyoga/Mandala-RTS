@@ -6,6 +6,7 @@ import { drawEmblem, emblemOf, inkOn } from '../ui/heraldry.js';
 import { iconPath } from '../ui/icons.js';
 import { AGENTS } from '../data/agents.js';
 import { FACTIONS } from '../data/factions.js';
+import { FLEET } from '../data/naval.js';
 import { MAP } from '../data/map.js';
 import { ZOC, MOVE } from '../data/geo.js';
 import { PROV, PROV_IDS, WORLD_W, WORLD_H } from '../core/world.js';
@@ -194,7 +195,7 @@ export class MapView3D {
     if (d < 1100) this.lanes.draw(U, t, d, (x, y) => this.fogAt(x, y) > 150, this.frustum);
     // Cincin Zone of Control: musuh saat pasukan terpilih, dan milik sendiri di sekitar yang ditunjuk.
     if (sel && s.armies[sel.id] && sel.faction === me && d < 1100) for (const z of G.zones(s, me)) if (z.city ? s.known.prov[z.city] : G.armySeen(s, me, s.armies[z.army])) this.marks.ring(z.x, z.y, z.r, 0, RED, 2);
-    const h = this.hoverArmy; if (h && !this.dispOf(h).moving && !h.sea) this.marks.ring(h.x, h.y, ZOC.army, 0, linear(FACTIONS[h.faction].color), 2); if (this.hoverCity) this.marks.ring(PROV[this.hoverCity].ax, PROV[this.hoverCity].ay, ZOC.city, 0, linear(FACTIONS[s.provinces[this.hoverCity].owner]?.color || '#888888'), 2);
+    const h = this.hoverArmy; if (h && !this.dispOf(h).moving) this.marks.ring(h.x, h.y, h.sea ? FLEET.zoc : ZOC.army, 0, linear(FACTIONS[h.faction].color), 2); if (this.hoverCity) this.marks.ring(PROV[this.hoverCity].ax, PROV[this.hoverCity].ay, ZOC.city, 0, linear(FACTIONS[s.provinces[this.hoverCity].owner]?.color || '#888888'), 2);
     if (this.hoverNode) this.marks.ring(this.hoverNode.x, this.hoverNode.y, 3.6 * this.grow, 0.5, R.atWar(s, me, s.provinces[this.hoverNode.pid].owner) ? RED : PALE, 0); const goal = sel?.goal; if (goal) { const g = goal.city ? { x: PROV[goal.city].ax, y: PROV[goal.city].ay } : goal.foe ? s.armies[goal.foe] : goal.node ? G.nodesOf(s, goal.node[0]).find(n => n.kind === goal.node[1]) : goal; if (g) this.marks.ring(g.x, g.y, size * 1.2, size * 0.3, GOLD, 1); }
     U.end(); this.marks.end();
   }

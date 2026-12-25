@@ -42,6 +42,8 @@ export function navalSetup(s, b, sides, seed, extra = [{}, {}]) {
   };
 }
 export const autoNaval = (s, b, sides, seed) => ({ ...playNaval(navalSetup(s, b, sides, seed)).result(), auto: true });
+// Angin bagi satu pihak: 1 mendorong dari belakang, -1 menahan dari depan. Pihak penyerang memulai dari selatan perairan.
+export const windFor = (b, side) => Math.cos(b.naval.wind.a - (side ? Math.PI / 2 : -Math.PI / 2));
 // Emas dari kapal rampasan pemenang.
 export const prizeGold = (b, res) => Math.round((res.prizes?.[res.winner] || 0) * RESCUE.prize);
 

@@ -68,6 +68,6 @@ export const FLEET = {
 };
 export const STANCES = {
   tembak: { icon: 'fire', key: 'Z', name: { id: 'Tembak', en: 'Shoot' }, desc: { id: 'Jaga jarak dan hujani lawan dengan panah atau meriam.', en: 'Keep the distance and pour arrows or cannon fire on the enemy.' } },
-  tubruk: { icon: 'charge', key: 'X', name: { id: 'Tubruk', en: 'Ram' }, desc: { id: 'Hantam lambung lawan dari samping dengan laju penuh, lalu mundur.', en: 'Strike the side of the enemy hull at full speed, then back away.' } },
+  tubruk: { icon: 'g_ram', key: 'X', name: { id: 'Tubruk', en: 'Ram' }, desc: { id: 'Hantam lambung lawan dari samping dengan laju penuh, lalu mundur.', en: 'Strike the side of the enemy hull at full speed, then back away.' } },
   naik: { icon: 'army', key: 'C', name: { id: 'Naik kapal', en: 'Board' }, desc: { id: 'Merapat, mengait lawan, dan bertempur di atas geladak.', en: 'Come alongside, grapple the enemy, and fight on deck.' } },
 };

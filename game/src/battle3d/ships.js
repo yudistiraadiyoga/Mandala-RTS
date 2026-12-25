@@ -18,7 +18,7 @@ export class Ships extends THREE.Group {
   }
   // Tempat berdiri tiap awak di geladak: [melintang -1..1, letak memanjang, tinggi, setengah lebar, arah, irama].
   spots(s) {
-    const D = this.info[s.key].geladak, n = Math.min(s.rig === 'dayung' ? 26 : s.ship.len > 40 ? 40 : 30, Math.max(6, Math.round(s.startMen / 4))), out = [], seed = hashStr(s.key + s.id) % 997;
+    const D = this.info[s.key].geladak, n = Math.min(s.rig === 'dayung' ? 26 : s.ship.len > 40 ? 40 : 30, Math.max(10, Math.round(s.startMen / 3))), out = [], seed = hashStr(s.key + s.id) % 997;
     for (let i = 0; i < n; i++) { const r1 = frac(seed * 0.137 + i * 0.618034), r2 = frac(seed * 0.71 + i * 0.7548777), f = 0.06 + r1 * 0.88, k = f * (D.length - 1), j = Math.min(D.length - 2, Math.floor(k)), u = k - j, z = mix(D[j][0], D[j + 1][0], u), y = mix(D[j][1], D[j + 1][1], u), w = mix(D[j][2], D[j + 1][2], u), edge = i % 3 ? (r2 < 0.5 ? -1 : 1) * (0.62 + 0.24 * frac(r2 * 7.3)) : (r2 - 0.5) * 0.9; out.push([edge, z, y, w, (edge < 0 ? -1 : 1) * Math.PI / 2 + (r1 - 0.5), r2 * 6.28]); } return out;
   }
   update(dt, sdt, t, eye) {

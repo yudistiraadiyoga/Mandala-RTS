@@ -26,7 +26,7 @@ export class Sea extends THREE.Group {
         float halus = 1.0 / (1.0 + d * d * 0.0006); r += (vec2(texture2D(butir, vP.xz * 0.43 + waktu * vec2(0.05, 0.03)).r, texture2D(butir, vP.zx * 0.37 - waktu * vec2(0.04, 0.06)).r) - 0.5) * 0.26 * halus; vec3 n = normalize(vec3(-l.x - r.x, 1.0, -l.y - r.y)); float hadap = max(dot(n, mata), 0.0), pantul = 0.03 + 0.70 * pow(1.0 - hadap, 4.0);
         vec3 dalam = mix(vec3(0.010, 0.060, 0.082), vec3(0.030, 0.150, 0.160), clamp(0.45 + h * 0.42, 0.0, 1.0)) * (0.55 + 0.5 * terang), atas = mix(langit, langit * vec3(0.52, 0.68, 0.86), clamp(reflect(-mata, n).y * 1.4, 0.0, 1.0));
         vec3 c = mix(dalam, atas, pantul); vec3 s = reflect(-surya, n); c += vec3(1.0, 0.86, 0.62) * terang * (pow(max(dot(s, mata), 0.0), 220.0) * 2.2 + pow(max(dot(s, mata), 0.0), 24.0) * 0.07);
-        float buih = smoothstep(0.62, 0.95, h / (0.9 * kasar) + (a.x - 0.5) * 0.9) * smoothstep(0.50, 0.80, b.x) * smoothstep(0.30, 0.75, texture2D(butir, vP.xz * 0.27 + waktu * 0.01).r) * (0.25 + 0.75 * step(1.2, kasar)); c = mix(c, vec3(0.74, 0.82, 0.83) * (0.4 + 0.6 * terang), buih * 0.8 * riak);
+        float buih = smoothstep(0.62, 0.95, h / (0.9 * kasar) + (a.x - 0.5) * 0.9) * smoothstep(0.50, 0.80, b.x) * smoothstep(0.30, 0.75, texture2D(butir, vP.xz * 0.27 + waktu * 0.01).r) * (0.10 + 0.90 * step(1.2, kasar)); c = mix(c, vec3(0.74, 0.82, 0.83) * (0.4 + 0.6 * terang), buih * 0.8 * riak);
         c = mix(c, langit, smoothstep(jauh.x, jauh.y, d)); gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

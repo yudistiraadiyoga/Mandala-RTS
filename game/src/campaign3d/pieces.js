@@ -43,18 +43,19 @@ const HEAD_F = `
 uniform sampler2D wajah, pola; uniform float waktu, salju, basah, rinci; uniform vec4 lihat;
 varying float vNasib; varying vec3 vDunia; varying vec3 vArah; varying vec4 vRupa; varying vec4 vCorak; varying vec2 vUv2; varying float vLapis; varying float vTim;
 `;
+// Atap dan tembok di antara kamera dan titik yang dilihat menjadi kasa tipis. lihat = titik itu dan lebar celahnya; 0 = tidak dipakai.
+export const CELAH_F = `if (lihat.w > 0.0) {
+  vec3 garis = lihat.xyz - cameraPosition, q = vDunia - cameraPosition; float maju = dot(q, garis) / dot(garis, garis);
+  if (maju < 0.93) { float tepi = length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02)); vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > max(0.10, smoothstep(0.75, 1.1, tepi) + smoothstep(0.86, 0.93, maju))) discard; }
+}
+`;
 const COLOR_F = `
 float lapis = floor(vLapis + 0.5); vec3 w;
 if (lapis < 0.0) { float baris = floor(vCorak.a + 0.01); w = texture2D(wajah, vec2(vUv2.x, (baris + clamp(vUv2.y, 0.01, 0.99)) / ${FACES.toFixed(1)})).rgb * pow(vRupa.rgb, vec3(1.4)); }
 else {
   vec3 tim = pow(vCorak.rgb, vec3(2.2)); w = pow(vRupa.rgb, vec3(2.2)); w = mix(w, w * tim, clamp(vTim, 0.0, 1.0));
 }
-// Atap dan pohon di antara kamera dan titik yang dilihat menjadi kasa tipis. lihat = titik itu dan lebar celahnya; 0 = tidak dipakai.
-if (lihat.w > 0.0) {
-  vec3 garis = lihat.xyz - cameraPosition, q = vDunia - cameraPosition; float maju = dot(q, garis) / dot(garis, garis);
-  if (maju < 0.93) { float tepi = length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02)); vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > max(0.10, smoothstep(0.75, 1.1, tepi) + smoothstep(0.86, 0.93, maju))) discard; }
-}
-// Dari dekat (medan laga): serat dan retak dari pola yang diproyeksikan dari tiga arah, daun berlubang, benda hangus, dan pohon tembus pandang.
+${CELAH_F}// Dari dekat (medan laga): serat dan retak dari pola yang diproyeksikan dari tiga arah, daun berlubang, benda hangus, dan pohon tembus pandang.
 if (vUv2.x > 0.75 && rinci > 1.5) { vec2 u = vUv2 - 1.5; float r = dot(u, u) * 4.0, pucuk = texture2D(pola, vUv2 * 0.85 + vCorak.rg).r; if (pucuk < 0.30 + 0.62 * r * r) discard; w *= 0.52 + 0.52 * pucuk; } // lembar daun: satu bacaan tekstur saja, karena berlapis-lapis
 else if (rinci > 0.0) {
   vec3 a = abs(vArah); vec2 p = a.y > a.x && a.y > a.z ? vDunia.xz : a.x > a.z ? vDunia.zy : vDunia.xy; float daun = lapis == 0.0 && rinci > 1.5 && vUv2.x > -0.5 ? vTim : 0.0;

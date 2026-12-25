@@ -8,6 +8,7 @@ import { FACTIONS } from '../../game/src/data/factions.js';
 import { AGENTS, AGENT_NAMES } from '../../game/src/data/agents.js';
 import { UNITS, GENERAL_UNIT } from '../../game/src/data/units.js';
 import { REGIONS, SETS, look3d } from '../../game/src/data/look3d.js';
+import { FORTS, FORT_OF } from '../../game/src/data/siege.js';
 import { allFaces, faceOf } from '../../game/src/data/portraits.js';
 
 const dir = new URL('../../game/assets/models/', import.meta.url), read = f => fs.readFileSync(new URL(f, dir));
@@ -47,6 +48,17 @@ assert.equal(read('gerak.bin').length, Object.values(kit.info.gerak).reduce((n, 
 // Pengurut segitiga: segitiga dan arah yang sama persis, titik lebih hemat.
 const key = ix => { const t = []; for (let i = 0; i < ix.length; i += 3) { const k = ix.slice(i, i + 3), m = k.indexOf(Math.min(...k)); t.push([...k.slice(m), ...k.slice(0, m)].join()); } return t.sort(); };
 for (const n of ['badan_nusantara_3_0', 'hewan_kuda_1', 'badan_jepang_3_2']) { const ix = kit.index(kit.mesh.get(n)), r = reorder(ix); assert.deepEqual(key(r), key(ix), n); assert.ok(vertexCost(r) <= vertexCost(ix), `${n}: urutan lebih boros`); }
+
+// ---------- benteng dan alat kepung ----------
+const fort = await glb('benteng.glb'), CULTURES = ['nusantara', 'tenggara', 'tiongkok', 'korea', 'jepang', 'india', 'persia', 'stepa'], GATED = CULTURES.filter(c => FORTS[FORT_OF[c]].gates);
+const TOP = { dinding: [1000, 210], runtuhan: [1700, 400], menara: [1500, 530], gerbang: [2400, 1140], alat: [1900, 520] }, peak = {}, piece = (kind, ...names) => ['', '_jauh'].forEach((far, i) => {
+  let n = 0; for (const name of names) { const t = fort.tris(name + far); assert.ok(t, `benteng.glb: ${name + far} tidak ada`); n += t; } assert.ok(n <= TOP[kind][i], `${names.join(' + ') + far}: ${n} segitiga`); (peak[kind] ||= [0, 0])[i] = Math.max(peak[kind][i], n);
+});
+for (const c of CULTURES) { for (const k of [0, 1, 2]) piece('dinding', `dinding${k}_${c}`); piece('runtuhan', `dinding3_${c}`); }
+for (const c of GATED) { piece('menara', 'menara_' + c); piece('runtuhan', 'menara3_' + c); piece('runtuhan', 'gerbang3_' + c); for (const k of [0, 1, 2]) piece('gerbang', 'gerbang_' + c, `daun${k}_${c}`); }
+for (const n of ['pendobrak', 'menara_kepung', 'menara_kepung_sandar', 'tangga', 'tangga_usung']) piece('alat', n);
+same(strip('benteng-warna.webp'), 256, 14, 'benteng-warna'); same(strip('benteng-detail.webp'), 256, 14, 'benteng-detail');
+console.log(`benteng ok: ${CULTURES.length} budaya, ${fort.mesh.size} bentuk, segitiga terbanyak dekat/jauh: ${Object.entries(peak).map(([k, v]) => `${k} ${v.join('/')}`).join(', ')}`);
 
 // ---------- potret ----------
 const pot = await glb('potret.glb'), ways = pot.mesh.get('kepala').extras.targetNames.filter(t => t.startsWith('arah')).length, faces = allFaces(), rows = new Map();

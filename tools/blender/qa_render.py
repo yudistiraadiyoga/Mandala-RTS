@@ -88,8 +88,8 @@ class Simpul:
         return n.outputs[2]
 
 
-def bahan_kain():
-    s, w, d = Simpul('kain'), gambar('bahan-warna.webp'), gambar('bahan-detail.webp', False)
+def bahan_kain(nama='bahan'):
+    s, w, d = Simpul(nama), gambar(nama + '-warna.webp'), gambar(nama + '-detail.webp', False)
     n = w.size[1] // w.size[0]
     lapis = s.hitung('ROUND', s.ciri('lapis'))
     s.ke(s.kali(s.ciri('warna', 'Color'), s.lajur(w, lapis, n)), s.bsdf.inputs['Base Color'])
@@ -104,7 +104,8 @@ def bahan_kain():
     peta.inputs['Strength'].default_value = .7
     s.ke(arah.outputs[0], peta.inputs['Color'])
     s.ke(peta.outputs[0], s.bsdf.inputs['Normal'])
-    s.ke(s.ciri('logam'), s.bsdf.inputs['Metallic'])
+    if nama == 'bahan':
+        s.ke(s.ciri('logam'), s.bsdf.inputs['Metallic'])
     return s.mat
 
 
@@ -139,7 +140,7 @@ def larik(m, k, jenis, lebar=1):
     return a.reshape(-1, lebar) if lebar > 1 else a
 
 
-def benda(m, kain, kota, wajah):
+def benda(m, kain, rata, wajah):
     pos, nor, uv = larik(m, 'pos', np.float32, 3), larik(m, 'nor', np.float32, 3), larik(m, 'uv', np.float32, 2)
     warna, lapis, segi = larik(m, 'warna', np.float32, 3), larik(m, 'lapis', np.float32), larik(m, 'index', np.uint32, 3).astype(np.int32)
     putar = lambda v: np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1)
@@ -156,8 +157,8 @@ def benda(m, kain, kota, wajah):
     me.uv_layers.new(name='uv').data.foreach_set('uv', peta.ravel())
     me.color_attributes.new('warna', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.concatenate([warna, np.ones((len(pos), 1), np.float32)], 1).ravel())
     me.attributes.new('lapis', 'FLOAT', 'POINT').data.foreach_set('value', lapis)
-    if m['region'] == 'kota':
-        me.materials.append(kota)
+    if m['region'] in rata:
+        me.materials.append(rata[m['region']])
     else:
         me.attributes.new('logam', 'FLOAT', 'POINT').data.foreach_set('value', np.array(LOGAM, np.float32)[np.clip(lapis, 0, len(LOGAM) - 1).astype(int)])
         me.materials.append(kain)
@@ -224,25 +225,31 @@ def panggung():
 
 
 kamera, lantai = panggung()
-kain, kota, pakai = bahan_kain(), bahan_kota(), {}
+kain, rata, pakai = bahan_kain(), {'kota': bahan_kota(), 'benteng': bahan_kain('benteng')}, {}
 wajah = lambda k: pakai.get(k) or pakai.setdefault(k, bahan_wajah(k))
 semua = {}
 foto = A['foto'][bagian::jumlah]
-perlu = {n for p in foto for n, _, _ in p['benda']}
+perlu = {n for p in foto for n, *_ in p['benda']}
 for m in A['benda']:
     if m['name'] in perlu:
-        semua[m['name']] = benda(m, kain, kota, wajah)
+        semua[m['name']] = benda(m, kain, rata, wajah)
 log(len(semua), 'benda siap,', len(foto), 'foto')
 for k, p in enumerate(foto):
     for o in semua.values():
         o.hide_render = True
     alas = 0.
-    for nama, x, turn in p['benda']:
+    for nama, x, turn, *lain in p['benda']:  # lain = maju ke +z, skala
         o = semua[nama]
+        if not o.hide_render:  # benda yang sama dipakai lagi di foto ini
+            o = semua.setdefault((nama, x), None) or bpy.data.objects.new(nama, o.data)
+            if o.name not in sc.collection.objects:
+                sc.collection.objects.link(o)
+            semua[nama, x] = o
         o.hide_render = False
-        o.location = (x, 0, 0)
+        o.location = (x, -lain[0] if lain else 0, 0)
+        o.scale = (lain[1] if len(lain) > 1 else 1,) * 3
         o.rotation_euler = (0, 0, math.radians(turn))
-        alas = min(alas, min(c[2] for c in o.bound_box))
+        alas = min(alas, min(c[2] for c in o.bound_box)) if not nama.startswith('laga_') else alas
     lantai.location.z = alas
     jauh = p['lebar'] / 2 / math.tan(kamera.data.angle / 2)
     a, e = math.radians(p['arah']), math.radians(p['naik'])

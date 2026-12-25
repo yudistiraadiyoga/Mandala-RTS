@@ -1,7 +1,7 @@
 //! Menjalankan banyak laga tanpa layar dan mencetak ringkasannya.
 //! cargo run --release --example laga -- <jumlah seed> <unit per pihak> [jejak | berkas setup]
-use mandala_sim::battle_sim::Battle;
-use mandala_sim::combat::setup::Setup;
+use mandala_sim::lab::battle::Battle;
+use mandala_sim::lab::setup::Setup;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();

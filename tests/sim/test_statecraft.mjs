@@ -10,14 +10,15 @@ import * as A from '../../game/src/core/agents.js';
 import * as SG from '../../game/src/core/siege.js';
 import { aiTurn } from '../../game/src/core/ai.js';
 import { endTurn } from '../../game/src/core/turn.js';
-import { PROV, PROV_IDS, NB } from '../../game/src/core/world.js';
+import { PROV, PROV_IDS, NB, pairKey } from '../../game/src/core/world.js';
 import { makeRng } from '../../game/src/core/util.js';
 import { FIGURES } from '../../game/src/data/figures.js';
 import { UNITS } from '../../game/src/data/units.js';
 import { FACTIONS } from '../../game/src/data/factions.js';
 import { PROV_REGION } from '../../game/src/data/regions.js';
 import { CLASSES, POP_RULES } from '../../game/src/data/population.js';
-import { DEAL, TRUST, ITEMS, MARRY } from '../../game/src/data/diplomacy.js';
+import { AI_PEACE, DEAL, TRUST, ITEMS, MARRY } from '../../game/src/data/diplomacy.js';
+import { GARRISON } from '../../game/src/data/siege.js';
 import { PLOT, ACTS } from '../../game/src/data/politics.js';
 import { AGENTS, ACTIONS, AGENT_RULES } from '../../game/src/data/agents.js';
 
@@ -183,6 +184,14 @@ function court(seed = 8) { // a realm with a governor
 }
 
 // ---------- the computer ----------
+{ // a realm that is about to vanish serves its conqueror instead, and its city keeps its guard: the capital holds more soldiers than an equal city elsewhere
+  let served = 0; for (const seed of [3, 4, 5, 6]) {
+    const s = newGame('ming', { seed }), a = 'majapahit', b = 'pasai', h = { battle: async x => M.autoResolve(s, x) }; assert(s.factions[b].alive && R.ownedProvinces(s, b).length <= AI_PEACE.submit.last);
+    for (const w of R.warsOf(s, b)) delete s.wars[pairKey(b, w)]; D.declareWar(s, a, b, { noCascade: true }); s.turn += AI_PEACE.submit.turns; await aiTurn(s, b, h); if (s.vassals[b] === a && !R.atWar(s, a, b)) served++;
+  } assert(served >= 1, 'nobody bent the knee');
+  const s = newGame('ming', { seed: 3 }), cap = s.factions.ming.capital, n = R.garrisonUnits(s, cap).length; s.factions.ming.capital = R.ownedProvinces(s, 'ming').find(p => p !== cap); R.touch(s); assert(n - R.garrisonUnits(s, cap).length >= GARRISON.capital);
+}
+
 { // two campaigns of 45 turns: the same limits hold for every realm, and all four kinds of agents, pacts, marriages and plots are in use (one campaign alone can pass without a plot)
   const kinds = new Set(); let naps = 0, plots = 0, weddings = 0, agents = 0;
   for (const seed of [21, 5]) { const s = newGame('majapahit', { seed }), h = { battle: async b => M.autoResolve(s, b) }; for (let i = 0; i < 45; i++) {

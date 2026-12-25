@@ -4,7 +4,7 @@ import { FACTIONS, CULTURES, RELIGIONS, fmod, factionMods } from '../data/factio
 import { generalFx, commandFx } from './generals.js';
 import { UNITS, UNITS_BY_CULTURE, GENERAL_UNIT } from '../data/units.js';
 import { BUILDINGS, TECHS, RESOURCES, TERRAIN } from '../data/buildings.js';
-import { SIEGE, WALL_GAIN, fortOf } from '../data/siege.js';
+import { GARRISON, SIEGE, WALL_GAIN, fortOf } from '../data/siege.js';
 import { clamp } from './util.js';
 import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
@@ -353,7 +353,7 @@ export function garrisonUnits(s, pid) {
   const spear = roster.find(u => u.cls === 'spear' && u.tier === 1) || roster[0];
   const spear2 = roster.find(u => u.cls === 'spear' && u.tier === 2) || spear;
   const arch = roster.find(u => (u.cls === 'archer' || u.cls === 'xbow') && u.tier <= 2) || spear;
-  const n = Math.round((1 + (P.buildings.pemerintahan || 0) + 2 * (P.buildings.tembok || 0)) * (1 + fmod(P.owner, 'garrison')));
+  const n = Math.round((GARRISON.base + GARRISON.gov * (P.buildings.pemerintahan || 0) + GARRISON.wall * (P.buildings.tembok || 0) + (s.factions[P.owner].capital === pid ? GARRISON.capital : 0)) * (1 + fmod(P.owner, 'garrison')));
   const out = [];
   for (let i = 0; i < n; i++) {
     const d = i % 3 === 1 ? arch : (i >= 3 && i % 3 === 0 ? spear2 : spear);

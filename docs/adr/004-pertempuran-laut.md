@@ -1,6 +1,6 @@
 # ADR-004: Pertempuran laut memakai simulasi sendiri
 
-- **Status:** Diusulkan, menunggu konfirmasi pemilik proyek bersama Wave 3
+- **Status:** Diterima bersama Wave 3 (2026-12-25)
 - **Tanggal:** 2026-12-25
 - **Tahap:** Wave 3 dari audit 2026-12-25
 

@@ -1,8 +1,8 @@
 //! Sidik jari laga acuan. Tes yang sama dijalankan pada hasil WebAssembly oleh tests/sim3d/test_wasm.mjs, jadi kedua
 //! hasil terbukti sama sampai bit terakhir. Bila aturan simulasi sengaja diubah, perbarui golden.txt dan catat di PR.
 
-use mandala_sim::battle_sim::Battle;
-use mandala_sim::combat::setup::Setup;
+use mandala_sim::lab::battle::Battle;
+use mandala_sim::lab::setup::Setup;
 
 #[test]
 fn laga_acuan() {

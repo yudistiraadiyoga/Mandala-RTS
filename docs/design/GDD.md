@@ -74,7 +74,7 @@ Rekrutmen dan pemulihan prajurit mengurangi populasi kelas terkait secara nyata.
 - Tiap provinsi punya batas per kelas dari ukuran kota dan bangunannya (pemerintahan untuk Bangsawan, pertanian untuk Rakyat, ibadah untuk Lokal). Kelas yang kosong pulih 1,5% (Bangsawan), 3% (Rakyat), dan 2,5% (Lokal) dari batasnya tiap giliran.
 - Unit yang gugur hanya bisa diisi lagi dari kelas yang sama. Di luar negeri, isi ulang datang dari provinsi asal dengan setengah kecepatan. Pasukan khas wilayah hanya bisa diisi dari wilayah asalnya.
 - Rakyat yang habis mengurangi pajak sampai 35%. Kota yang kelaparan atau dikepung kehilangan 4% rakyat tiap giliran. Unit yang dibubarkan memulangkan 90% orangnya.
-- Unit garnisun tidak memakai populasi. Angka lengkap ada di `game/src/data/population.js`.
+- Garnisun terdiri dari 1 unit, ditambah 1 per tingkat pemerintahan dan 2 per tingkat tembok. Ibu kota punya 3 unit pengawal istana lagi. Unit garnisun tidak memakai populasi. Angka garnisun ada di `game/src/data/siege.js`, sisanya di `game/src/data/population.js`.
 
 ### 4. Spionase: agen di peta
 
@@ -609,7 +609,8 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - **Kepribadian faksi:** ekspansionis, pedagang, bertahan, atau oportunis. Contoh: Malaka condong pedagang, Timuriyah ekspansionis.
 - AI diplomasi memakai daftar alasan sikap yang sama dengan yang dilihat pemain, jadi keputusannya bisa dipahami.
 - AI kaya yang sudah tidak punya proyek menurunkan pajak, lalu membelanjakan emas di atas kira-kira dua giliran pendapatan untuk monumen dan perayaan (Wibawa +0,5).
-- AI menghormati Sistem Mandala: AI kerajaan besar lebih suka menjadikan kota jauh sebagai vassal.
+- **AI menghormati Sistem Mandala.** Kota di lingkar luar menambah korupsi dan menurunkan ketertiban, jadi pasukan AI hanya sesekali mengejarnya, dan AI jarang memulai perang melawan kerajaan yang seluruhnya berada di lingkar itu. Tanah miskin milik bangsa lain juga kurang menarik. Angkanya `AI_REACH` di `game/src/data/diplomacy.js`.
+- **Tunduk daripada lenyap.** Kerajaan AI yang kalah jauh menawarkan diri menjadi vassal bila syaratnya bisa ia terima, dengan Deal Value yang sama seperti saat pemain memintanya. Syaratnya lebih longgar bila tersisa 3 provinsi atau ibu kotanya baru jatuh. Tawaran yang sama bisa datang kepada pemain.
 
 ### AI pertempuran
 

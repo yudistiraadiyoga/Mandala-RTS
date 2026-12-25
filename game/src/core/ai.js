@@ -2,10 +2,10 @@
 import { PROV, PROV_IDS, NB, SEA } from './world.js';
 import { FACTIONS } from '../data/factions.js';
 import { UNITS, RANGED, MOUNTED } from '../data/units.js';
-import { BUILDINGS, TECHS } from '../data/buildings.js';
+import { BUILDINGS, TECHS, TERRAIN } from '../data/buildings.js';
 import { RESOURCES } from '../data/buildings.js';
 import { AI_SIEGE } from '../data/siege.js';
-import { AI_DIPLO, AI_PEACE, COALITION, MARRY } from '../data/diplomacy.js';
+import { AI_DIPLO, AI_PEACE, AI_REACH, COALITION, MARRY } from '../data/diplomacy.js';
 import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
@@ -136,6 +136,13 @@ function aiCoalition(s, f, foe) {
   s.log.push({ turn: s.turn, msg: Msg('Koalisi melawan {0}: {1} kerajaan bangkit bersama.', { fac: foe }, mates.length + 1), fac: [f, foe, ...mates], type: 'war' });
 }
 
+// A realm at war that would rather serve than vanish. The terms are the ones it would accept from a player, and worse ones when its throne is about to fall.
+function bendKnee(s, f, e, rng) {
+  const L0 = AI_PEACE.submit, mine = R.factionPower(s, f), theirs = R.factionPower(s, e); if (f === s.player || !R.atWar(s, f, e) || mine * L0.ratio >= theirs || rng() >= L0.chance) return false;
+  const d = { from: f, to: e, items: [{ k: 'vassal', by: f }] }, v = D.dealValue(s, d, f), dire = R.ownedProvinces(s, f).length <= L0.last || mine * L0.crush < theirs || s.turn - (s.factions[f].lostCapital ?? -99) <= L0.fallen;
+  return (dire || !R.vassalsOf(s, f).length) && !v.blocked && v.score >= (dire ? L0.floor : 0) && offerDeal(s, d); // its own vassals follow it to the new overlord
+}
+
 function aiDiplomacy(s, f, rng) {
   const fs = s.factions[f]; const F = FACTIONS[f];
   const myP = R.factionPower(s, f), pers = AI_DIPLO[fs.personality] || AI_DIPLO.oportunis;
@@ -144,6 +151,8 @@ function aiDiplomacy(s, f, rng) {
     if (e === 'rebels') continue;
     const w = s.wars[[f, e].sort().join('|')]; const turns = s.turn - (w?.start ?? s.turn);
     const theirP = R.factionPower(s, e), losing = turns >= 6 && myP < theirP * 0.85;
+    // a realm that is being overrun bends the knee instead of vanishing, when the terms are ones it would accept from a player too
+    if (turns >= AI_PEACE.submit.turns && bendKnee(s, f, e, rng)) return;
     if (!losing && turns < 24 && !(turns >= 10 && rng() < 0.15)) continue;
     if (e === s.player && rng() >= 0.4) continue;
     const d = D.single('peace', f, e);
@@ -181,8 +190,9 @@ function aiDiplomacy(s, f, rng) {
   const heirs = nbs.filter(n => R.claimOn(s, f, n) && !R.atWar(s, f, n)); for (const n of heirs) if (!s.vassals[f] && rng() < 0.3 && offerDeal(s, D.single('vassal', f, n))) break;
   if (wars.length === 0 || (wars.length === 1 && fs.personality === 'ekspansionis' && rng() < 0.3)) {
     if (s.vassals[f]) { /* vassals don't start wars */ } else if (rng() < aggr * (heirs.length ? MARRY.claim.war : 1)) {
+      const abroad = rng() < AI_REACH.war;
       const cands = nbs.filter(n => {
-        if (R.atWar(s, f, n) || R.friendly(s, f, n) || D.napOf(s, f, n) || R.ownedProvinces(s, n).every(p => inland(f, p))) return false;
+        if (R.atWar(s, f, n) || R.friendly(s, f, n) || D.napOf(s, f, n) || !abroad && R.mandalaRing(s, f, s.factions[n].capital) === 2 || R.ownedProvinces(s, n).every(p => inland(f, p))) return false;
         if (D.truceUntil(s, f, n) > s.turn) return false;
         if (n === s.player && s.turn < ({ mudah: 16, normal: 8, sulit: 4, maharaja: 2 }[s.difficulty] ?? 8)) return false;
         const rel = D.relation(s, f, n);
@@ -327,6 +337,7 @@ async function aiMilitary(s, f, rng, hooks) {
   const boldness = { ekspansionis: 1.0, oportunis: 1.15, pedagang: 1.3, bertahan: 1.35 }[fs.personality] || 1.2;
   const armies = R.factionArmies(s, f).sort((a, b) => R.armyPower(b) - R.armyPower(a));
   await aiSally(s, f, hooks);
+  const abroad = !fs.capital || FACTIONS[f].seaborne || rng() < AI_REACH.army, tooFar = p => !abroad && s.provinces[p].owner !== f && R.mandalaRing(s, f, p) === 2;
   if (s.geo) for (const p of R.ownedProvinces(s, f)) for (const n of s.provinces[p].raid ? G.nodesOf(s, p) : []) if (n.left && fs.gold > G.repairCost(s, p, n.kind) * AI_GEO.repair) G.repair(s, p, n.kind);
   for (const army of armies) {
     if (!s.armies[army.id] || army.moves <= 0 || !army.units.length) continue;
@@ -365,17 +376,17 @@ async function aiMilitary(s, f, rng, hooks) {
       }
     }
     if (defended) continue;
-    // 2) attack a reachable target
+    // 2) attack a reachable target. Cities beyond the Mandala cost more order and corruption than they bring, so armies seldom go there (tooFar)
     let best = null, bestScore = 0, invest = false, prey = null;
     for (const pid in reach) {
       const r = reach[pid];
       const o = s.provinces[pid].owner;
       const enemyArmies = Object.values(s.armies).some(a => G.inCity(s, a, pid) && R.atWar(s, f, a.faction) && sees(s, f, pid));
-      if (!r.hostile && !enemyArmies || inland(f, pid)) continue;
+      if (!r.hostile && !enemyArmies || inland(f, pid) || tooFar(pid)) continue;
       const def = defenseAt(s, f, pid), sg = R.siegeOf(s, pid), help = sg && sg.by !== f && R.friendly(s, f, o) ? insidePower(s, pid) : 0;
       const storm = power + help >= def * boldness * (r.hostile && s.provinces[pid].buildings.tembok && !enemyArmies ? AI_SIEGE.storm : 1);
       if (!storm && !(r.hostile && S.canBesiege(s, army, pid) && power >= def * boldness * AI_SIEGE.invest)) continue;
-      let val = 10 + s.provinces[pid].level * 6 + (PROV[pid].capital ? 25 : 0) + (PROV[pid].res ? 6 : 0);
+      let val = (10 + s.provinces[pid].level * 6) * (s.provinces[pid].culture === FACTIONS[f].culture ? 1 : TERRAIN[PROV[pid].terrain].income ** AI_REACH.land) + (PROV[pid].capital ? 25 : 0) + (PROV[pid].res ? 6 : 0);
       if (enemyArmies) val += 12;
       if (help) val += 25; else if (!storm) val *= 0.75;
       if (o === s.player) val += 4;
@@ -393,6 +404,8 @@ async function aiMilitary(s, f, rng, hooks) {
     }
     if (prey) { const res = M.march(s, army, { foe: prey.id }); if (res.battle) await fight(s, res.battle, hooks); continue; }
     if (best) {
+      const lord = s.provinces[best].owner, master = s.vassals[f] || f; // the last city of a realm: its envoys come out before the ladders go up
+      if (lord !== 'rebels' && lord !== s.player && R.atWar(s, f, lord) && R.ownedProvinces(s, lord).length === 1 && bendKnee(s, lord, master, rng)) continue;
       const res = M.moveArmyTo(s, army, best);
       if (res.battle && invest && S.besiege(s, army, res.battle.pid)) continue;
       if (res.battle) await fight(s, res.battle, hooks);
@@ -401,7 +414,7 @@ async function aiMilitary(s, f, rng, hooks) {
     // 3) march toward the nearest weak enemy province
     const path = graphPath(s, f, army.prov, p => {
       const o = s.provinces[p].owner;
-      return o !== f && !inland(f, p) && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
+      return o !== f && !inland(f, p) && !tooFar(p) && R.atWar(s, f, o) && defenseAt(s, f, p) * boldness * AI_SIEGE.invest < power;
     });
     if (view && aiBlockade(s, f, army, view, cur / full, !!path, rng)) continue;
     if (view && (!path || rng() < AI_GEO.raid) && aiRaid(s, f, army, view, power, rng)) continue;

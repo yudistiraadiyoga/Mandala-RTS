@@ -23,6 +23,8 @@ export const GEAR = {
 };
 export const GEAR_ORDER = ['ladder', 'ram', 'tower', 'sap'];
 
+// Soldiers who live in a city: units for the city itself, per level of the government and of the walls, and the guard of the court in the capital.
+export const GARRISON = { base: 1, gov: 1, wall: 2, capital: 3 };
 // AI: strength against the defenders' (walls included) for a sudden assault, for one out of a siege, for investing at all; and the
 // relief that makes besiegers leave.
 export const AI_SIEGE = { storm: 1.6, press: 1.25, last: 1.4, invest: 0.8, flee: 1.35 };

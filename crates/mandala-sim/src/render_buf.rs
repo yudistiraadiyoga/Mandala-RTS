@@ -218,8 +218,8 @@ fn frustum(m: &[f32; 16]) -> [[f32; 4]; 6] {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::battle_sim::Battle;
-    use crate::combat::setup::Setup;
+    use crate::lab::battle::Battle;
+    use crate::lab::setup::Setup;
 
     const KINDS: usize = 2;
     const GROUPS: usize = KINDS * LODS;

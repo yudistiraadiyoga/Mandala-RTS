@@ -1,6 +1,6 @@
 //! Pintu JavaScript untuk panggung pertempuran; dipakai game/src/render3d/theatre.js.
 
-use crate::battle_sim::DT;
+use crate::combat::pose::DT;
 use crate::render_buf::{LodLimits, RenderBuf};
 use crate::theatre::missiles::{SHOTS, SHOWN};
 use crate::theatre::{CUE, CUES, Ground, MAN_IN, Theatre, UNIT_IN, UNIT_SETUP};

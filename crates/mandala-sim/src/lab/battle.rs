@@ -1,19 +1,17 @@
-//! Medan tempur 3D: dua pasukan maju, berduel berpasangan, terluka, gugur, kabur, dan dihimpun kembali.
-//! Aturan unit ada di `combat/army.rs`, duel di `combat/fight.rs`. Berkas ini menyimpan prajurit dan geraknya.
+//! Laga uji di `3d.html`, bukan pertempuran permainan: dua pasukan maju, berduel berpasangan, terluka, gugur, kabur, dan dihimpun kembali.
+//! Aturan unit ada di `army.rs`, duel di `fight.rs`. Berkas ini menyimpan prajurit dan geraknya.
 //!
 //! Satuan meter dan detik. x ke kanan, z ke arah kamera awal, y ke atas. Sudut `yaw` 0 menghadap +z.
 
-use crate::combat::army::{Command, Unit, UnitState};
+use super::army::{Command, Unit, UnitState};
+use super::setup::Setup;
 use crate::combat::duel::{CONTACT, Duel, NONE, Outcome, State};
 use crate::combat::events::{Event, Events, Kind};
-use crate::combat::setup::Setup;
+use crate::combat::pose::{Clip, DT, FALL_HIT, FALL_TICKS, Face, LAST, RUN_STRIDE, STRIDE, sunk};
 use crate::grid::Grid;
 use crate::math::{angle_diff, atan2, cos, sin, turn_toward};
 use crate::render_buf::{Cast, KindSize, Place};
 use crate::rng::Rng;
-
-/// Satu langkah simulasi, sama dengan `DT` di game/src/battle/sim.js.
-pub const DT: f32 = 0.05;
 
 pub(crate) const HALF_WIDTH: f32 = 260.0;
 pub(crate) const HALF_DEPTH: f32 = 160.0;
@@ -21,52 +19,6 @@ pub(crate) const WALK: f32 = 1.6;
 pub(crate) const RUN: f32 = 3.3;
 const PERSONAL: f32 = 0.75;
 const TURN: f32 = 6.0; // radian per detik
-pub(crate) const STRIDE: f32 = 1.5; // panjang satu putaran langkah kaki, meter
-pub(crate) const RUN_STRIDE: f32 = 2.3;
-/// Lama tubuh jatuh sampai diam, dan saat ia menyentuh tanah, dalam langkah simulasi.
-pub(crate) const FALL_TICKS: u32 = 26;
-pub(crate) const FALL_HIT: u32 = 17;
-/// Klip sekali jalan berhenti di frame terakhirnya (frame ke-16 menyambung ke awal klip).
-pub(crate) const LAST: f32 = 15.0 / 16.0;
-
-/// Animasi yang dipilih tampilan. Nilainya adalah nomor klip di tekstur animasi (VAT).
-#[repr(u8)]
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Clip {
-    Idle = 0,
-    Walk = 1,
-    Run = 2,
-    /// Siaga dengan senjata terarah.
-    Guard = 3,
-    Attack = 4,
-    Parry = 5,
-    Block = 6,
-    Dodge = 7,
-    Hurt = 8,
-    /// Pukulan yang mematikan.
-    Finish = 9,
-    DieBack = 10,
-    DieFront = 11,
-}
-
-impl Clip {
-    /// Klip berulang menyambung ke awal; klip lain berhenti di ujungnya.
-    pub fn loops(self) -> bool {
-        matches!(self, Clip::Idle | Clip::Walk | Clip::Run | Clip::Guard)
-    }
-}
-
-/// Ekspresi wajah untuk LOD0 dan LOD1.
-#[repr(u8)]
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Face {
-    Focus = 0,
-    Shout = 1,
-    Pain = 2,
-    Panic = 3,
-    Dead = 4,
-}
-
 /// Apa yang sedang dilakukan satu prajurit.
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -501,10 +453,6 @@ impl Battle {
     }
 }
 
-pub(crate) fn sunk(ticks: u32, corpse_secs: f32) -> f32 {
-    if corpse_secs <= 0.0 { 0.0 } else { ((ticks as f32 * DT - corpse_secs) / 2.0).clamp(0.0, 1.0) }
-}
-
 impl Cast for Battle {
     fn len(&self) -> usize {
         self.x.len()
@@ -548,7 +496,7 @@ pub(crate) fn shown_phase(clip: Clip, phase: f32, rate: f32, alpha: f32) -> f32 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::combat::setup::Doctrine;
+    use crate::lab::setup::Doctrine;
 
     fn run(seed: u32, steps: u32) -> Battle {
         let mut b = Battle::new(seed, 20, Setup::sample());

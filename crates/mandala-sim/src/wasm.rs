@@ -1,11 +1,12 @@
 //! Pintu JavaScript. Hanya lapisan tipis: aturan main tidak ditulis di sini.
 //! JavaScript membaca hasil lewat alamat (`*_ptr`) di memori WebAssembly; lihat game/src/render3d/bridge.js.
 
-use crate::battle_sim::{Battle, DT};
 use crate::combat::events::EVENT;
-use crate::combat::formulas::{self, From};
-use crate::combat::morale::{self, Scene};
-use crate::combat::setup::{FATIGUE_STEPS, FatigueStep, Setup};
+use crate::combat::pose::DT;
+use crate::lab::battle::Battle;
+use crate::lab::formulas::{self, From};
+use crate::lab::morale::{self, Scene};
+use crate::lab::setup::{FATIGUE_STEPS, FatigueStep, Setup};
 use crate::render_buf::{ANIM, LODS, LOOK, LodLimits, MATRIX, RenderBuf};
 use wasm_bindgen::prelude::*;
 

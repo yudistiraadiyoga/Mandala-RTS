@@ -16,7 +16,7 @@ Simulasi Rust harus memberi hasil yang sama sampai bit terakhir di Windows, Linu
 ## File Kunci Proyek
 
 - `docs/architecture/engine-3d.md`: folder, kontrak array, anggaran. `docs/adr/002-rust-threejs-blender.md`: keputusan yang mengikat.
-- `crates/mandala-sim/src/battle_sim.rs`: `Battle::step`, keadaan prajurit dalam array terpisah (SoA).
+- `crates/mandala-sim/src/theatre/`: panggung pertempuran permainan. `crates/mandala-sim/src/lab/`: laga uji `3d.html` (`Battle::step`), bukan aturan permainan. `crates/mandala-sim/src/combat/`: jam duel, kejadian, dan gerak yang dipakai keduanya. Lihat ADR-003.
 - `crates/mandala-sim/src/render_buf.rs`: pembuangan, LOD, dan penulisan array frame.
 - `crates/mandala-sim/src/grid.rs`: pencarian tetangga. `crates/mandala-sim/src/rng.rs`: sama dengan `makeRng()`.
 - `crates/mandala-sim/src/wasm.rs`: satu-satunya berkas yang memakai `wasm-bindgen`.

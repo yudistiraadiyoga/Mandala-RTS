@@ -8,8 +8,9 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 
 | Tempat | Isi |
 | --- | --- |
-| `crates/mandala-sim/src/` | Simulasi Rust: `battle_sim`, `render_buf`, `grid`, `rng`, `math`. `wasm.rs` hanya pintu ke JavaScript |
-| `crates/mandala-sim/src/combat/` | `duel` (jam dan keadaan duel), `fight` (pasangan, dadu, akibat), `army` (unit, taktik, kabur), `formulas`, `morale`, `events` (kejadian gore), `setup` (angka dari JavaScript) |
+| `crates/mandala-sim/src/` | Simulasi Rust: `render_buf`, `grid`, `rng`, `math`. `wasm*.rs` hanya pintu ke JavaScript |
+| `crates/mandala-sim/src/combat/` | Dipakai bersama: `duel` (jam dan keadaan duel), `events` (kejadian gore), `pose` (nomor gerak dan wajah, waktu jatuh). Tanpa rumus tempur |
+| `crates/mandala-sim/src/lab/` | Laga uji `3d.html`, **bukan aturan permainan** ([ADR-003](../adr/003-aturan-dan-panggung.md)): `battle`, `army` (unit, taktik, kabur), `fight` (dadu dan akibat), `formulas`, `morale`, `setup` (angka dari JavaScript) |
 | `crates/mandala-sim/src/theatre/` | Panggung pertempuran resmi: `fight` (memasangkan duel), `fly` (tubuh terlempar), `missiles` (panah, peluru, bola meriam), `cast` (menulis array gambar) |
 | `crates/mandala-sim/src/campaign_sim/` | `terrain` dan `noise` (daratan), `movement` (AP, Zone of Control), `roads`, `sites`, `fog`, `textures`, `rules` (populasi, pengepungan, diplomasi, politik). Pintunya `wasm_map.rs` |
 | `game/src/campaign3d/` | `engine.js` (memuat Rust), `view3d.js` (pengganti `MapView`), `land.js` dan `ground.js` (daratan), `trees.js`, `town.js`, `pieces.js` (miniatur), `air.js`, `lanes.js` |

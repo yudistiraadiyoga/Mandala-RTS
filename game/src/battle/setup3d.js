@@ -1,5 +1,5 @@
 // Menyusun angka keseimbangan untuk simulasi 3D di Rust. Tidak ada angka baru di sini: semuanya diambil dari game/src/data/.
-// Urutannya harus sama dengan crates/mandala-sim/src/combat/setup.rs.
+// Urutannya harus sama dengan crates/mandala-sim/src/lab/setup.rs.
 import { UNITS } from '../data/units.js';
 import { DOCTRINES, FATIGUE, MORALE, TIRE } from '../data/combat.js';
 

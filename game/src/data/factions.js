@@ -40,7 +40,7 @@ export const FACTIONS = {
   },
   malaka: {
     name: 'Kesultanan Malaka', color: '#1d6b45', culture: 'nusantara', religion: 'islam', playable: true, personality: 'pedagang',
-    difficulty: 'Sulit', gold: 3200, wibawa: 35, techs: ['jalurrempah'],
+    difficulty: 'Sulit', gold: 3200, wibawa: 35, techs: ['jalurrempah'], capitalBuildings: { tembok: 2, pelabuhan: 2 },
     style: 'Dagang dan diplomasi',
     trait: 'Pajak pelabuhan tertinggi (+50% pendapatan pelabuhan); hubungan dagang lebih mudah.',
     intro: 'Parameswara baru saja mendirikan Malaka di tepi selat tersibuk di Asia. Kerajaanmu kecil, tetapi setiap kapal yang lewat adalah emas. Kuasai jalur rempah lewat dagang dan diplomasi.',
@@ -51,7 +51,7 @@ export const FACTIONS = {
   },
   ayutthaya: {
     name: 'Ayutthaya', color: '#d07a1c', culture: 'tenggara', religion: 'theravada', playable: true, personality: 'ekspansionis',
-    difficulty: 'Mudah', gold: 2400, wibawa: 50, techs: [],
+    difficulty: 'Mudah', gold: 2400, wibawa: 50, techs: [], capitalBuildings: { tembok: 2 }, startBuildings: { sukhothai: { tembok: 1 } },
     style: 'Ekspansi darat di lembah sungai',
     trait: 'Gajah perang; panen padi berlimpah (+15% pendapatan provinsi sawah).',
     intro: 'Ayutthaya menguasai lembah Chao Phraya yang subur. Di utara ada Sukhothai dan Lanna, di timur Angkor yang mulai rapuh. Bangun kekuatan gajah perangmu dan jadilah penguasa daratan Asia Tenggara.',
@@ -63,7 +63,7 @@ export const FACTIONS = {
   },
   daiviet: {
     name: 'Đại Việt', color: '#7a3b96', culture: 'tenggara', religion: 'mahayana', playable: true, personality: 'bertahan',
-    difficulty: 'Sulit', gold: 2200, wibawa: 45, techs: ['mesiu'], capitalBuildings: { bengkel: 1 },
+    difficulty: 'Sulit', gold: 2200, wibawa: 45, techs: ['mesiu'], capitalBuildings: { bengkel: 1, tembok: 2 },
     style: 'Bertahan, lalu ekspansi ke selatan',
     trait: 'Senjata api sejak awal; bonus bertahan di hutan dan bukit (+10 moral).',
     intro: 'Dinasti Hồ memerintah Đại Việt, tetapi Kaisar Yongle dari Ming sedang mencari alasan untuk menyerbu. Pertahankan Thăng Long dari raksasa utara, lalu tekan Champa di selatan.',

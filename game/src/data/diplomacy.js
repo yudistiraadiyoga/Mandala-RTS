@@ -44,10 +44,13 @@ export const TRUST = {
 // the friendliest neighbour it would still attack; and from which share of its own power it fears a neighbour.
 // A long peace makes courts restless: after `calm` turns the wish for war doubles, up to `most` times, and good relations hold back less.
 // It also asks for less superiority: `ratio` less per turn after `calm`, down to `ratioMin`, so equal giants do not stare at each other for ever.
-export const AI_PEACE = { calm: 12, most: 4, relation: 1.2, relationMax: 45, ratio: 0.02, ratioMin: 0.9, stale: 20, part: 0.03, uneasy: 0.3 }; // stale, part: after so many quiet turns an alliance without a common foe or fear may be ended
+export const AI_PEACE = { calm: 12, most: 4, relation: 1.2, relationMax: 45, ratio: 0.02, ratioMin: 0.9, stale: 20, part: 0.03, uneasy: 0.3, submit: { turns: 1, ratio: 1.6, chance: 0.6, last: 3, fallen: 6, crush: 6, floor: -90 } }; // submit: from which turn of a war, and against how much more power, a realm offers to become a vassal; with `last` provinces left, within `fallen` turns of losing its capital, or against `crush` times its power, it takes terms down to `floor`; stale, part: after so many quiet turns an alliance without a common foe or fear may be ended
+// How often a court reaches beyond its Mandala: the chance per turn that its armies go for cities in the outer ring, and that it starts a war against a realm whose capital lies there.
+// land: how much a poor land of another people puts an army off (a power of its income).
+export const AI_REACH = { army: 0.2, war: 0.15, land: 3 };
 // A coalition strikes the realm everybody fears when its members together have this share of his power.
 // Only a realm that holds `provs` provinces, and not again within `rest` turns of the last coalition.
-export const COALITION = { chance: 0.15, share: 1.0, provs: 30, rest: 24 };
+export const COALITION = { chance: 0.25, share: 1.0, provs: 30, rest: 24 };
 export const AI_DIPLO = {
   ekspansionis: { war: 0.1, ratio: 1.3, relation: 10, pact: 0.02, fear: 1.3, trade: 0.1, drop: 0.05 },
   oportunis: { war: 0.06, ratio: 1.7, relation: -10, pact: 0.03, fear: 0.9, trade: 0.1, drop: 0.08 },

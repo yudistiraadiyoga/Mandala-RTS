@@ -77,14 +77,21 @@ if (tinta > 0.0) { float k = dot(outgoingLight, vec3(0.3, 0.59, 0.11)); outgoing
 
 // Pohon medan laga punya shader sendiri. Lembar daun bertumpuk-tumpuk, jadi pekerjaan per piksel di sini paling mahal di seluruh hutan:
 // warna dan kadar tembus pandang cukup dihitung per titik, lalu tiap piksel daun hanya membaca satu tekstur dan membandingkan satu angka.
+// Lembar daun tidak ditipiskan per piksel: `helai` memuat titik tengah lembar dan 2 + gilirannya, dan lembar yang belum kebagian giliran
+// menciut ke titik itu, sehingga kartu grafis tidak mengisi satu piksel pun untuknya. Bentuk tanpa `helai` membaca nilai bawaan (0, 0, 0, 1).
 const TREE_V = `
 vWarna = pow(vRupa.rgb, vec3(2.2)); vWarna = mix(vWarna, vWarna * pow(corak.rgb, vec3(2.2)), clamp(vTim, 0.0, 1.0)); if (mod(nasib, 2.0) > 0.5) vWarna = vWarna * 0.08 + 0.014;
-float dekat = distance(vDunia, cameraPosition); if (uv.x < -0.5) dekat = dekat * 0.36 - 2.0; vAda = (dekat - 5.0) / 4.0; // ranting di depan kamera tidak menutupi layar; inti tajuk sudah hilang pada jarak 20-30 meter
+bool lembar = helai.w > 1.5; vec3 pusat = lembar ? (instanceMatrix * vec4(helai.xyz, 1.0)).xyz : vDunia;
+float dekat = distance(pusat, cameraPosition), celah = 1.0; if (uv.x < -0.5) dekat = dekat * 0.36 - 2.0; // inti tajuk sudah hilang pada jarak 20-30 meter
 if (lihat.w > 0.0) { // pohon di antara kamera dan titik yang dilihat
-  vec3 garis = lihat.xyz - cameraPosition, q = vDunia - cameraPosition; float maju = dot(q, garis) / dot(garis, garis);
-  if (maju < 0.93) vAda = min(vAda, max(0.10, smoothstep(0.75, 1.1, length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02))) + smoothstep(0.86, 0.93, maju)));
+  vec3 garis = lihat.xyz - cameraPosition, q = pusat - cameraPosition; float maju = dot(q, garis) / dot(garis, garis);
+  if (maju < 0.93) celah = max(0.10, smoothstep(0.75, 1.1, length(q - garis * maju) / (length(garis) * lihat.w * max(maju, 0.02))) + smoothstep(0.86, 0.93, maju));
 }
-if (nasib > 1.5) vAda = min(vAda, 0.375);
+if (lembar) { // ranting di depan kamera menghilang; tanpa inti yang menutupi sisi belakangnya, tajuk dekat cukup memakai sebagian lembar
+  float ada = min(clamp((dekat - 6.0) / 8.0, 0.0, 1.0) * mix(lebat, 1.0, smoothstep(18.0, 36.0, dekat)), celah > 0.99 ? 1.0 : celah * 0.8); if (nasib > 1.5) ada = min(ada, 0.6);
+  transformed = mix(helai.xyz, transformed, clamp((ada * 1.15 - (helai.w - 2.0)) / 0.15, 0.0, 1.0)); vAda = nasib > 1.5 ? 0.625 : 1.0;
+} else { if (uv.x < -0.5) celah *= celah; vAda = min((dekat - 5.0) / 4.0, celah); // inti lebih cepat tembus daripada lembarnya
+  if (nasib > 1.5) vAda = min(vAda, 0.375); }
 `;
 const TREE_F = `
 if (vAda < 1.0) { vec2 k = mod(floor(gl_FragCoord.xy), 4.0); if (fract((k.x * 5.0 + k.y * 11.0) / 16.0 + 0.03) > vAda) discard; }
@@ -100,13 +107,13 @@ diffuseColor.rgb = w;
 
 export class Stock extends THREE.Group {
   constructor({ shapes, face }, uniforms, { shadow = true, trees = false } = {}) {
-    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4() }, ...uniforms };
+    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4() }, lebat: { value: 1 }, ...uniforms };
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U);
       if (trees) {
         const own = 'varying vec3 vWarna; varying float vAda;';
-        s.vertexShader = own + 'uniform vec4 lihat;' + HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V + TREE_V); s.fragmentShader = own + HEAD_F + s.fragmentShader.replace('#include <color_fragment>', TREE_F); return;
+        s.vertexShader = own + 'attribute vec4 helai; uniform vec4 lihat; uniform float lebat;' + HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V + TREE_V); s.fragmentShader = own + HEAD_F + s.fragmentShader.replace('#include <color_fragment>', TREE_F); return;
       }
       s.vertexShader = HEAD_V + s.vertexShader.replace('#include <begin_vertex>', BODY_V);
       s.fragmentShader = HEAD_F + s.fragmentShader.replace('#include <color_fragment>', COLOR_F).replace('#include <opaque_fragment>', LIGHT_F + '#include <opaque_fragment>');

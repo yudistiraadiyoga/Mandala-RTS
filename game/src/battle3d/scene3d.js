@@ -15,11 +15,11 @@ import { audio } from '../audio.js';
 import { Land, STAIN } from './land.js';
 import { Pen, Screen } from './pen.js';
 import { GpuClock } from '../render3d/gpuclock.js';
-import { Things } from './things.js';
+import { LUSH, Things } from './things.js';
 import { DUST, FIRE, FLASH, MUD, Puffs, SMOKE, SOOT } from './puffs.js';
 
 export const FOV = 40;
-const BUSY = 10.5, SOFT = 0.58, NEAR = 48, NEAR_MIN = 24; // milidetik kartu grafis per frame, ketajaman terendah, jatah prajurit paling rinci
+const BUSY = 10.5, CRISP = 0.75, SOFT = 0.58, NEAR = 48, NEAR_MIN = 24; // milidetik kartu grafis per frame, ketajaman saat semua penghematan lain sudah dipakai, ketajaman terendah, jatah prajurit paling rinci
 const SHOT = 5, LAND = 6, BURST = 7, STOMP = 8, BALL = 5, ROCKET = 6; // `Kind` dan `Shot` di Rust
 const rand = (a, b) => a + Math.random() * (b - a), V = new THREE.Vector3(), M4 = new THREE.Matrix4();
 const AIR = { // langit, matahari, cahaya langit, kekuatan matahari, kabut dekat, kabut jauh
@@ -54,11 +54,11 @@ export class Scene3D extends Scene {
     this.clock = new GpuClock(r.getContext()); this.spent = []; this.clock.got = ms => this.spent.push(ms); this.sharp = 1; this.near = NEAR; this.pacer = new Pacer(n => bridge.sim.set_lod(14, 55, this.near, n)); this.heavy = 0; this.lastEffect = -1; this.townKey = ''; this.oil = 0;
   }
   resize(W, H, dpr) { this.W = W; this.H = H; const k = this.scale = Math.min(1.25, dpr); this.renderer.setPixelRatio(k); this.renderer.setSize(W, H, false); this.frame.setSize(Math.max(1, Math.round(W * k)), Math.max(1, Math.round(H * k))); this.screen.material.uniforms.layar.value.set(W, H); this.focus(this.sharp); this.camera.aspect = W / H; this.camera.updateProjectionMatrix(); }
-  // Ketajaman gambar 3D: hanya sebagian tekstur yang diisi, jadi mengubahnya tidak membuat tekstur baru. Jatah prajurit paling rinci ikut
-  // turun: yang terdekat tetap rinci, sisanya memakai LOD1, yang juga berwajah.
+  // Ketajaman gambar 3D: hanya sebagian tekstur yang diisi, jadi mengubahnya tidak membuat tekstur baru. Jatah prajurit paling rinci
+  // (sisanya memakai LOD1, yang juga berwajah) dan kerapatan daun dekat habis dihemat lebih dulu, di CRISP. Di bawah itu hanya ketajaman yang turun.
   focus(k) {
     const f = this.frame, w = Math.max(1, Math.round(f.width * k)), h = Math.max(1, Math.round(f.height * k)), U = this.screen.material.uniforms; this.sharp = k; this.size = [w, h];
-    const near = Math.round(NEAR_MIN + (NEAR - NEAR_MIN) * Math.max(0, k - SOFT) / (1 - SOFT)); if (near !== this.near) { this.near = near; this.pacer.apply(this.pacer.quota); }
+    const room = Math.max(0, k - CRISP) / (1 - CRISP), near = Math.round(NEAR_MIN + (NEAR - NEAR_MIN) * room); this.things.lush.value = LUSH * (0.6 + 0.4 * room); if (near !== this.near) { this.near = near; this.pacer.apply(this.pacer.quota); }
     f.viewport.set(0, 0, w, h); f.scissor.set(0, 0, w, h); f.scissorTest = true; U.bagian.value.set(w / f.width, h / f.height, 1 / f.width, 1 / f.height); U.tajam.value = k < 0.97 ? 0.10 + 0.35 * (1 - k) : 0;
   }
   // Model dan teksturnya dipakai lagi oleh laga berikutnya; dispose() hanya melepas salinannya di kartu grafis.
@@ -127,7 +127,7 @@ export class Scene3D extends Scene {
     const F = v.focus; this.things.seen.value.set(F.x, F.y + 1, F.z, 0.32 * Math.max(0, Math.min(1, (100 - v.dist()) / 30))); // atap di depan titik yang dilihat jadi tembus pandang
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const moved = this.bridge.frame(al, this.pv.elements, cam.position); this.crowd.update(moved); this.shots.update(moved);
-    this.gore.update(this.bridge.events, this.sdt); for (const e of this.gore.heard) if (e.kind >= SHOT) this.react(e); this.trails();
+    this.gore.update(this.bridge.events, this.sdt, cam.position); for (const e of this.gore.heard) if (e.kind >= SHOT) this.react(e); this.trails();
     this.things.carry(S.units); this.towerShots(); this.puffs.tick(this.sdt, this.world.fog);
     this.clock.begin(); this.things.woods?.shoot(r, cam, [this.dome, this.sun]); r.setRenderTarget(this.frame); r.render(this.world, cam); r.setRenderTarget(null); this.stats = r.info.render;
     // lapisan atas

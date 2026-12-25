@@ -139,8 +139,8 @@ function aiCoalition(s, f, foe) {
 // A realm at war that would rather serve than vanish. The terms are the ones it would accept from a player, and worse ones when its throne is about to fall.
 function bendKnee(s, f, e, rng) {
   const L0 = AI_PEACE.submit, mine = R.factionPower(s, f), theirs = R.factionPower(s, e); if (f === s.player || !R.atWar(s, f, e) || mine * L0.ratio >= theirs || rng() >= L0.chance) return false;
-  const d = { from: f, to: e, items: [{ k: 'vassal', by: f }] }, v = D.dealValue(s, d, f), dire = R.ownedProvinces(s, f).length <= L0.last || mine * L0.crush < theirs || s.turn - (s.factions[f].lostCapital ?? -99) <= L0.fallen;
-  return (dire || !R.vassalsOf(s, f).length) && !v.blocked && v.score >= (dire ? L0.floor : 0) && offerDeal(s, d); // its own vassals follow it to the new overlord
+  const d = { from: f, to: e, items: [{ k: 'vassal', by: f }] }, v = D.dealValue(s, d, f), long = s.turn - (s.wars[[f, e].sort().join('|')]?.start ?? s.turn) >= L0.turns, dire = R.ownedProvinces(s, f).length <= L0.last || long && mine * L0.crush < theirs || s.turn - (s.factions[f].lostCapital ?? -99) <= L0.fallen;
+  return (dire || long && !R.vassalsOf(s, f).length) && !v.blocked && v.score >= (dire ? L0.floor : 0) && offerDeal(s, d); // its own vassals follow it to the new overlord
 }
 
 function aiDiplomacy(s, f, rng) {
@@ -152,7 +152,7 @@ function aiDiplomacy(s, f, rng) {
     const w = s.wars[[f, e].sort().join('|')]; const turns = s.turn - (w?.start ?? s.turn);
     const theirP = R.factionPower(s, e), losing = turns >= 6 && myP < theirP * 0.85;
     // a realm that is being overrun bends the knee instead of vanishing, when the terms are ones it would accept from a player too
-    if (turns >= AI_PEACE.submit.turns && bendKnee(s, f, e, rng)) return;
+    if (turns >= 1 && bendKnee(s, f, e, rng)) return;
     if (!losing && turns < 24 && !(turns >= 10 && rng() < 0.15)) continue;
     if (e === s.player && rng() >= 0.4) continue;
     const d = D.single('peace', f, e);
@@ -436,7 +436,7 @@ function aiBlockade(s, f, army, view, whole, path, rng) {
   const L0 = FLEET.ai, held = army.sea && PROV_IDS.find(p => G.portClosed(s, p) === army);
   if (held) { if (whole < L0.tired) { homeward(s, army); return true; } if (rng() > 0.15) return true; }
   if (!R.ownedProvinces(s, f).some(p => PROV[p].coastal) && !FACTIONS[f].seaborne) return false; // tanpa pelabuhan sendiri tidak ada tempat pulang
-  if (whole < L0.tired || R.seaRange(s, f, army.prov, army) < L0.skill || rng() > L0.blockade * (path ? 0.4 : 1)) return false;
+  if (whole < L0.tired || R.seaRange(s, f, army.prov, army) < L0.skill || rng() > L0.blockade * (path ? L0.busy : 1)) return false;
   const danger = view.foes.reduce((t, e) => t + (e.army.sea ? fleetPower(s, e.army) : 0), 0); if (fleetPower(s, army) < danger) return false;
   const pick = PROV_IDS.filter(p => PROV[p].coastal && s.provinces[p].buildings.pelabuhan && R.atWar(s, f, s.provinces[p].owner) && !G.portClosed(s, p)).map(p => ({ p, at: G.offshore(s, p) })).filter(q => q.at)
     .sort((a, b) => s.provinces[b.p].buildings.pelabuhan * 60 - b.at.cost - s.provinces[a.p].buildings.pelabuhan * 60 + a.at.cost)[0]; if (!pick) return false;

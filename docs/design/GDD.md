@@ -101,8 +101,8 @@ Keputusannya adalah **empat agen di peta kampanye** (Telik Sandi, Duta, Pemuka A
 | Slice 4 | Peta kampanye 3D kontinu | Selesai |
 | Slice 5 | Delapan budaya, 158 unit, 164 tokoh, uji beban akhir | Selesai |
 | Wave 1–2 | Audit 2026-12-25: performa hutan, pelabuhan, gore, prajurit enam budaya, dan benteng skala medan laga | Selesai |
-| Wave 3 | Laut: Zone of Control armada, pertempuran laut 2.5D dan 3D, pernikahan politik, dan Portugis 1511 | Selesai dikerjakan, menunggu konfirmasi |
-| Wave 4 | Sapuan banyak benih di Colab dan penyetelan keseimbangan | Belum dimulai |
+| Wave 3 | Laut: Zone of Control armada, pertempuran laut 2.5D dan 3D, pernikahan politik, dan Portugis 1511 | Selesai |
+| Wave 4 | Sapuan banyak benih, keseimbangan kerajaan dan armada, status ADR-003, dan dokumen 3D | Selesai dikerjakan, menunggu konfirmasi |
 
 ## Status prototipe (v0.4)
 
@@ -484,8 +484,9 @@ Angka lengkap ada di `game/src/data/siege.js`.
 Pertempuran laut memakai simulasi sendiri ([ADR-004](../adr/004-pertempuran-laut.md)) dan bisa dimainkan di 2.5D maupun 3D. Angkanya di `game/src/data/naval.js`.
 
 - **Kapal:** 14 jenis. Tiap budaya punya satu kapal layar dan satu kapal dayung, misalnya jong dan lancaran (Nusantara) atau maengseon dan geomseon (Joseon). Unit tombak dan pedang naik kapal dayung; pemanah, meriam, kavaleri, dan panglima naik kapal layar. Portugis memakai nau dan karavel, keduanya kapal layar. Bangsa stepa menyewa dau dan terrada.
-- **Angin:** kapal layar melaju 1,5 kali lebih cepat dengan angin dari belakang dan melambat saat melawan angin. Kapal dayung tidak terpengaruh, tetapi pendayungnya lelah. Arah angin mengikuti musim, wilayah, dan arah datangnya serangan di peta.
+- **Angin:** kapal layar melaju 1,5 kali lebih cepat dengan angin dari belakang dan melambat saat melawan angin. Kapal dayung tidak terpengaruh, tetapi pendayungnya lelah. Panah yang terbang searah angin lebih sering kena daripada yang melawan angin. Arah angin mengikuti musim, wilayah, dan arah datangnya serangan di peta.
 - **Tiga sikap:** Tembak (Z), Tubruk (X), dan Naik kapal (C). Tubrukan paling kuat ke lambung samping. Saat naik kapal, geladak yang lebih tinggi untung, dan pasukan di atasnya bertempur dengan rumus jarak dekat yang sama seperti di darat.
+- **Meriam kapal** zaman ini kecil: tiap kapal membawa mesiu untuk 8 salvo, dan pelurunya merobek layar serta menggerus lambung, bukan menenggelamkan sekali tembak. Setelah mesiu habis, kapal kembali mengandalkan panah dan geladak.
 - **Panah api** membakar layar dan geladak, tetapi membunuh lebih sedikit orang dan lemah saat hujan.
 - **Akhir laga:** kapal bisa tenggelam, direbut, atau lari. Kapal rampasan memberi emas, dan sebagian awak kapal karam selamat.
 - **Hasil otomatis** menjalankan simulasi yang sama dengan AI di kedua pihak, jadi tidak ada rumus terpisah.
@@ -610,7 +611,7 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - AI diplomasi memakai daftar alasan sikap yang sama dengan yang dilihat pemain, jadi keputusannya bisa dipahami.
 - AI kaya yang sudah tidak punya proyek menurunkan pajak, lalu membelanjakan emas di atas kira-kira dua giliran pendapatan untuk monumen dan perayaan (Wibawa +0,5).
 - **AI menghormati Sistem Mandala.** Kota di lingkar luar menambah korupsi dan menurunkan ketertiban, jadi pasukan AI hanya sesekali mengejarnya, dan AI jarang memulai perang melawan kerajaan yang seluruhnya berada di lingkar itu. Tanah miskin milik bangsa lain juga kurang menarik. Angkanya `AI_REACH` di `game/src/data/diplomacy.js`.
-- **Tunduk daripada lenyap.** Kerajaan AI yang kalah jauh menawarkan diri menjadi vassal bila syaratnya bisa ia terima, dengan Deal Value yang sama seperti saat pemain memintanya. Syaratnya lebih longgar bila tersisa 3 provinsi atau ibu kotanya baru jatuh. Tawaran yang sama bisa datang kepada pemain.
+- **Tunduk daripada lenyap.** Kerajaan AI yang kalah jauh menawarkan diri menjadi vassal bila syaratnya bisa ia terima, dengan Deal Value yang sama seperti saat pemain memintanya. Biasanya setelah empat giliran perang. Syaratnya lebih longgar, dan bisa seketika, bila tersisa 2 provinsi atau ibu kotanya baru jatuh; juga setelah empat giliran melawan pihak yang enam kali lebih kuat. Vassalnya ikut berpindah ke penguasa baru. Tawaran yang sama bisa datang kepada pemain.
 
 ### AI pertempuran
 

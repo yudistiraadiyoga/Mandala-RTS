@@ -69,7 +69,7 @@ export const FLEET_WORTH = { ship: 0.15, guns: 15, men: 0.55, heavy: 1.3, crew: 
 export const FLEET = {
   zoc: 18, blockade: 22, join: 24, retreat: 40, attrition: 0.015,
   storm: { chance: 0.16, loss: [0.03, 0.12], skill: 0.14, seas: [{ lon: [40, 95], lat: [4, 40], season: 'timur' }, { lon: [105, 160], lat: [14, 60], season: 'timur' }] }, // badai; skill: tiap jangkauan pelayaran mengurangi kerugian; laut lain berbadai pada Musim Barat
-  ai: { foe: 15, home: 12, blockade: 0.8, skill: 2, tired: 0.72 }, // nilai menyerang armada musuh, tambahannya bila armada itu menutup pelabuhan sendiri; peluang pasukan pelaut (jangkauan >= skill) memblokade, dan sisa kekuatan yang membuatnya pulang
+  ai: { foe: 28, home: 30, blockade: 0.8, busy: 0.6, skill: 2, tired: 0.72 }, // nilai menyerang armada musuh, tambahannya bila armada itu menutup pelabuhan sendiri; peluang pasukan pelaut (jangkauan >= skill) memblokade, bagian peluang itu bila ada kota yang bisa dituju lewat darat (busy), dan sisa kekuatan yang membuatnya pulang
 };
 export const STANCES = {
   tembak: { icon: 'fire', key: 'Z', name: { id: 'Tembak', en: 'Shoot' }, desc: { id: 'Jaga jarak dan hujani lawan dengan panah atau meriam.', en: 'Keep the distance and pour arrows or cannon fire on the enemy.' } },

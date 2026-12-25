@@ -6,6 +6,16 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Kerajaan besar lebih tahan dan armada lebih seimbang
+
+- Kerajaan yang diperintah komputer menjaga wilayah di sekitar ibu kotanya. Mereka jarang lagi merebut kota yang sangat jauh, atau memerangi kerajaan di luar lingkar Mandala mereka.
+- Kerajaan yang hampir kalah menawarkan diri menjadi vassal daripada lenyap, juga kepadamu. Vassalnya ikut berpindah. Ayutthaya, Ming, dan Majapahit sekarang jauh lebih sering bertahan melewati giliran 100.
+- Setiap ibu kota dijaga 3 pasukan pengawal istana. Malaka, Ayutthaya, dan Đại Việt memulai kampanye dengan tembok yang lebih kuat.
+- Koalisi melawan kerajaan yang terlalu besar lebih sering terbentuk.
+- Meriam kapal lebih lemah dan mesiunya habis setelah 8 salvo, jadi kapal dayung tetap berguna sampai akhir kampanye. Sisa mesiu tampil di keterangan kapal.
+- Panah lebih sering kena bila terbang searah angin.
+- Dau, parau, terrada, dan perahu perang lebih kokoh. Komputer lebih sering memblokade pelabuhan dan menyerang armada.
+
 ### Perang laut, pernikahan politik, dan Portugis 1511
 
 - Di peta 3D, pasukan yang menyeberang menjadi armada. Armada menjaga perairan di sekitarnya, mencegat lawan yang lewat, memblokade pelabuhan, dan bisa dihantam badai musim.

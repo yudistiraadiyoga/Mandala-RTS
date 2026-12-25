@@ -183,6 +183,7 @@ State adalah satu objek yang bisa di-JSON-kan. Itulah isi simpanan, melalui `ser
 | `STAGES`, `GEAR` | Empat tahap dan empat alat kepung: harga, batas, nama, keterangan |
 | `FORTS`, `FORT_OF`, `LEVEL_HP` | Sifat tiap benteng, benteng tiap budaya, HP per tingkat tembok |
 | `WALL_GAIN`, `WALL_LOSS`, `AUTO` | Nilai tembok untuk hasil otomatis dan perkiraan AI |
+| `GARRISON` | Unit garnisun: dasar, per tingkat pemerintahan, per tingkat tembok, dan pengawal ibu kota |
 | `AI_SIEGE` | Ambang kekuatan AI untuk menyerbu, mengepung, dan pergi |
 | `ASSAULT`, `BURNT_LOSS` | Angka penyerbuan: pendobrak, panjat, menara, minyak, api, titik rebut |
 
@@ -224,7 +225,8 @@ Kesepakatan adalah satu objek. Nilainya dihitung `dealValue(s, d)` dari sisi `to
 | `DEAL` | Lama perjanjian, nilai emas, provinsi, sumber daya, syarat vassal, dan pengaman terhadap eksploitasi |
 | `TRUST` | Keandalan: awal, pemulihan, hukuman, dan nama tingkatnya |
 | `MARRY` | Pernikahan: lama, batas, nilai bagi tiap istana, klaim takhta, dan kebiasaan AI |
-| `AI_DIPLO`, `AI_PEACE`, `COALITION` | Kebiasaan tiap kepribadian, kegelisahan setelah lama damai, dan koalisi |
+| `AI_DIPLO`, `AI_PEACE`, `COALITION` | Kebiasaan tiap kepribadian, kegelisahan setelah lama damai, koalisi, dan syarat kerajaan kalah menjadi vassal (`AI_PEACE.submit`) |
+| `AI_REACH` | Peluang AI mengejar kota atau memulai perang di lingkar luar Mandala, dan keengganannya terhadap tanah miskin bangsa lain |
 
 ## Politik internal: `game/src/data/politics.js`
 

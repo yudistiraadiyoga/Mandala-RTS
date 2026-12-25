@@ -110,7 +110,7 @@ diffuseColor.rgb = w;
 
 export class Stock extends THREE.Group {
   constructor({ shapes, face }, uniforms, { shadow = true, trees = false } = {}) {
-    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4() }, lebat: { value: 1 }, ...uniforms };
+    super(); this.shapes = shapes; this.sets = {}; this.shadow = shadow; this.U = { wajah: { value: face }, salju: { value: 0 }, basah: { value: 0 }, waktu: { value: 0 }, rinci: { value: 0 }, pola: { value: null }, lihat: { value: new THREE.Vector4(0, 0, 0, 0) }, lebat: { value: 1 }, ...uniforms };
     this.mat = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     this.mat.onBeforeCompile = s => {
       Object.assign(s.uniforms, this.U);

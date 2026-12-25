@@ -13,13 +13,15 @@ export const PLANT = { x: 750, z: 550 }; // titik (0, 0) tampilan ada di tengah 
 
 export class Ships extends THREE.Group {
   constructor(sim, kit, colors, pieces, uniforms) {
-    super(); this.sim = sim; this.info = kit.info.kapal; this.hulls = new Walls(kit, { value: new THREE.Vector4() }, true); this.men = new Stock(pieces, uniforms); this.cloth = new Walls(kit, { value: new THREE.Vector4() }, true); this.tints = colors.map(tint); this.white = { r: 1, g: 1, b: 1 };
+    super(); this.sim = sim; this.info = kit.info.kapal; this.hulls = new Walls(kit, { value: new THREE.Vector4(0, 0, 0, 0) }, true); this.men = new Stock(pieces, uniforms); this.cloth = new Walls(kit, { value: new THREE.Vector4(0, 0, 0, 0) }, true); this.tints = colors.map(tint); this.white = { r: 1, g: 1, b: 1 };
     this.add(this.hulls, this.cloth, this.men); this.matrixAutoUpdate = false; this.pose = new Map(); for (const s of sim.ships) this.pose.set(s, { roll: 0, pitch: 0, fill: 1, yaw: 0, row: Math.random() * 6, spots: this.spots(s), m: new THREE.Matrix4(), y: 0 });
   }
-  // Tempat berdiri tiap awak di geladak: [melintang -1..1, letak memanjang, tinggi, setengah lebar, arah, irama].
+  // Tempat berdiri tiap awak di geladak: [melintang, letak memanjang, tinggi, setengah lebar, arah, irama].
   spots(s) {
-    const D = this.info[s.key].geladak, n = Math.min(s.rig === 'dayung' ? 26 : s.ship.len > 40 ? 40 : 30, Math.max(16, Math.round(s.startMen / 3))), out = [], seed = hashStr(s.key + s.id) % 997;
-    for (let i = 0; i < n; i++) { const r1 = frac(seed * 0.137 + i * 0.618034), r2 = frac(seed * 0.71 + i * 0.7548777), f = 0.06 + r1 * 0.88, k = f * (D.length - 1), j = Math.min(D.length - 2, Math.floor(k)), u = k - j, z = mix(D[j][0], D[j + 1][0], u), y = mix(D[j][1], D[j + 1][1], u), w = mix(D[j][2], D[j + 1][2], u), edge = i % 3 ? (r2 < 0.5 ? -1 : 1) * (0.62 + 0.24 * frac(r2 * 7.3)) : (r2 - 0.5) * 0.9; out.push([edge, z, y, w, (edge < 0 ? -1 : 1) * Math.PI / 2 + (r1 - 0.5), r2 * 6.28]); } return out;
+    const D = this.info[s.key].geladak, up = this.info[s.key].rumah || [], n = Math.min(s.rig === 'dayung' ? 26 : s.ship.len > 40 ? 40 : 30, Math.max(16, Math.round(s.startMen / 3))), out = [], seed = hashStr(s.key + s.id) % 997;
+    for (let i = 0; i < n; i++) { const r1 = frac(seed * 0.137 + i * 0.618034), r2 = frac(seed * 0.71 + i * 0.7548777), f = 0.06 + r1 * 0.88, k = f * (D.length - 1), j = Math.min(D.length - 2, Math.floor(k)), u = k - j, z = mix(D[j][0], D[j + 1][0], u), y = mix(D[j][1], D[j + 1][1], u), w = mix(D[j][2], D[j + 1][2], u), edge = i % 3 ? (r2 < 0.5 ? -1 : 1) * (0.62 + 0.24 * frac(r2 * 7.3)) : (r2 - 0.5) * 0.9; const on = up.filter(h => Math.abs(z - h[0]) < h[1] - 0.3 && (h[3] >= 0 ? Math.abs(edge) * w < h[2] + 0.5 : Math.abs(edge) * w < h[2] + 0.3)).sort((a, b) => b[3] - a[3])[0];
+      // Di atas geladak tempur, atau di samping rumah beratap.
+      const side = edge < 0 ? -1 : 1, x = !on ? edge * w : on[3] >= 0 ? edge * Math.max(0.3, on[2] - 0.3) : side * Math.min(w * 0.92, on[2] + 0.45); out.push([x, z, on?.[3] >= 0 ? on[3] : y, w, side * Math.PI / 2 + (r1 - 0.5), r2 * 6.28]); } return out;
   }
   update(dt, sdt, t, eye) {
     const S0 = this.sim, H = this.hulls, C = this.cloth, N = this.men, W = S0.wind; let near = 0; H.begin(); C.begin(); N.begin();
@@ -43,7 +45,7 @@ export class Ships extends THREE.Group {
     const rich = d < MEN_NEAR && near < CROWD, kind = 'pasukan_' + (this.men.shapes['pasukan_' + s.def.culture] ? s.def.culture : 'nusantara'), row = (FACE_ROW[s.def.culture] || 0) + s.id % 4, n = Math.ceil(p.spots.length * s.men / s.startMen), link = s.holds ? this.sim.links.find(l => l.a === s || l.b === s) : null; let to = 0;
     if (link) { const o = link.a === s ? link.b : link.a; to = Math.sign(-(o.rx - s.rx) * Math.sin(s.ra) + (o.ry - s.ry) * Math.cos(s.ra)) || 1; to = -to; } // sisi kapal lawan
     for (let i = 0; i < n; i++) {
-      const q = p.spots[i]; let x = q[0] * q[3], z = q[1], y = q[2], turn = q[4], hop = 0; if (link && i % 4) { const beat = Math.sin(t * (3 + (i % 5) * 0.4) + q[5]); x = to * q[3] * (0.72 + 0.34 * frac(q[5]) + 0.10 * beat); z = q[1] * 0.75; turn = to * Math.PI / 2; hop = Math.max(0, beat) * 0.18; }
+      const q = p.spots[i]; let x = q[0], z = q[1], y = q[2], turn = q[4], hop = 0; if (link && i % 4) { const beat = Math.sin(t * (3 + (i % 5) * 0.4) + q[5]); x = to * q[3] * (0.72 + 0.34 * frac(q[5]) + 0.10 * beat); z = q[1] * 0.75; turn = to * Math.PI / 2; hop = Math.max(0, beat) * 0.18; }
       E.set(0, turn, 0); Q.setFromEuler(E); A.compose(P.set(x, y + hop, z), Q, S.setScalar(0.98)); B.multiplyMatrices(p.m, A); if (rich) { this.men.set(kind, B, col, row); near++; } else this.hulls.set('awak', B, col);
     }
     return near;

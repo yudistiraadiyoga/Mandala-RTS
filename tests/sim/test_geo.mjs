@@ -13,6 +13,9 @@ import { endTurn } from '../../game/src/core/turn.js';
 import * as N from '../../game/src/core/naval.js';
 import { FLEET } from '../../game/src/data/naval.js';
 import { UNITS } from '../../game/src/data/units.js';
+import { runEvents } from '../../game/src/core/events.js';
+import { updateFigures } from '../../game/src/core/figures.js';
+import { PORTUGIS } from '../../game/src/data/portugis.js';
 import { makeRng } from '../../game/src/core/util.js';
 import { PROV, PROV_IDS, NB } from '../../game/src/core/world.js';
 import { MAP } from '../../game/src/data/map.js';
@@ -21,6 +24,11 @@ import { ZOC, MOVE, NODE_KINDS } from '../../game/src/data/geo.js';
 const { map } = await loadMap(readFileSync(new URL('../../game/wasm/mandala_sim_bg.wasm', import.meta.url)));
 const hooks = { battle: async b => M.autoResolve(s0, b) }; let s0 = null;
 const TESTS = {
+  portugis() {
+    const s = s0 = newGame('ryukyu', { seed: 5, geo: true }); updateFigures(s, true); runEvents(s); s.turn = PORTUGIS.arrive; updateFigures(s, true); runEvents(s);
+    const [land, fleet] = R.factionArmies(s, 'portugis'); assert.equal(R.siegeOf(s, 'malaka')?.by, 'portugis'); assert.ok(fleet.sea, 'armada menunggu di laut, bukan di darat'); assert.ok(!land.sea, 'pasukan pendarat ada di darat');
+    assert.ok(G.portClosed(s, 'malaka'), 'armada menutup pelabuhan Malaka');
+  },
   peta() {
     assert.equal(map.hash(), '06c06b8f03a76d5b', 'bentuk daratan berubah: perbarui sidik jari ini bila memang disengaja');
     const sites = map.sites(), [,, cols] = map.size(), step = MAP.w / cols, near = [[step, 0], [-step, 0], [0, step], [0, -step]], closed = [];

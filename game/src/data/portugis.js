@@ -3,7 +3,7 @@
 export const PORTUGIS = {
   target: 'malaka',
   scout: 208, arrive: 212,
-  gold: 4000, wibawa: 40, techs: ['formasi', 'mesiu', 'zirah', 'meriam', 'navigasi'],
+  gold: 4000, wibawa: 40,
   // Tahun 1511: sekitar 18 kapal, 800 orang Portugis, dan ratusan prajurit Malabar. Skala pasukan mengikuti skala permainan.
   landing: ['por_fidalgo', 'por_fidalgo', 'por_rodeleiro', 'por_rodeleiro', 'por_piqueiro', 'por_piqueiro', 'por_espingardeiro', 'por_espingardeiro', 'por_besteiro', 'reg_mal_nair', 'por_falcao', 'por_falcao'],
   fleet: ['por_marujo', 'por_marujo', 'por_rodeleiro', 'por_besteiro', 'por_espingardeiro', 'por_falcao'],

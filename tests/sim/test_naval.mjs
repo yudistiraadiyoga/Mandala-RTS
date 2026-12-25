@@ -15,7 +15,8 @@ const duel = (a, b, o = {}) => { const s = new NavalSim({ seed: 5, sides: [side(
 
 const TESTS = {
   data_kapal() {
-    for (const c in CULTURES) { assert.ok(FLEETS[c], `budaya ${c} tidak punya kapal`); const [sail, oar] = FLEETS[c]; assert.equal(SHIPS[sail].rig, 'layar'); assert.equal(SHIPS[oar].rig, 'dayung'); }
+    for (const c in CULTURES) { assert.ok(FLEETS[c], `budaya ${c} tidak punya kapal`); const [sail, oar] = FLEETS[c]; assert.equal(SHIPS[sail].rig, 'layar'); assert.equal(SHIPS[oar].rig, CULTURES[c].foreign ? 'layar' : 'dayung', c); // armada samudra Portugis: nau dan karavel, tanpa dayung
+    }
     for (const k in SHIPS) { const K = SHIPS[k]; assert.ok(K.name.id && K.name.en && K.desc.id && K.desc.en, k); assert.ok(K.len > K.beam * 2 && K.hull > 300 && K.up > 0.4, k); }
     for (const t in UNITS) assert.ok(SHIPS[shipKey(UNITS[t].culture, t)], t); assert.equal(Object.keys(STANCES).length, 3);
   },

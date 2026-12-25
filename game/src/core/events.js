@@ -38,13 +38,13 @@ const portugisAshore = s => R.ownedProvinces(s, 'portugis').length > 0;
 function landPortugis(s) {
   const P = PORTUGIS, pid = P.target, old = s.provinces[pid].owner, fs = s.factions.portugis, rng = makeRng(s.seed + 1511 + s.turn);
   const crew = ids => { const a = createArmy(s, 'portugis', pid, ids, rng); for (const u of a.units) u.xp = P.xp; return a; };
-  Object.assign(fs, { alive: true, gold: Math.max(fs.gold, P.gold), wibawa: P.wibawa, techs: [...new Set([...fs.techs, ...P.techs])], capital: null });
+  Object.assign(fs, { alive: true, gold: Math.max(fs.gold, P.gold), wibawa: P.wibawa, capital: null });
   const army = crew(P.landing), fleet = crew(P.fleet);
   updateFigures(s); // Albuquerque memimpin pasukan pendarat
   if (old === 'rebels') { captureProvince(s, pid, 'portugis'); return old; }
   delete s.vassals.portugis; D.declareWar(s, 'portugis', old, { noCascade: true });
   besiege(s, army, pid);
-  if (s.geo && G.hasEngine()) { G.survey(s, fleet); const at = G.offshore(s, pid); if (at) G.place(s, fleet, ...at); }
+  if (s.geo && G.hasEngine()) { G.survey(s, fleet); const at = G.offshore(s, pid); if (at) G.place(s, fleet, at.x, at.y); }
   R.touch(s); return old;
 }
 

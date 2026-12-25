@@ -221,7 +221,7 @@ export const FACTIONS = {
   hosokawa: { name: 'Klan Hosokawa', color: '#c94f7c', culture: 'jepang', religion: 'shinto', event: true, personality: 'oportunis' },
   yamana: { name: 'Klan Yamana', color: '#9a5fd0', culture: 'jepang', religion: 'shinto', event: true, personality: 'oportunis' },
   // seaborne: hidup dari armadanya. Tidak runtuh saat kehilangan kota terakhir selama masih punya pasukan, dan hanya mengincar kota pelabuhan.
-  portugis: { name: 'Portugis (Estado da Índia)', color: '#e9e4d2', culture: 'portugal', religion: 'kristen', event: true, seaborne: true, marry: false, personality: 'ekspansionis' },
+  portugis: { name: 'Portugis (Estado da Índia)', color: '#e9e4d2', culture: 'portugal', religion: 'kristen', event: true, seaborne: true, techs: ['formasi', 'mesiu', 'zirah', 'meriam', 'navigasi'], marry: false, personality: 'ekspansionis' },
   rebels: { name: 'Pemberontak', color: '#6b6b6b', culture: null, religion: null, special: true },
 };
 

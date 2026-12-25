@@ -169,7 +169,7 @@ export class MainMenu {
     const render = () => {
       if (!armies) armies = [autoArmy(me, budget, 1), autoArmy(foe, budget, 2)];
       box.innerHTML = '';
-      const facs = PLAYABLE.map(f => [f, FACTIONS[f].name]);
+      const facs = [...PLAYABLE, ...Object.keys(FACTIONS).filter(f => FACTIONS[f].seaborne)].map(f => [f, FACTIONS[f].name]);
       box.append(el('h1', {}, T("Pertempuran kustom")),
         el('div', { class: 'fields' },
           sel(T("Pasukan Anda"), facs, () => me, v => me = v), sel(T("Musuh"), facs, () => foe, v => foe = v),

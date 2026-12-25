@@ -146,6 +146,8 @@ def meriam(m, at, s, besar=1.):
 
 def rumah_geladak(m, at, w, h, d, atap, warna_atap=KAYU_TUA, dinding=JATI, tinggi=1.0, lapis=PAPAN, team=0.):
     at = np.asarray(at, float)
+    # [letak, setengah panjang, setengah lebar, tinggi lantai atas]; -1 = beratap, awak lewat di sampingnya
+    m.rumah = getattr(m, 'rumah', []) + [[round(float(q), 3) for q in (at[2], d / 2, w / 2, at[1] + h + .18 if atap == 'geladak' else -1)]]
     m.kotak(at, (w, h, d), PAPAN, dinding, team=team)
     if not m.jauh:
         for z in np.linspace(-d * .3, d * .3, max(1, int(d / 2))):
@@ -307,6 +309,7 @@ def kapal(nama, jauh=False):
             m.kotak((x * B, D(t) + .08, Z(t)), (.8, .62, .8), PAPAN, c)
     info = dict(panjang=L, lebar=B, tiang=tiang, geladak=[[round(float(q), 3) for q in (Z(t), D(t) + (1.5 if nama == 'lancaran' and abs(t) < .5 else .1), H.lebar(t) * (.55 if nama == 'lancaran' and abs(t) < .5 else 1))] for t in np.linspace(-.9, .9, 13)],
                 dayung=[[round(float(q), 3) for q in (H.lebar(t) + .02, D(t) + .25, Z(t))] for t in np.linspace(-.62, .66, DAYUNG.get(nama, 0))])
+    info['rumah'] = getattr(m, 'rumah', [])
     return m, info
 
 

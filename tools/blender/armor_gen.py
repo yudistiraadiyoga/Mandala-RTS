@@ -91,10 +91,10 @@ def foot(m, k, lod, bare, sandal=None):
         return
     rows = [(-.062, .024, .030, .030), (-.040, .033, .043, .040), (.000, .034, .052, .055), (.055, .039, .036, .036), (.105, .044, .024, .024), (.150, .038, .015, .016), (.172, .020, .008, .010)]
     if lod == 1:
-        rows = [rows[i] for i in (1, 3, 5)]
+        rows = [rows[i] for i in (0, 2, 5)]  # tumit ikut dan ditutup, supaya tidak bolong dari belakang
     path = np.array([(x + s * .010 * max(z, 0) / .15, y, z) for z, _, _, y in rows])
     kw = dict(layer=PLAIN) if bare else dict(layer=CLOTH, color=(.93, .91, .85))  # tabi putih
-    m.tube(path, [r[1:3] for r in rows], by(lod, 8, 4), axes=(X, np.array([0, 1., 0])), bones=b, cap=(lod == 0, lod == 0), **kw)
+    m.tube(path, [r[1:3] for r in rows], by(lod, 8, 4), axes=(X, np.array([0, 1., 0])), bones=b, cap=(True, lod == 0), **kw)
     if bare:
         skin(m, n0)
         if lod == 0:
@@ -276,7 +276,7 @@ def samurai(lod, face, expr='focus', head=True, hat='kabuto', weapons=True):
     if lod < 2:
         for s in (1, -1):
             m.tube([(s * .090, 1.375, .132), (s * .100, 1.450, .060), (s * .104, 1.462, -.010), (s * .100, 1.446, -.070), (s * .092, 1.370, -.128)][:: by(lod, 1, 2)], [(.026, .009)] * by(lod, 5, 3), by(lod, 6, 4), bones='chest', layer=LEATHER, color=(.18, .11, .08))
-        rings(m, [(.995, .160, .130), (1.012, .166, .136), (1.040, .164, .134), (1.055, .156, .126)][:: by(lod, 1, 3)], seg, 'hips', layer=CLOTH, color=(.95, .93, .88), uv_scale=(6, 1))  # obi
+        rings(m, by(lod, [(.995, .160, .130), (1.012, .166, .136), (1.040, .164, .134), (1.055, .156, .126)], [(.995, .176, .146), (1.055, .174, .144)]), seg, 'hips', layer=CLOTH, color=(.95, .93, .88), uv_scale=(6, 1))  # obi
     # kusazuri: rok lamelar berpanel
     skirt = [(1.01, .152, .122), (.93, .176, .148), (.82, .204, .178), (.70, .226, .200)]
     if lod == 0:

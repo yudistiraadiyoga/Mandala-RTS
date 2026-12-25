@@ -10,12 +10,12 @@ export const regionOf = d => FACE_OF[d.region] || FACE[d.culture] || 'nusantara'
 
 // [tingkat 1, tingkat 2, tingkat 3]
 const HATS = {
-  nusantara: ['destar', 'destar', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_ming'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
-  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'bulu', 'helm_mongol'],
+  nusantara: ['destar', 'destar', 'jamang'], tenggara: ['caping', 'topi_tembaga', 'chada'], tiongkok: ['topi_bambu', 'helm_ming', 'helm_istana'], korea: ['ikat_putih', 'jeonrip', 'helm_joseon'],
+  jepang: ['hachimaki', 'kabuto', 'kabuto'], india: ['serban_putih', 'serban_faksi', 'khud'], persia: ['serban', 'khud_serban', 'khud'], stepa: ['bulu', 'helm_kulit', 'helm_mongol'],
 };
 const HAT_OF = { kalimantan: 'enggang', maluku: 'burung', filipina: 'ikat', daiviet: 'caping', cnbarat: 'ikat', champa: 'ikat', oirat: 'bulu', tibet: 'bulu_raja', ryukyu: 'ikat', malabar: 'ikat', turkestan: 'khud_serban', transoxiana: 'khud_serban', himalaya: 'bulu', rajputana: 'serban_faksi' };
 const GENERAL_HAT = { nusantara: 'makuta', tenggara: 'chada', tiongkok: 'helm_raja_timur', korea: 'helm_raja_timur', jepang: 'kabuto', india: 'serban_raja', persia: 'khud_emas', stepa: 'bulu_raja' };
-const BODY_OF = { kalimantan: 'dayak', maluku: 'dayak', semenanjung: 'pesisir', sulawesi: 'pesisir', filipina: 'pesisir' };
+const BODY_OF = { kalimantan: 'dayak', maluku: 'pesisir', semenanjung: 'pesisir', sulawesi: 'pesisir', filipina: 'pesisir' };
 const TAMENG = ['anyaman', 'anyaman', 'bundar']; // perisai Jawa menurut tingkat: anyaman rotan, lalu bundar merah berbenjol emas milik pengawal
 const RIDERS = { nusantara: 'nusantara', tenggara: 'tenggara', india: 'india', persia: 'india' }; // awak gajah
 const RIDER_FACE = { nusantara: 'nusantara', tenggara: 'tenggara', india: 'asia_selatan' };
@@ -60,7 +60,7 @@ function manOf(d, crew = false) {
 export function look3d(d) {
   if (d.mount === 'ele') {
     const style = RIDERS[d.culture] || 'tenggara', armored = /zirah/.test(d.id) || (d.tier || 1) >= 3;
-    return { man: { parts: ['hewan_gajah', `pelana_gajah${armored ? 1 : 0}${style}`, `awak_${style}`], set: 'gajah', region: RIDER_FACE[style], head: false } };
+    return { man: { parts: ['hewan_gajah', `pelana_gajah${armored ? 1 : 0}${style}`, `awak_${d.cls === 'gen' && style !== 'nusantara' ? 'raja' : ''}${style}`], set: 'gajah', region: RIDER_FACE[style], head: false } };
   }
   if (d.mount === 'gun') { const m = MACHINE(d); return { man: manOf(d, true), machine: { parts: [`mesin_${m}`], set: m === 'manjanik' ? 'manjanik' : 'meriam', region: regionOf(d), head: false } }; }
   return { man: manOf(d) };

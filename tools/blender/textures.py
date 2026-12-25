@@ -27,6 +27,17 @@ def smoothstep(t):
     return t * t * (3 - 2 * t)
 
 
+def detail(H, R):
+    """Tinggi dan kekasaran tiap lapis menjadi [lapis, n, n, 3]: normal x, normal y, kekasaran."""
+    det = []
+    for h, r in zip(H, R):
+        step = .9 * len(h) / 256  # kemiringan yang sama pada ukuran berapa pun
+        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * step, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * step
+        k = 1 / np.sqrt(gx * gx + gy * gy + 1)
+        det.append(np.stack([.5 - gx * k * .5, .5 - gy * k * .5, r], -1))
+    return np.clip(np.array(det), 0, 1)
+
+
 def build():
     """Kembalikan (warna [lapis, n, n, 3] sRGB, detail [lapis, n, n, 3]: normal x, normal y, kekasaran)."""
     n, rng = SIZE, np.random.default_rng(1405)
@@ -103,10 +114,118 @@ def build():
     tone = (.80 + .20 * np.cos(far * 5)) * (.90 + .20 * (big - .5) + .08 * mid)
     add(shell * 2.4 * (1 - far * .9) - hole * 1.2, (np.array([.30, .19, .11]) * (1 - shell[..., None]) + np.array([1.0, .93, .78]) * (shell * tone)[..., None]) * (1 - .65 * hole[..., None]), .78 - .40 * shell)
 
-    det = []
-    for h, r in zip(H, R):
-        step = .9 * n / 256  # kemiringan yang sama pada ukuran berapa pun
-        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * step, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * step
-        k = 1 / np.sqrt(gx * gx + gy * gy + 1)
-        det.append(np.stack([.5 - gx * k * .5, .5 - gy * k * .5, r], -1))
-    return np.clip(np.array(C), 0, 1), np.clip(np.array(det), 0, 1)
+    return np.clip(np.array(C), 0, 1), detail(H, R)
+
+
+# ---------- benteng dan alat kepung ----------
+# Lapis tekstur benteng; satu ulangan = 2 meter. Urutannya dipakai siege_gen.py dan game/src/battle3d/fort.js.
+POLOS, BATU, BATA, GENTING, PAPAN, PLESTER, LATERIT, BESI, KAIN, KALI, BALOK, PUING, UKIR, IJUK = range(14)
+
+
+def pasangan(n, rows, cols, rng, joint, bond=.5, wobble=0.):
+    """Susunan balok atau bata yang menyambung di tepi: (jarak ke celah 0..1, nomor acak tiap balok, u di dalam balok, v di dalam balok)."""
+    v, u = np.mgrid[0:n, 0:n] / n
+    if wobble:
+        u, v = u + wobble * (tile_noise(n, 6, rng) - .5) / cols, v + wobble * (tile_noise(n, 6, rng) - .5) / rows
+    r = v * rows
+    k = np.floor(r).astype(int) % rows
+    c = u * cols + bond * (k % 2)
+    tone = rng.random((rows, cols))[k, np.floor(c).astype(int) % cols]
+    cu, cv = c % 1, r % 1
+    gap = np.minimum(np.minimum(cu, 1 - cu) / cols, np.minimum(cv, 1 - cv) / rows) * 2  # meter
+    return np.clip(gap / joint, 0, 1), tone, cu, cv
+
+
+def pecahan(n, cells, rng, stretch=1.0):
+    """Batu tak beraturan (Voronoi yang menyambung di tepi): (selisih jarak dua pusat terdekat, nomor acak tiap batu, jarak ke pusat)."""
+    v, u = np.mgrid[0:n, 0:n] / n * cells
+    P, Q = rng.random((cells, cells, 2)) * .84 + .08, rng.random((cells, cells))
+    a, b, tone = np.full((n, n), 9.), np.full((n, n), 9.), np.zeros((n, n))
+    iy, ix = v.astype(int), u.astype(int)
+    for dy in range(-2, 3):
+        for dx in range(-2, 3):
+            p = P[(iy + dy) % cells, (ix + dx) % cells]
+            d = np.hypot((ix + dx + p[..., 0] - u) / stretch, iy + dy + p[..., 1] - v)
+            near = d < a
+            b = np.where(near, a, np.minimum(b, d))
+            tone = np.where(near, Q[(iy + dy) % cells, (ix + dx) % cells], tone)
+            a = np.where(near, d, a)
+    return b - a, tone, a
+
+
+def build_fort():
+    """Bahan benteng, bentuknya sama dengan build()."""
+    n, rng = SIZE, np.random.default_rng(1449)
+    v, u = np.mgrid[0:n, 0:n] / n
+    S = lambda t: np.sin(2 * np.pi * t)
+    fine, mid, big = tile_noise(n, 110, rng), tile_noise(n, 26, rng), tile_noise(n, 5, rng)
+    rough = .5 * fine + .35 * mid + .15 * big
+    H, C, R = [], [], []
+
+    def add(height, color, r):
+        color = np.asarray(color, float)
+        C.append(np.broadcast_to(color[..., None] if color.ndim == 2 else color, (n, n, 3)))
+        H.append(np.asarray(height, float) * np.ones((n, n)))
+        R.append(np.asarray(r, float) * np.ones((n, n)))
+
+    add(fine * .4, .84 + .16 * rough, .8)
+    g, t, cu, cv = pasangan(n, 5, 3, rng, .035, .5, .10)  # balok batu pahat
+    e = smoothstep(g)
+    pahat = tile_noise(n, 60, rng, (1, 1))
+    add(e * 3.2 + e * (pahat * 1.1 + mid * 1.2 + t * .6), (.30 + .46 * e) * (.80 + .30 * t) * (.80 + .36 * rough), .88)
+    g, t, cu, cv = pasangan(n, 20, 7, rng, .016)  # bata
+    e = smoothstep(g)
+    burnt = np.where(t > .90, .62, 1.)
+    add(e * 1.5 + e * (fine * .7 + t * .5), np.where(e[..., None] > .5, 1, np.array([1.0, .97, .90])) * ((.60 * (1 - e) + e * (.62 + .30 * t) * burnt) * (.82 + .32 * rough))[..., None], .90)
+    row, col = v * 8, u * 10  # genting: lajur setengah bulat, tiap baris menindih baris di bawahnya
+    cu, rv = col % 1, row % 1
+    t = rng.random((8, 10))[row.astype(int) % 8, col.astype(int) % 10]
+    bulge = np.sqrt(np.clip(1 - ((cu - .5) / .36) ** 2, 0, 1))
+    lip = smoothstep((rv - .02) / .10)
+    add(bulge * 5.0 + rv * 1.6 + fine * .3, (.34 + .50 * bulge) * (.62 + .38 * lip) * (.80 + .28 * t) * (.86 + .24 * mid), .72)
+    k = np.floor(u * 8).astype(int) % 8  # papan tegak dengan serat, celah, dan paku
+    pu = u * 8 % 1
+    grain = tile_noise(n, 5, rng, (1, 24)) * .55 + tile_noise(n, 5, rng, (2, 52)) * .45
+    e = smoothstep(np.minimum(pu, 1 - pu) / .05)
+    nail = np.clip(1 - np.hypot((pu - .5) / 8, (v * 2 % 1 - .12) / 2) / .010, 0, 1)
+    add(e * 2.4 + grain * 1.5 - nail * 1.5, (.24 + e * (.40 + .34 * grain) * (.80 + .34 * rng.random(8)[k])) * (1 - .6 * nail), .82)
+    crack = np.exp(-(np.abs(tile_noise(n, 7, rng) - .5) / .010) ** 2) * smoothstep((big - .45) / .2)  # plester dengan retak dan noda
+    add(mid * .9 + fine * .5 - crack * 1.4, (.80 + .16 * rough + .10 * (big - .5)) * (1 - .45 * crack), .92)
+    g, t, cu, cv = pasangan(n, 5, 3, rng, .05, .5, .22)  # laterit berpori
+    e = smoothstep(g)
+    pit = smoothstep((tile_noise(n, 48, rng) - .60) / .12) * e
+    add(e * 2.6 + mid * 1.4 - pit * 2.2, (.28 + .52 * e) * (.78 + .30 * t) * (.78 + .40 * rough) * (1 - .45 * pit), .94)
+    pu, pv = u * 4 % 1, v * 4 % 1  # pelat besi berpaku keling
+    seam = smoothstep(np.minimum(np.minimum(pu, 1 - pu), np.minimum(pv, 1 - pv)) / .03)
+    knob = np.clip(1 - np.hypot(np.abs(pu - .5) - .40, np.abs(pv - .5) - .40) / .055, 0, 1) ** .5
+    rust = smoothstep((tile_noise(n, 22, rng) * .6 + big * .4 - .50) / .3)
+    add(seam * 1.0 + knob * 3 + mid * .8, np.stack([.62 + .02 * rust, .62 - .10 * rust, .64 - .20 * rust], -1) * (.55 + .45 * seam + .25 * knob)[..., None] * (.82 + .3 * rough)[..., None], .50 + .30 * rust)
+    weave = .5 + .25 * S(u * 64) * np.sign(S(v * 32)) + .25 * S(v * 64) * np.sign(S(u * 32))  # kain dan kulit: lipatan besar, jahitan
+    fold = tile_noise(n, 3, rng, (1, 4))
+    add(weave * .35 + fold * 9, (.60 + .22 * fold + .14 * weave) * (.86 + .24 * mid), .90)
+    g, t, d = pecahan(n, 5, rng, 1.35)  # batu kali besar tanpa adukan, celahnya diisi batu kecil
+    e = smoothstep(g / .10)
+    g2, t2, _ = pecahan(n, 18, rng)
+    small = smoothstep(g2 / .25) * (.35 + .25 * t2)
+    add(e * (4.5 - d * 2.2) + (1 - e) * small * 1.5 + mid * .9, np.where(e > .5, (.50 + .34 * t) * (.74 + .42 * rough), .16 + small * .7), .92)
+    k = np.floor(u * 7).astype(int) % 7  # kayu bulat berjajar
+    pu = u * 7 % 1
+    bulge = np.sqrt(np.clip(1 - ((pu - .5) / .5) ** 2, 0, 1))
+    bark = tile_noise(n, 4, rng, (2, 30)) * .6 + tile_noise(n, 6, rng, (5, 40)) * .4
+    ring = np.exp(-(((v * 2 + rng.random(7)[k]) % 1 - .5) / .012) ** 2)
+    add(bulge * 4 + bark * 1.8 - ring * .8, (.22 + .44 * bulge + .26 * bark) * (.82 + .3 * rng.random(7)[k]) * (1 - .3 * ring), .86)
+    g, t, d = pecahan(n, 13, rng)  # puing: pecahan batu dan debu
+    e = smoothstep(g / .22)
+    dust = smoothstep((tile_noise(n, 6, rng) - .42) / .25)
+    add(e * (2.4 + 1.8 * t) * (1 - .7 * dust) + mid, (.30 + e * (.34 + .36 * t)) * (1 - dust) * (.8 + .3 * rough) + dust * (.62 + .16 * rough), .96)
+    su, sv = u * 4 % 1 - .5, v * 4 % 1 - .5  # ubin berglasir: bintang delapan dan sulur, garis putih gading
+    star = np.minimum(np.abs(su) + np.abs(sv), np.maximum(np.abs(su), np.abs(sv)) * 1.414)
+    line = np.exp(-((star - .40) / .030) ** 2) + np.exp(-((star - .20) / .022) ** 2)
+    grout = smoothstep(np.minimum(.5 - np.abs(su), .5 - np.abs(sv)) / .02)
+    line = np.clip(line, 0, 1)[..., None]
+    tile = np.where(star[..., None] < .20, np.array([1.0, .80, .34]), np.where(star[..., None] < .40, np.array([.30, .46, .86]), np.array([.62, .92, .95])))
+    add(grout * 1.4 + line[..., 0] * .6, (tile * (1 - line) + np.array([1., .98, .90]) * line) * (.45 + .55 * grout[..., None]) * (.84 + .2 * rough[..., None]), .30)
+    tuft = tile_noise(n, 8, rng, (2, 22)) * .55 + tile_noise(n, 9, rng, (4, 44)) * .45  # ijuk dan alang-alang: helai rebah, berlapis
+    rv = v * 6 % 1
+    add(tuft * 3.4 + rv * 2.6, (.34 + .56 * tuft) * (.60 + .46 * rv), .95)
+    return np.clip(np.array(C), 0, 1), detail(H, R)

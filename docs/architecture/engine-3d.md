@@ -14,10 +14,10 @@ Tanda ○ berarti belum dibuat, dengan slice yang akan membuatnya.
 | `crates/mandala-sim/src/campaign_sim/` | `terrain` dan `noise` (daratan), `movement` (AP, Zone of Control), `roads`, `sites`, `fog`, `textures`, `rules` (populasi, pengepungan, diplomasi, politik). Pintunya `wasm_map.rs` |
 | `game/src/campaign3d/` | `engine.js` (memuat Rust), `view3d.js` (pengganti `MapView`), `land.js` dan `ground.js` (daratan), `trees.js`, `town.js`, `pieces.js` (miniatur), `air.js`, `lanes.js` |
 | `game/src/render3d/` | `bridge.js` dan `theatre.js` (memori WASM), `kit.js` (merakit pasukan), `skin.js` (gerak di GPU), `surface.js` (kulit, bahan, warna faksi), `crowd.js` (prajurit instanced), `gore.js` (darah, noda, benda lepas), `pacer.js` (penjaga kelancaran), `panel.js` (panel laga), `portrait.js` (potret), `lineup.js`, `stage.js`, `main.js`, `bench.js` |
-| `game/src/battle3d/` | Pertempuran dari kampanye: `load.js`, `scene3d.js`, `view3d.js` (kamera dan perintah), `land.js`, `grass.js`, `things.js` (pohon, rumah, tembok, alat kepung), `puffs.js` (asap, debu, api) |
+| `game/src/battle3d/` | Pertempuran dari kampanye: `load.js`, `scene3d.js`, `view3d.js` (kamera dan perintah), `land.js`, `grass.js`, `fort.js` (tembok, menara, gerbang, alat kepung), `things.js` (pohon, rumah, istana), `puffs.js` (asap, debu, api) |
 | `game/src/data/look3d.js`, `portraits.js` | Resep bentuk 158 unit dan rupa 164 tokoh. Dibaca game, tes, dan Blender |
 | `game/assets/models/` | `.glb` dan tekstur WebP hasil Blender; masuk Git, jadi pemain dan CI tidak butuh Blender |
-| `tools/blender/` | `build_kit.py` (pasukan), `build_faces.py` (potret), `build_map.py` (peta), `common.py`; `face_gen.py`, `armor_gen.py`, `kit_gen.py` (bentuk), `rig.py`, `poses.py` (gerak), `textures.py`, `glb.py` (penulis `.glb` ringkas) |
+| `tools/blender/` | `build_kit.py` (pasukan), `build_faces.py` (potret), `build_map.py` (peta), `build_siege.py` (benteng medan laga), `common.py`; `face_gen.py`, `armor_gen.py`, `hias_gen.py`, `kit_gen.py`, `siege_gen.py` (bentuk), `rig.py`, `poses.py` (gerak), `textures.py`, `glb.py` (penulis `.glb` ringkas) |
 | `tests/sim3d/` | Tes hasil WebAssembly dan jembatan di Node |
 | `game/wasm/`, `game/vendor/` | Hasil build, tidak masuk Git |
 
@@ -74,7 +74,7 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 
 `MANDALA_MUTU=2` melipatduakan ukuran tekstur wajah prajurit, bahan, dan miniatur peta. Potret tetap 512 px, karena paling besar tampil 132 px di layar. Permainan membaca ukurannya dari berkas, dan `test_models.mjs` memastikan semua wajah prajurit semutu. Notebook di `tools/colab/` menjalankannya di Google Colab.
 
-`npm run pack:models` memampatkan semua `.glb` dengan Meshopt (`EXT_meshopt_compression`). Titik dan segitiganya sama; hanya `peta.glb` yang juga dibulatkan ke 16 dan 8 bit. Berkas di Git belum dimampatkan (21,6 MB); sesudah perintah itu isinya 13,4 MB, dan perintah itu gagal bila lebih dari 24 MB. Permainan membuka berkas mampat maupun biasa lewat `render3d/glb.js`, dan `test_pack.mjs` membandingkan isinya.
+`npm run pack:models` memampatkan semua `.glb` dengan Meshopt (`EXT_meshopt_compression`). Titik dan segitiganya sama; hanya `peta.glb` yang juga dibulatkan ke 16 dan 8 bit. Berkas di Git sudah dimampatkan (isi folder 16,7 MB, dari 23,6 MB). Jalankan perintah ini lagi setelah `build:models`; ia gagal bila isinya lebih dari 24 MB. Permainan membuka berkas mampat maupun biasa lewat `render3d/glb.js`, dan `test_pack.mjs` membandingkan isinya.
 
 `scripts/qa-scene.mjs` merakit prajurit dan bangunan seperti permainan, lalu `tools/blender/qa_render.py` memotretnya untuk diperiksa mata (Job B di Colab).
 
@@ -87,10 +87,13 @@ Halaman `3d.html` tanpa parameter memainkan laga Majapahit lawan Ashikaga dengan
 | `potret` | `potret.glb` | Kepala halus 164 tokoh dan 88 wajah umum, topi istana, jubah, zirah, dan janggut |
 | `lukisan` | `potret-<kerajaan>.webp`, `potret-umum-<budaya>.webp` | Lukisan wajah 512 px |
 | `peta` | `peta.glb`, `peta-wajah.webp` | Bangunan, kapal, pohon, dan miniatur kampanye |
+| `benteng` | `benteng.glb` | Tembok, menara, gerbang, dan alat kepung skala medan laga untuk delapan budaya, dengan bentuk dekat dan `_jauh` |
+| `benteng-bahan` | `benteng-warna.webp`, `benteng-detail.webp` | 14 bahan bangunan; satu ulangan = 2 meter |
 
 - **Wajah prajurit:** `kepala_0` memuat semua wajah sebagai blendshape. Prajurit memilih wajahnya dari `look.y`; tekstur wajahnya satu lapis per orang. Titik kepala dibaca dari tekstur wajah, lalu digerakkan tulang kepala.
 - **Potret:** 252 bentuk kepala disimpan sebagai campuran 39 arah, dengan selisih paling besar 0,5 mm. Semua potret memakai satu renderer kecil dan 28 tempat lukisan yang dipakai bergantian.
 - **`_BAHAN`:** satu angka per titik. Bagian bulat adalah lapis bahan (-1 = kulit), pecahannya bobot warna faksi × 0,9.
+- **Benteng:** ukurannya mengikuti aturan (6 satuan simulasi = 1 meter, tembok 5,2 m). Tembok punya empat keadaan: utuh, retak (HP di bawah 70%), rusak (di bawah 35%), dan runtuh. Daun gerbang punya tiga keadaan, ditambah gerbang runtuh. Keadaan dibaca dari HP di `sim.js`; gambar tidak menentukan apa pun. Bentuk dekat dipakai di bawah 75 m, relief bahannya di bawah 24 m. Lekuk digelapkan sekali di Blender. Stepa hanya punya pagar kereta, tanpa gerbang dan menara.
 - **Pemeriksaan otomatis:** skrip Blender berhenti bila segitiga melebihi anggaran, atau bila helm menutup mata, hidung, atau mulut dari depan atau dari 45 derajat. `test_models.mjs` memeriksa hasilnya tanpa Blender, termasuk potongan untuk semua 158 unit dan rupa semua tokoh.
 - **Melihat model:** `3d.html?jajar=8` (dengan `klip=0..11`, `fase=0..1`, `lod=0..2`, `darah=0..1`, `lepas=`, `putar=`), `3d.html?unit=jpn,nus&lebar=8` untuk satu orang per unit, dan `3d.html?potret=semua`.
 
@@ -104,6 +107,7 @@ Satuan meter dan detik; x kanan, y atas, z ke arah kamera awal. Langkah simulasi
 | LOD0 (wajah detail, di bawah 14 m) | 48 prajurit, 7.000 segitiga; penunggang kuda 10.000 |
 | LOD1 (di bawah 55 m) | 500 prajurit, 1.000 segitiga; penunggang kuda 2.000 |
 | LOD2 | sisanya, 200 segitiga; penunggang kuda 650 |
+| Benteng, dekat / jauh | ruas tembok 1.000 / 210, puing 1.700 / 400, menara 1.500 / 530, gerbang 2.400 / 1.140, alat kepung 1.900 / 520 |
 | Waktu GPU | 12 ms, supaya tersisa ruang saat laptop panas |
 | Panggilan gambar prajurit | 1 per LOD per jenis model, ditambah bayangan |
 | Simulasi per langkah + tulis frame | 6 ms |

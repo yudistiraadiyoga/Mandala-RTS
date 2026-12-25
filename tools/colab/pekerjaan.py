@@ -2,7 +2,7 @@
 
     python3 tools/colab/pekerjaan.py A C D          (alat diambil dari PATH bila sudah terpasang)
 
-A  aset 3D bermutu tinggi, dimampatkan     B  foto periksa: pasukan, wajah, benteng
+A  aset 3D bermutu tinggi, dimampatkan     B  foto periksa: pasukan, wajah, benteng, alat kepung
 C  WebAssembly dengan optimasi penuh       D  sapuan kampanye dan laga dengan banyak benih
 """
 import hashlib
@@ -110,7 +110,7 @@ def siapkan(pekerjaan):
 
 
 # ---------- Job A ----------
-BAGIAN = ['lukisan', 'wajah', 'prajurit', 'potret', 'kepala', 'peta', 'gerak', 'bahan']  # yang terlama lebih dulu
+BAGIAN = ['lukisan', 'wajah', 'prajurit', 'potret', 'benteng', 'kepala', 'peta', 'gerak', 'benteng-bahan', 'bahan']  # yang terlama lebih dulu
 
 
 def job_a(mutu=2, mampatkan=True, bagian=BAGIAN):
@@ -157,12 +157,22 @@ def job_b(sampel=24, putar=12, tampilkan=None):
     return susun(adegan, keluar, tampilkan)
 
 
+def font_judul(huruf):
+    """Huruf judul yang punya aksara seperti ō dan ü; bawaan Pillow tidak lengkap."""
+    for berkas in ('DejaVuSans.ttf', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'):
+        try:
+            return huruf.truetype(berkas, 17)
+        except OSError:
+            continue
+    return huruf.load_default(20)
+
+
 def susun(adegan, keluar, tampilkan=None):
     """Gabungkan foto menjadi lembar periksa berjudul (JPEG) dan meja putar (GIF)."""
     from PIL import Image, ImageDraw, ImageFont
     with open(os.path.join(adegan, 'adegan.json'), encoding='utf-8') as f:
         lembar = json.load(f)['lembar']
-    huruf, tepi, kepala, jadi = ImageFont.load_default(20), 8, 40, []
+    huruf, tepi, kepala, jadi = font_judul(ImageFont), 8, 40, []
     buka = lambda n: Image.open(os.path.join(adegan, 'foto', n + '.png')).convert('RGB')
     for l in lembar:
         if 'gerak' in l:

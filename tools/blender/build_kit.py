@@ -24,12 +24,25 @@ from textures import PLAIN
 
 REGIONS = tuple(fg.REGIONS)  # urutan ini = nomor kawasan di game/src/data/look3d.js
 RIDERS = ('nusantara', 'tenggara', 'india')  # gaya awak gajah
+PANGLIMA = {'rajatenggara': 'tenggara', 'rajaindia': 'india'}  # panglima di atas gajah, pengganti penombak
 B = {b: i for i, b in enumerate(poses.BONES)}
 
 # ---------- bayangan lekuk (ambient occlusion) ----------
 _i = np.arange(24) + .5
 _up = np.sqrt(1 - _i / 24)
 RAYS = np.stack([np.sqrt(1 - _up ** 2) * np.cos(_i * 2.39996), np.sqrt(1 - _up ** 2) * np.sin(_i * 2.39996), _up], 1)  # condong ke arah normal
+
+
+def kelompok(m):
+    """Bagian tubuh kaku tiap titik: 0 badan dan rok, 1 tungkai, 2 dan 3 lengan kiri dan kanan. Dipakai supaya segitiga tidak dibuang hanya karena tangan sedang menempel."""
+    out = np.zeros(len(m['bones']), int)
+    for i, w in enumerate(m['bones']):
+        n = [b for b, _ in w]
+        if 'hips' in n or 'chest' in n:
+            continue
+        b = max(w, key=lambda q: q[1])[0]
+        out[i] = 1 if b[:-2] in ('leg', 'shin', 'foot') else 2 if b in ('arm_L', 'fore_L', 'hand_L', 'sode_L') else 3 if b in ('arm_R', 'fore_R', 'hand_R', 'sode_R', 'weapon') else 0
+    return out
 
 
 def bake(m, around=(), reach=.30, strength=.62, cull=0.):
@@ -47,13 +60,16 @@ def bake(m, around=(), reach=.30, strength=.62, cull=0.):
     b = np.cross(n, t)
     vis, near = np.zeros(len(n)), np.zeros(len(n))
     cast = tree.ray_cast
+    group = kelompok(m) if cull else None
+    face_group = np.concatenate([group[m['faces'][:, 0]], np.zeros(sum(len(o['faces']) for o in around), int)]) if cull else None
     for k, (p, tt, bb, nn) in enumerate(zip(m['pos'], t, b, n)):
         o = Vector(p + nn * .0025)
         open_, close = 0., 0
         for d in RAYS @ np.stack([tt, bb, nn]):
-            h = cast(o, Vector(d), reach)[3]
-            open_ += 1 if h is None else (h / reach) ** .7
-            close += h is not None and h < cull
+            _, _, f, h = cast(o, Vector(d), reach)
+            lewat = h is None or cull and face_group[f] > 1 and face_group[f] != group[k]  # tangan yang sedang menempel tidak meninggalkan bayangan di rok
+            open_ += 1 if lewat else (h / reach) ** .7
+            close += h is not None and h < cull and (face_group[f] == group[k] or group[k] == 1 and face_group[f] == 0)
         vis[k], near[k] = open_ / len(RAYS), close / len(RAYS)
     m['ao'] = m['ao'] * (1 - strength + strength * np.clip(vis * 1.15, 0, 1))
     if cull:
@@ -131,14 +147,15 @@ def soldiers(out):
             put('pelana', n, lod, bake(m, [horse], .25, .5) if soft else m)
         ele = kit.elephant_mesh(lod).merged()
         put('hewan', 'gajah', lod, bake(ele, (), .9) if soft else ele)
-        for n in RIDERS:
-            for a in (0, 1):
+        for n in (*RIDERS, *PANGLIMA):
+            raja, n = n, PANGLIMA.get(n, n)
+            for a in (0, 1) if raja == n else ():
                 m = kit.howdah(n, lod, a).merged()
                 put('pelana', f'gajah{a}{n}', lod, bake(m, [ele], .5, .5) if soft else m)
             face = mean_face({'nusantara': 'nusantara', 'tenggara': 'tenggara', 'india': 'asia_selatan'}[n])
-            m = kit.riders(n, lod, face).merged()
+            m = kit.riders(n, lod, face, raja != n).merged()
             second = np.array([w[0][0].startswith('m2') for w in m['bones']], np.uint8) * 5  # wajah pawang dan penombak berbeda
-            put('awak', n, lod, bake(m, (), .25) if soft else m, second)
+            put('awak', raja, lod, bake(m, (), .25) if soft else m, second)
         for n in kit.MACHINES:
             m = kit.machine(n, lod).merged()
             put('mesin', n, lod, bake(m, (), .5) if soft else m)

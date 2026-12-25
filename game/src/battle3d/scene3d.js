@@ -15,6 +15,7 @@ import { audio } from '../audio.js';
 import { Land, STAIN } from './land.js';
 import { Pen, Screen } from './pen.js';
 import { GpuClock } from '../render3d/gpuclock.js';
+import { wear } from './fort.js';
 import { LUSH, Things } from './things.js';
 import { DUST, FIRE, FLASH, MUD, Puffs, SMOKE, SOOT } from './puffs.js';
 
@@ -29,7 +30,7 @@ const AIR = { // langit, matahari, cahaya langit, kekuatan matahari, kabut dekat
 export class Scene3D extends Scene {
   // `kit`: hasil loadBattle3D(). Dipanggil oleh konstruktor Scene, setelah `v`, `T`, dan `sim` terisi.
   prepare() {
-    const T = this.T, { bridge, kinds, pieces } = this.v.kit, grid = bridge.grid; this.bridge = bridge;
+    const T = this.T, { bridge, kinds, pieces, fort } = this.v.kit, grid = bridge.grid; this.bridge = bridge;
     this.gl = document.createElement('canvas'); this.gl.className = 'battle-canvas';
     const r = this.renderer = new THREE.WebGLRenderer({ canvas: this.gl, antialias: false, powerPreference: 'high-performance' });
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.12; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
@@ -42,7 +43,7 @@ export class Scene3D extends Scene {
     const blood = { map: { value: null }, power: { value: 0 } };
     this.land = new Land(T, grid, blood); this.mini = this.land.mini;
     this.statics = buildStatics(T); for (const q of this.statics) { q.a = 1; q.gz = 0; if (q.pic) q.first = { key: q.key, box: q.box, draw: q.draw }; }
-    const defender = this.v.colors[1]; this.things = new Things(T, this.statics, pieces, this.height, defender); this.houses = new Map(); let h = 0; for (const q of this.statics) if (q.burn) this.houses.set(T.houses[h++].id, q);
+    this.things = new Things(T, this.statics, pieces, this.height, this.v.colors, fort); this.houses = new Map(); let h = 0; for (const q of this.statics) if (q.burn) this.houses.set(T.houses[h++].id, q);
     this.gore = new Gore(r, kinds, blood, { lag: bridge.dt, height: this.height, field: STAIN }); this.level = null;
     this.crowd = new Crowd(bridge, kinds, { gore: this.gore.uniforms }); this.shots = new Shots(bridge); this.puffs = new Puffs(); this.puffs.material.uniforms.wind.value.set(this.T.season === 'barat' ? 1.5 : -1.5, 0.3);
     s.add(this.land, this.things, this.crowd, this.gore, this.shots, this.puffs);
@@ -66,7 +67,7 @@ export class Scene3D extends Scene {
     this.bridge.dispose(); this.land.dispose(); this.things.woods?.dispose(); this.frame.dispose(); this.pen.dispose(); this.screen.geometry.dispose(); this.screen.material.dispose(); const seen = new Set(), drop = o => { if (o?.dispose && !seen.has(o)) { seen.add(o); o.dispose(); } };
     this.world.traverse(o => { drop(o.geometry); for (const m of [o.material, o.customDepthMaterial].flat()) { if (!m) continue; for (const v of [...Object.values(m), ...Object.values(m.uniforms || {}).map(u => u?.value)]) if (v?.isTexture) drop(v); drop(m); } });
     for (const k of this.v.kit.kinds) for (const v of [...Object.values(k.skin), ...[k.motion, k.face].flatMap(x => x?.isTexture ? [x] : Object.values(x || {}))]) if (v?.isTexture) drop(v);
-    drop(grain); drop(blotch); drop(this.v.kit.pieces.face); this.renderer.dispose(); this.renderer.forceContextLoss();
+    drop(grain); drop(blotch); drop(this.v.kit.pieces.face); drop(this.v.kit.fort?.color); drop(this.v.kit.fort?.detail); this.renderer.dispose(); this.renderer.forceContextLoss();
   }
   stepped() { this.bridge.take(false); }
 
@@ -115,7 +116,7 @@ export class Scene3D extends Scene {
     else if (e.kind === 'blast' && e.r >= 30) for (let i = 0; i < 10; i++) P.add1(i % 2 ? DUST : SOOT, x + rand(-3, 3), y + rand(0.5, 4), z + rand(-3, 3), { r: 1.4, to: rand(4, 7), life: rand(2.5, 5), a: 0.65, v: [rand(-2, 2), rand(0, 2), rand(-2, 2)] });
   }
   syncTown() {
-    const T = this.T; if (!T.town) return; let key = ''; for (const p of T.parts) key += p.down ? 'x' : p.open ? 'o' : (p.stair ? p.stair[0] : '') + (p.hp < p.max * 0.35 ? 2 : p.hp < p.max * 0.7 ? 1 : 0); for (const h of T.houses) key += h.burnt ? 'b' : this.houses.get(h.id)?.to < 0.9 ? 's' : '.';
+    const T = this.T; if (!T.town) return; let key = ''; for (const p of T.parts) key += p.down ? 'x' : p.open ? 'o' : (p.stair ? p.stair[0] : '') + wear(p); this.things.fort.sync(this.camera.position, key); key = ''; for (const h of T.houses) key += h.burnt ? 'b' : this.houses.get(h.id)?.to < 0.9 ? 's' : '.';
     if (key !== this.townKey) { this.townKey = key; this.things.build(this.houses); }
   }
 
@@ -128,7 +129,7 @@ export class Scene3D extends Scene {
     this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const moved = this.bridge.frame(al, this.pv.elements, cam.position); this.crowd.update(moved); this.shots.update(moved);
     this.gore.update(this.bridge.events, this.sdt, cam.position); for (const e of this.gore.heard) if (e.kind >= SHOT) this.react(e); this.trails();
-    this.things.carry(S.units); this.towerShots(); this.puffs.tick(this.sdt, this.world.fog);
+    this.things.fort?.carry(S.units); this.towerShots(); this.puffs.tick(this.sdt, this.world.fog);
     this.clock.begin(); this.things.woods?.shoot(r, cam, [this.dome, this.sun]); r.setRenderTarget(this.frame); r.render(this.world, cam); r.setRenderTarget(null); this.stats = r.info.render;
     // lapisan atas
     ctx.begin(v.W * v.dpr, v.H * v.dpr, this.scale / v.dpr); this.sc = v.scaleAt() * v.dpr;

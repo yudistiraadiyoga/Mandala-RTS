@@ -48,11 +48,17 @@ const whole = (id, name, turn, up, px) => { const { lo, hi } = boxOf(name), r = 
 const RANK = ['Tier 1', 'Tier 2', 'Tier 3', 'Panglima'];
 for (const c of Object.keys(CULTURES)) {
   const list = UNITS_BY_CULTURE[c].filter(u => !u.naval), pick = t => list.find(u => (u.tier || 1) === t && !u.mount?.match(/horse|ele|gun/) && u.shield && /spear|sword/.test(u.cls)) || list.find(u => (u.tier || 1) === t && u.mount !== 'ele' && u.mount !== 'gun' && /spear|sword/.test(u.cls)) || list.find(u => (u.tier || 1) === t && u.mount !== 'ele' && u.mount !== 'gun');
-  const units = [...[1, 2, 3].map(pick), GENERAL_UNIT[c]], men = units.map((u, i) => u && figure(`${c}_${i}`, look3d(u).man, color(c), (i * 5 + 1) % FACES)), row = men.map((n, i) => n && [n, (i - 1.5) * 2.1, 0]).filter(Boolean);
-  const sheet = { nama: `pasukan_${c}`, judul: `${c}: ${units.map((u, i) => u ? `${RANK[i]} ${u.name}` : `${RANK[i]} tidak ada`).join(' | ')}`, baris: [[shoot(`${c}_depan`, row, [0, 1.25, 0], 8.6, 0, 4, [1440, 520])], [shoot(`${c}_serong`, row.map(([n, x]) => [n, x, 45]), [0, 1.25, 0], 8.6, 0, 6, [1440, 520])]] }; sheets.push(sheet);
+  const units = [...[1, 2, 3].map(pick), GENERAL_UNIT[c]], men = units.map((u, i) => u && figure(`${c}_${i}`, look3d(u).man, color(c), (i * 5 + 1) % FACES)), lofty = units.map(u => u?.mount === 'ele'), row = men.map((n, i) => n && !lofty[i] && [n, (i - 1.5) * 2.1, 0]).filter(Boolean); // panglima di atas gajah difoto sendiri, supaya tidak terpotong
+  const line = (id, turn, up) => lofty.some(Boolean) ? [shoot(`${c}_${id}`, row.map(([n, x]) => [n, x, turn]), [-1.05, 1.25, 0], 6.45, 0, up, [1080, 520]), ...men.filter((n, i) => lofty[i]).map(n => whole(`${c}_${id}_gajah`, n, -turn, up, [440, 520]))] : [shoot(`${c}_${id}`, row.map(([n, x]) => [n, x, turn]), [0, 1.25, 0], 8.6, 0, up, [1440, 520])];
+  const sheet = { nama: `pasukan_${c}`, judul: `${c}: ${units.map((u, i) => u ? `${RANK[i]} ${u.name}` : `${RANK[i]} tidak ada`).join(' | ')}`, baris: [line('depan', 0, 4), line('serong', 45, 6)] }; sheets.push(sheet);
   const near = [0, 45].map(turn => men.map((n, i) => { if (!n) return null; const { hi } = boxOf(n), look = look3d(units[i]).man, i0 = meshes.find(q => q.name === n), blob = Buffer.concat(blobs), count = parts.get('kepala_0').pos.length / 3, p = new Float32Array(blob.buffer.slice(blob.byteOffset + i0.pos[0], blob.byteOffset + i0.pos[0] + count * 12)); let mx = 0, my = 0, mz = 0; for (let k = 0; k < count; k++) { mx += p[k * 3] / count; my += p[k * 3 + 1] / count; mz += p[k * 3 + 2] / count; } return look.head && hi ? shoot(`${c}_muka${i}_${turn}`, [[n, 0, 0]], [mx, my + 0.02, mz], 0.46, turn, 2, [360, 360]) : null; }).filter(Boolean));
   sheets.push({ nama: `wajah_${c}`, judul: `Wajah ${c}: depan dan 45 derajat (${RANK.join(', ')})`, baris: near });
   if (spin) sheets.push({ nama: `putar_${c}`, judul: `Meja putar ${c}`, gerak: Array.from({ length: spin }, (_, k) => shoot(`${c}_putar${String(k).padStart(2, '0')}`, row.map(([n, x]) => [n, x, k * 360 / spin]), [0, 1.25, 0], 8.6, 0, 5, [960, 350])) });
+}
+// Badan yang tidak dipakai contoh di atas: Dayak dan Maluku, pesisir, dan biksu.
+{
+  const pilih = ['reg_kal_dayak', 'reg_mlk_cakalele', 'reg_mly_hulubalang', 'reg_fil_kampilan'].map(id => UNITS[id]).filter(Boolean), orang = pilih.map((u, i) => figure(`daerah_${i}`, look3d(u).man, color(u.culture), (i * 5 + 3) % FACES)), baris = orang.map((n, i) => [n, (i - 1.5) * 2.1, 0]);
+  sheets.push({ nama: 'pasukan_daerah', judul: `Daerah: ${pilih.map(u => u.name).join(' | ')}`, baris: [0, 45].map(t => [shoot(`daerah_${t}`, baris.map(([n, x]) => [n, x, t]), [0, 1.25, 0], 8.6, 0, 5, [1440, 520])]) });
 }
 // Alat perang dan gajah dari prajurit.glb.
 const first = new Map(); for (const u of Object.values(UNITS)) { const l = look3d(u); if (l.machine && !first.has(l.machine.parts[0])) first.set(l.machine.parts[0], [u, l.machine]); if (u.mount === 'ele' && !first.has(l.man.parts[2])) first.set(l.man.parts[2], [u, l.man]); }
@@ -70,6 +76,23 @@ sheets.push({ nama: 'alat_perang', judul: `Alat perang dan gajah: ${[...first.ke
   const snap = name => whole('foto_' + name, take(name), 32, 16, [420, 340]);
   for (const c of Object.keys(CULTURES)) sheets.push({ nama: `benteng_${c}`, judul: `Benteng dan kota ${c}`, baris: grid(names.filter(q => new RegExp(`^(dinding|gerbang|menara|istana|rumah2?|benteng|kepung).*_${c}$`).test(q)).map(snap), 3) });
   sheets.push({ nama: 'alat_kepung', judul: 'Alat kepung dan puing', baris: grid(names.filter(q => /^(menara_kepung|pelontar|puing|jembatan|pagar|tenda|tangga|pendobrak|parit)/.test(q)).map(snap), 3) }, { nama: 'kapal', judul: 'Kapal', baris: grid(names.filter(q => q.startsWith('kapal')).map(snap), 3) });
+}
+// Benteng dan alat kepung skala medan laga dari benteng.glb, bersama prajurit budayanya sebagai pembanding ukuran.
+{
+  const fort = parseGlb(await load('benteng.glb')), take = (name, team) => {
+    const m = fort.meshes.get(name), n = m.pos.length / 3, nor = new Float32Array(n * 3), uv = Float32Array.from(m.uv, v => v / 1024), warna = new Float32Array(n * 3), lapis = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const t = m.warna[i * 4 + 3] / 255; lapis[i] = m.rupa[i * 4] - 1; for (let k = 0; k < 3; k++) { nor[i * 3 + k] = m.nor[i * 4 + k] / 127; warna[i * 3 + k] = (m.warna[i * 4 + k] / 255) ** 2.2 * (1 - t + t * team[k]); } }
+    return add('laga_' + name, 'benteng', { pos: Float32Array.from(m.pos), nor, uv, warna, lapis, index: Uint32Array.from(m.index) });
+  };
+  for (const c of Object.keys(CULTURES)) {
+    const have = n => fort.meshes.has(`${n}_${c}`), one = Object.fromEntries(['dinding0', 'dinding1', 'dinding2', 'dinding3', 'menara', 'menara3', 'gerbang', 'daun0', 'daun1', 'daun2', 'gerbang3'].filter(have).map(n => [n, take(`${n}_${c}`, rgb(color(c)))])), put = (n, x, z = 0, s = 1) => one[n] && [one[n], x, 0, z, s];
+    const men = [-5, -2.2, 2.4, 5.6].map((x, i) => [`${c}_${i % 3}`, x, i * 40 - 60, 7 + i % 2]).filter(q => meshes.some(m => m.name === q[0])), wall = xs => xs.map(([n, x]) => put(n, x)), scene = (id, list, wide, turn, up, size, y = 4.6) => shoot(`laga_${c}_${id}`, [...list.filter(Boolean), ...men], [0, y, 0], wide, turn, up, size);
+    const gate = d => one.gerbang ? [put('gerbang', 0), put(d, 0), put('menara', -9.7, 0, 0.82), put('menara', 9.7, 0, 0.82), ...wall([['dinding0', -12], ['dinding1', -16], ['dinding0', -20], ['dinding0', 12], ['dinding2', 16], ['dinding0', 20]])] : wall([-10, -6, -2, 2, 6, 10].map((x, i) => [`dinding${i % 3}`, x]));
+    const fallen = one.gerbang3 ? [put('gerbang3', -9), put('menara3', -20), put('dinding3', 10)] : [put('dinding3', 0)], close = [put('dinding0', -6), put('dinding1', -2), put('dinding2', 2), put('dinding0', 6)];
+    sheets.push({ nama: `laga_${c}`, judul: `Benteng medan laga ${c}: utuh, daun pintu pecah, ruas tembok utuh/retak/rusak, dan runtuh`, baris: [[scene('utuh', gate('daun0'), 44, 24, 9, [1440, 660], 6.4)], [scene('dekat', close, 17, -18, 6, [716, 460]), scene('pecah', gate('daun1'), 25, -14, 5, [716, 460], 6)], [scene('runtuh', fallen, 40, 16, 14, [1440, 480])]] });
+  }
+  const team = rgb(color('tiongkok')), snap = (name, turn, up, size) => whole(`laga_${name}_${turn}`, meshes.some(m => m.name === 'laga_' + name) ? 'laga_' + name : take(name, team), turn, up, size);
+  sheets.push({ nama: 'laga_alat_kepung', judul: 'Alat kepung medan laga: menara kepung, pendobrak, tangga', baris: [[['menara_kepung', 30], ['menara_kepung_sandar', 60], ['menara_kepung', 205]].map(([n, t]) => snap(n, t, 8, [474, 620])), [['pendobrak', 35], ['pendobrak', 100], ['tangga', 50]].map(([n, t]) => snap(n, t, 10, [474, 400]))] });
 }
 fs.mkdirSync(out, { recursive: true }); fs.writeFileSync(path.join(out, 'adegan.bin'), Buffer.concat(blobs)); fs.writeFileSync(path.join(out, 'adegan.json'), JSON.stringify({ benda: meshes, foto: photos, lembar: sheets, kawasan: REGIONS, wajah: FACES, tekstur: dir }));
 console.log(`${meshes.length} benda, ${photos.length} foto, ${sheets.length} lembar`);

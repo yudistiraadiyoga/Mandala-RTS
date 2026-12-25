@@ -6,6 +6,7 @@ Bhayangkara dan samurai tetap dari armor_gen.py; badan lain disusun `body()` dar
 import numpy as np
 
 import armor_gen as ag
+import hias_gen as hias
 import poses
 import rig
 from armor_gen import AX, DARK, GOLDC, IRONC, LEATHERC, STEEL, WOODC, X, Z, by, dome, fist, foot, hang, legs_skin, limb, neck, rings, rope, skin, tassel, two
@@ -25,30 +26,30 @@ BODY = {
     'nusantara_2': dict(baju=None, lengan=0, hem=.60, kain=(CLOTH, (.86, .74, .54), .05), lis=True, sabuk=1., kaki='polos', alas='polos', zirah=(SHELL, (1, .96, .90), 0), penuh=True, keris=True),
     'dayak': dict(baju=None, lengan=0, hem=.72, kain=(CLOTH, (.30, .16, .11), .15), sabuk=1., kaki='polos', alas='polos', zirah=(FUR, (.36, .25, .16), 0), kelat=True, sampur=True),
     'pesisir': dict(baju=(CLOTH, (.92, .88, .80), .55), lengan=1, hem=.66, kain=(BATIK, (.92, .74, .56), .30), sabuk=1., kaki='celana', celana=(CLOTH, (.30, .22, .18), 0), alas='polos', keris=True),
-    'tenggara_1': dict(baju=(CLOTH, (.92, .88, .82), .45), lengan=0, hem=.62, kain=(CLOTH, (.48, .34, .24), .10), sabuk=1., kaki='polos', alas='polos'),
+    'tenggara_1': dict(baju=(CLOTH, (.92, .88, .82), .45), lengan=0, hem=.84, sabuk=1., kaki='chong', alas='polos', celana=(CLOTH, (.48, .34, .24), .10)),
     'tenggara_2': dict(baju=(CLOTH, (1, .96, .92), .85), lengan=1, hem=.60, kain=(SILK, (.70, .54, .32), .20), sabuk=1., kaki='polos', alas='polos', zirah=(LEATHER, (.42, .24, .13), 0), kelat=True),
     'tenggara_3': dict(baju=(SILK, (1, .96, .90), .85), lengan=1, hem=.56, kain=(SILK, (.78, .58, .30), .25), sabuk=1., kaki='polos', alas='polos', zirah=(LAMELLAR, (.86, .64, .34), 0), bahu=(GOLD, GOLDC, 0), rok=.76, kelat=True),
-    'tiongkok_1': dict(baju=(CLOTH, (1, .95, .90), .80), lengan=2, hem=.62, silang=True, sabuk=0., kaki='celana', celana=(CLOTH, (.34, .33, .36), 0), alas='sepatu'),
-    'tiongkok_2': dict(baju=(CLOTH, (.80, .76, .70), .45), lengan=2, hem=.52, sabuk=0., kaki='celana', celana=(CLOTH, (.32, .30, .32), 0), alas='bot', zirah=(STUD, (1, .95, .90), .85), bahu=(STUD, (1, .95, .90), .85), rok=.62),
-    'tiongkok_3': dict(baju=(SILK, (.92, .80, .62), .55), lengan=2, hem=.44, sabuk=0., kaki='celana', celana=(CLOTH, (.26, .24, .27), 0), alas='bot', zirah=(LAMELLAR, (1.0, .96, .92), .25), bahu=(LAMELLAR, (1.0, .96, .92), .25), rok=.52, cermin=True, bilah=True),
-    'korea_1': dict(baju=(CLOTH, WHITE, .0), lengan=2, hem=.72, silang=True, sabuk=1., kaki='longgar', celana=(CLOTH, WHITE, 0), alas='sepatu', rompi=.9),
-    'korea_2': dict(baju=(CLOTH, (.90, .88, .84), .10), lengan=2, hem=.46, sabuk=1., kaki='longgar', celana=(CLOTH, WHITE, 0), alas='sepatu', rompi=.95),
-    'korea_3': dict(baju=(CLOTH, (.60, .56, .56), .5), lengan=2, hem=.40, sabuk=0., kaki='longgar', celana=(CLOTH, WHITE, 0), alas='bot', zirah=(STUD, (.98, .94, .92), .9), bahu=(GOLD, BRASS, 0), rok=.42, bulu=True),
+    'tiongkok_1': dict(balut=True, baju=(CLOTH, (1, .95, .90), .80), lengan=2, hem=.62, silang=True, sabuk=0., kaki='celana', celana=(CLOTH, (.34, .33, .36), 0), alas='sepatu'),
+    'tiongkok_2': dict(baju=(CLOTH, (.80, .76, .70), .45), lengan=2, hem=.52, sabuk=0., kaki='celana', celana=(CLOTH, (.32, .30, .32), 0), alas='bot', zirah=(STUD, (1, .95, .90), .85), bahu=(STUD, (1, .95, .90), .85), rok=.62, kembang=.066, pelat_lengan=.72),
+    'tiongkok_3': dict(baju=(SILK, (.92, .80, .62), .55), lengan=2, hem=.44, sabuk=0., kaki='celana', celana=(CLOTH, (.26, .24, .27), 0), alas='bot', zirah=(LAMELLAR, (1.0, .96, .92), .25), bahu=(LAMELLAR, (1.0, .96, .92), .25), rok=.52, bilah='kaki', kembang=.060, pelat_lengan=.76),
+    'korea_1': dict(baju=(CLOTH, WHITE, .0), lengan=2, hem=.72, silang=True, sabuk=1., kaki='longgar', celana=(CLOTH, WHITE, 0), alas='sepatu', rompi=.9, balut=True),
+    'korea_2': dict(baju=(CLOTH, (.90, .88, .84), .10), lengan=2, hem=.46, sabuk=1., kaki='longgar', celana=(CLOTH, WHITE, 0), alas='sepatu', rompi=.95, balut=True),
+    'korea_3': dict(baju=(CLOTH, (.60, .56, .56), .5), lengan=2, hem=.40, sabuk=0., kaki='longgar', celana=(CLOTH, WHITE, 0), alas='bot', zirah=(STUD, (.98, .94, .92), .9), bahu=(GOLD, BRASS, 0), rok=.42, bulu=True, kembang=.060),
     'jepang_1': dict(baju=(CLOTH, (.30, .44, .62), .22), lengan=1, hem=.67, silang=True, sabuk=0., tali=(.78, .66, .46), kaki='polos', kyahan=True, alas='sandal', zirah=(LAMELLAR, (.56, .62, .80), .45), rok=.74, pedang=True),
     'biksu': dict(baju=(CLOTH, (.92, .88, .80), .0), lengan=2, hem=.42, silang=True, sabuk=.9, kaki='longgar', celana=(CLOTH, WHITE, 0), alas='waraji', zirah=(LAMELLAR, (1, 1, 1), .8), lebar=True),
     'biksu_tibet': dict(baju=(CLOTH, (.52, .14, .10), .10), lengan=1, hem=.30, silang=True, sabuk=.9, kaki='celana', celana=(CLOTH, (.40, .12, .10), 0), alas='bot', selempang=(CLOTH, (.72, .42, .12), .15)),
     'india_1': dict(baju=None, lengan=0, hem=.50, kain=(CLOTH, WHITE, .0), sabuk=1., kaki='polos', alas='polos', selempang=(CLOTH, (1, .96, .9), .85)),
     'india_2': dict(baju=(CLOTH, (.98, .94, .86), .45), lengan=2, hem=.50, silang=True, sabuk=1., kaki='celana', celana=(CLOTH, WHITE, 0), alas='lancip', selempang=(LEATHER, LEATHERC, 0)),
-    'india_3': dict(baju=(SILK, (1, .94, .84), .70), lengan=2, hem=.44, sabuk=1., kaki='celana', celana=(CLOTH, WHITE, 0), alas='lancip', zirah=(MAIL, (.80, .78, .74), 0), rok=.62, cermin=True, bilah=True),
+    'india_3': dict(baju=(SILK, (1, .94, .84), .70), lengan=2, hem=.44, sabuk=1., kaki='celana', celana=(CLOTH, WHITE, 0), alas='lancip', zirah=(MAIL, (.80, .78, .74), 0), rok=.62, bilah=True, kembang=.066),
     'persia_1': dict(baju=(CLOTH, (.80, .74, .62), .45), lengan=2, hem=.46, silang=True, sabuk=1., kaki='celana', celana=(CLOTH, (.36, .28, .22), 0), alas='bot'),
-    'persia_2': dict(baju=(CLOTH, (.92, .90, .84), .70), lengan=2, hem=.42, sabuk=1., kaki='celana', celana=(CLOTH, (.34, .26, .22), 0), alas='bot', zirah=(MAIL, (.62, .63, .66), 0), rok=.60),
-    'persia_3': dict(baju=(SILK, (.95, .90, .80), .70), lengan=2, hem=.40, sabuk=1., kaki='celana', celana=(CLOTH, (.30, .22, .20), 0), alas='bot', zirah=(MAIL, (.70, .71, .74), 0), bahu=(IRON, STEEL, 0), rok=.52, cermin=True, bilah=True),
+    'persia_2': dict(baju=(CLOTH, (.92, .90, .84), .70), lengan=2, hem=.42, sabuk=1., kaki='celana', celana=(CLOTH, (.34, .26, .22), 0), alas='bot', zirah=(MAIL, (.62, .63, .66), 0), rok=.60, kembang=.066),
+    'persia_3': dict(baju=(SILK, (.95, .90, .80), .70), lengan=2, hem=.40, sabuk=1., kaki='celana', celana=(CLOTH, (.30, .22, .20), 0), alas='bot', zirah=(MAIL, (.70, .71, .74), 0), bahu=(IRON, STEEL, 0), rok=.52, bilah=True, kembang=.062),
     'stepa_1': dict(baju=(CLOTH, (.92, .82, .68), .60), lengan=2, hem=.40, silang=True, sabuk=0., kaki='celana', celana=(CLOTH, (.38, .28, .20), 0), alas='bot', bulu=True),
-    'stepa_2': dict(baju=(CLOTH, (.86, .76, .62), .60), lengan=2, hem=.42, silang=True, sabuk=0., kaki='celana', celana=(LEATHER, (.36, .24, .16), 0), alas='bot', zirah=(LAMELLAR, (.86, .56, .36), .12), rok=.66, bulu=True),
-    'stepa_3': dict(baju=(CLOTH, (.80, .68, .54), .55), lengan=2, hem=.40, sabuk=0., kaki='celana', celana=(LEATHER, (.34, .22, .15), 0), alas='bot', zirah=(LAMELLAR, (.96, .94, .96), .22), bahu=(LAMELLAR, (.96, .94, .96), .22), rok=.50, bilah=True),
+    'stepa_2': dict(baju=(CLOTH, (.86, .76, .62), .60), lengan=2, hem=.42, silang=True, sabuk=0., kaki='celana', celana=(LEATHER, (.36, .24, .16), 0), alas='bot', zirah=(LAMELLAR, (.86, .56, .36), .12), rok=.66, bulu=True, kembang=.070),
+    'stepa_3': dict(baju=(CLOTH, (.80, .68, .54), .55), lengan=2, hem=.40, sabuk=0., kaki='celana', celana=(LEATHER, (.34, .22, .15), 0), alas='bot', zirah=(LAMELLAR, (.96, .94, .96), .22), bahu=(LAMELLAR, (.96, .94, .96), .22), rok=.50, bilah=True, kembang=.062),
 }
 
-TORSO = [(.98, .142, .110), (1.06, .139, .108), (1.14, .144, .110), (1.22, .156, .117, .002), (1.31, .172, .124, .004), (1.375, .178, .117, .001), (1.42, .166, .096, -.004), (1.455, .118, .079, -.010), (1.485, .068, .065, -.012)]
+TORSO = [(.98, .142, .110), (1.06, .139, .108), (1.14, .144, .110), (1.22, .156, .117, .002), (1.31, .174, .124, .004), (1.375, .188, .114, .001), (1.425, .184, .084, -.004), (1.455, .128, .078, -.010), (1.485, .068, .065, -.012)]
 SLEEVE = [(-.12, .034, .044), (-.02, .060, .066), (.20, .063, .067), (.60, .056, .060), (.95, .050, .054), (1.10, .051, .054), (1.45, .046, .048), (1.80, .039, .042), (1.97, .036, .040)]
 
 
@@ -57,9 +58,9 @@ def kw_of(mat, n=None):
     return dict(layer=layer, color=color, team=team)
 
 
-def skirt(m, lod, mat, top, hem, r0, flare, seg, fold=.045, waves=9, slit=False):
+def skirt(m, lod, mat, top, hem, r0, flare, seg, fold=.045, waves=9, rows=6):
     """Kain atau ujung baju dari pinggang ke bawah, berlipat, mengikuti paha."""
-    u = np.linspace(0, 1, by(lod, 6, 3, 2))
+    u = np.linspace(0, 1, by(lod, rows, 3, 2))
     rows = [(top + (hem - top) * k, r0[0] + flare * k ** .8, r0[1] + (flare + .012) * k ** .8) for k in u][::-1]
     n = by(lod, 20, 9, 5)
     p = rings(m, rows, n, hang(top, min(hem, .55), .85 if hem < .7 else .6), uv_scale=(5, 2.4) if mat[0] == BATIK else (8, 5), ao=by(lod, np.linspace(.82, .92, len(rows)), .92, .92), **kw_of(mat))
@@ -92,15 +93,15 @@ def shoe(m, k, lod, kind):
         limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (0, 2, 5)]), by(lod, 10, 5), layer=LEATHER, color=color, uv_scale=(2, 3))
 
 
-def panel(m, lod, k, mat, y0=1.462, drop=.26, width=.112, out=.074, layers=5):
+def panel(m, lod, k, mat, y0=1.458, drop=.26, width=.112, out=.074, layers=5):
     """Panel bahu melengkung, digantung di tulang sode."""
     s, x0 = 1 if k == 'L' else -1, abs(rig.J[f'arm_{k}'][0])
     c = np.linspace(-1, 1, by(lod, 7, 3, 2))
-    rows = [np.stack([np.full(c.size, s * (x0 + out + .040 * u - .016 * u * u)) - s * .040 * c ** 2 - s * .055 * (1 - u) ** 4, np.full(c.size, y0 + .018 * (1 - u) ** 3 - drop * u), width * c - .005], 1) for u in np.linspace(0, 1, by(lod, 6, 2, 2))]
+    rows = [np.stack([np.full(c.size, s * (x0 + out + .040 * u - .016 * u * u)) - s * .040 * c ** 2 - s * .046 * (1 - u) ** 4, y0 + .010 * (1 - u) ** 3 - drop * u - .022 * c ** 2 * (1 - u), width * c - .005], 1) for u in np.linspace(0, 1, by(lod, 6, 2, 2))]
     m.grid(rows, (3, layers), flip=s > 0, bones=f'sode_{k}', **kw_of(mat))
     if lod == 0:
-        m.grid(np.array(rows) - [s * .006, 0, 0], (3, layers), flip=s < 0, layer=LEATHER, color=LEATHERC, bones=f'sode_{k}')
-        rope(m, rows[-1], .006, f'sode_{k}', 4, layer=CLOTH, color=(.66, .16, .11))
+        m.grid(np.array(rows)[[0, 2, 5]][:, ::2] - [s * .010, 0, 0], (3, layers), flip=s < 0, layer=LEATHER, color=LEATHERC, bones=f'sode_{k}')
+        rope(m, rows[-1], .006, f'sode_{k}', 3, layer=CLOTH, color=(.66, .16, .11))
 
 
 def disc(m, lod, c, r, bone='chest', back=False, color=STEEL, layer=IRON):
@@ -117,15 +118,20 @@ def body(name, lod):
     ao = by(lod, [.6, .75, .85, .92, 1, 1, .95, .82, .62], .95, .95)
     # torso
     if S['baju']:
+        if lod == 0 and S.get('zirah') and name in hias.HIAS:  # yang tertutup zirah tidak dibuat
+            rows, ao = rows[4:], ao[4:]
         rings(m, rows, seg, [hipchest(r[0]) for r in rows], ao=ao, uv_scale=(6, 4), **kw_of(S['baju']))
-        if S.get('silang') and lod == 0:  # kerah menyilang
+        if S.get('silang') and lod == 0 and name in hias.HIAS:
+            if name not in ('stepa_1', 'tiongkok_1', 'korea_1'):  # ketiganya punya belahan sendiri
+                hias.kerah_silang(m, S)
+        elif S.get('silang') and lod == 0:  # kerah menyilang
             for s in (1, -1):
                 path = [(s * .064, 1.492, -.040), (s * .070, 1.478, .016), (s * .046, 1.425, .092), (-s * .012, 1.300, .131), (-s * .075, 1.140, .110)]
                 if S.get('zirah'):  # selebihnya tertutup zirah
                     path[3:] = [(s * .030, 1.392, .098)]
                 m.tube(path, [(.006, .017)] * len(path), 6, bones='chest', layer=S['baju'][0], color=(.95, .92, .86) if s > 0 else (.30, .24, .22))
-        elif lod == 0:
-            rings(m, [(1.470, .092, .075, -.011), (1.492, .074, .070, -.011), (1.508, .066, .064, -.009)], 14, 'chest', layer=CLOTH, color=(.34, .24, .16))
+        elif lod == 0 and not name.startswith('tenggara'):
+            rings(m, [(1.462, .100, .078, -.011), (1.488, .076, .071, -.011), (1.506, .066, .064, -.009)], 14, 'chest', layer=CLOTH, color=(.34, .24, .16) if not name.startswith('korea') else WHITE)
     else:
         n0 = len(m.parts)
         p = rings(m, [(r[0], r[1] * .97, r[2] * .96, *r[3:]) for r in rows], seg, [hipchest(r[0]) for r in rows], ao=ao)
@@ -138,7 +144,7 @@ def body(name, lod):
         n0 = len(m.parts)
         bare = [(-.12, .030, .040), (-.03, .054, .060), (.14, .058, .062), (.40, .048, .050), (.72, .042, .045), (.95, .038, .041), (1.08, .040, .043), (1.30, .041, .042), (1.65, .031, .033), (1.98, .025, .029)]
         if S['lengan'] < 2:
-            limb(m, k, ('arm', 'fore', 'hand'), by(lod, bare, [bare[i] for i in (0, 2, 5, 7, 9)], [bare[i] for i in (1, 9)]), by(lod, 10, 6, 3))
+            limb(m, k, ('arm', 'fore', 'hand'), by(lod, bare if not S['lengan'] else bare[3:], [bare[i] for i in ((0, 2, 5, 7, 9) if not S['lengan'] else (3, 5, 7, 9))], [bare[i] for i in (1, 9)]), by(lod, 10, 6, 3))
             skin(m, n0)
         if lod < 2:
             fist(m, k, lod)
@@ -147,11 +153,13 @@ def body(name, lod):
             prof = SLEEVE if S['lengan'] == 2 else [SLEEVE[0], SLEEVE[1], SLEEVE[2], (.62, .066, .070), (.70, .066, .070)]
             if wide:
                 prof = [(t, a * (1 + .55 * max(t - .6, 0)), b * (1 + .9 * max(t - .6, 0))) for t, a, b in prof[:-1]]
+            if lod == 0 and S.get('pelat_lengan'):  # selebihnya di dalam gelang pelat
+                prof = [q for q in prof if q[0] < S['pelat_lengan']] + [(S['pelat_lengan'] + .06, .040, .044)]
             sleeve = kw_of(S['baju'])
-            limb(m, k, ('arm', 'fore', 'hand'), by(lod, prof, [prof[i] for i in ((0, 2, 4, 6, len(prof) - 1) if S['lengan'] == 2 else (0, 2, 4))], [prof[1], prof[-1]]), by(lod, 10, 6, 3), uv_scale=(3, 5), ao=by(lod, .95, .95, .95), **sleeve)
+            limb(m, k, ('arm', 'fore', 'hand'), by(lod, prof, [prof[min(i, len(prof) - 1)] for i in ((0, 2, 4, 6, len(prof) - 1) if S['lengan'] == 2 else (0, 2, 4))], [prof[1], prof[-1]]), by(lod, 10, 6, 3), uv_scale=(3, 5), ao=by(lod, .95, .95, .95), **sleeve)
         if S.get('kelat') and lod < 2:
             limb(m, k, ('arm', 'fore', 'hand'), [(.42, .053, .055), (.50, .058, .060), (.58, .052, .054)], by(lod, 10, 6), layer=GOLD, color=GOLDC, uv_scale=(4, .5))
-        if S.get('bilah') and lod < 2:  # pelindung lengan bawah
+        if S.get('bilah') and S['bilah'] != 'kaki' and lod < 2:  # pelindung lengan bawah
             prof = [(1.16, .056, .060), (1.22, .058, .062), (1.55, .049, .052), (1.86, .042, .045), (1.92, .038, .041)]
             limb(m, k, ('arm', 'fore', 'hand'), by(lod, prof, [prof[1], prof[4]]), by(lod, 10, 5), layer=IRON, color=(.52, .52, .55) if name != 'jepang_1' else (.18, .17, .18), uv_scale=(2, 2))
         if S.get('bahu') and (lod < 2 or S['bahu'][0] != GOLD):
@@ -161,15 +169,33 @@ def body(name, lod):
         style = S['kaki']
         if style == 'polos':
             pass
+        elif style == 'chong':  # kain panjang yang dibelit di antara kaki menjadi celana longgar sampai lutut
+            prof = [(.05, .094, .102), (.35, .108, .114), (.70, .106, .112), (.95, .092, .098), (1.06, .078, .084), (1.10, .058, .064)]
+            p = limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 5)], [prof[1], prof[4]]), by(lod, 14, 6, 3), uv_scale=(4, 4), ao=by(lod, [.55, .75, .9, .95, .9, .7], .88, .88), **kw_of(S['celana']))
+            if lod == 0:  # lipatan yang ditarik ke belakang
+                q, c = p['pos'], rig.J[f'leg_{k}']
+                a = np.arctan2(q[:, 0] - c[0], q[:, 2] - c[2])
+                q[:, [0, 2]] += (q[:, [0, 2]] - c[[0, 2]]) * (.055 * np.sin(a * 7 + q[:, 1] * 9))[:, None]
         elif style == 'celana':
             prof = [(.05, .086, .094), (.40, .088, .094), (.75, .076, .082), (.98, .068, .074), (1.20, .062, .068), (1.55, .056, .062), (1.90, .046, .054)]
-            limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 6)], [prof[1], prof[6]]), by(lod, 10, 6, 3), uv_scale=(4, 6), ao=by(lod, [.5, .7, .88, .95, .95, .9, .8], .85, .85), **kw_of(S['celana']))
+            if S.get('balut'):  # betisnya dililit
+                prof[4:] = [(1.12, .070, .076), (1.20, .052, .058), (1.90, .036, .042)]
+            if S['alas'] == 'bot':  # ujungnya masuk ke pucuk bot
+                prof[3:] = [(.98, .074, .080), (1.08, .080, .086), (1.13, .074, .082), (1.17, .052, .060)]
+            p = limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 6)], [prof[1], prof[6]]), by(lod, 10, 6, 3), uv_scale=(4, 6), ao=by(lod, [.5, .7, .88, .95, .95, .9, .8], .85, .85), **kw_of(S['celana']))
         else:
             prof = [(.05, .092, .100), (.40, .104, .110), (.80, .106, .112), (1.15, .100, .106), (1.55, .092, .098), (1.78, .076, .082), (1.88, .046, .054)]
-            limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 6)], [prof[1], prof[5]]), by(lod, 12, 6, 3), uv_scale=(4, 6), ao=by(lod, [.5, .7, .88, .95, .95, .9, .75], .85, .85), **kw_of(S['celana']))
+            if S.get('balut'):
+                prof[3:] = [(1.05, .106, .112), (1.28, .100, .106), (1.42, .082, .088), (1.48, .050, .056)]
+            p = limb(m, k, ('leg', 'shin', 'foot'), by(lod, prof, [prof[i] for i in (1, 3, 6)], [prof[1], prof[5]]), by(lod, 12, 6, 3), uv_scale=(4, 6), ao=by(lod, [.5, .7, .88, .95, .95, .9, .75], .85, .85), **kw_of(S['celana']))
+        if style != 'polos':  # celana di balik rok ditekan ke dalam, supaya pinggulnya tidak menembus kain
+            q, dalam = p['pos'], dict(S, rok=None, zirah=None, rompi=None)
+            for v in (q[i] for i in np.flatnonzero(q[:, 1] > S['hem'] + .01)):
+                rx, rz, _ = hias.luar(dalam, min(v[1], .99), -.020 - .030 * float(smooth((v[1] - S['hem']) / .12)))
+                v[[0, 2]] /= max(1., np.hypot(v[0] / rx, v[2] / rz))
         shoe(m, k, lod, S['alas'])
-    if S['kaki'] == 'polos':
-        legs_skin(m, lod, by(lod, 10, 6, 3))
+    if S['kaki'] in ('polos', 'chong') or S['alas'] == 'polos' and lod < 2:  # yang bercelana panjang hanya mata kakinya
+        legs_skin(m, lod, by(lod, 10, 6, 3), {'polos': .5, 'chong': .95}.get(S['kaki'], 1.7))
     if S.get('kyahan') and lod < 2:  # pembalut betis dari kain hitam
         for k in 'LR':
             prof = [(1.12, .052, .060), (1.16, .057, .067), (1.35, .055, .068), (1.65, .045, .053), (1.90, .038, .045), (1.94, .035, .041)]
@@ -190,7 +216,7 @@ def body(name, lod):
             for u in (.10, .30, .42):
                 rope(m, (low * (1 - u) + up * u) * [1.004, 1, 1.004], .0045 if u > .1 else .007, hang(1.03, .55, .85), 3, layer=CLOTH, color=(.32, .18, .11))
     else:
-        skirt(m, lod, S['baju'], 1.00, S['hem'], (.146, .114), .11 if S.get('lebar') else .060 if S.get('kyahan') else .085, seg)
+        skirt(m, lod, S['baju'], 1.00, S['hem'], (.146, .114), S.get('kembang', .11 if S.get('lebar') else .060 if S.get('kyahan') else .085), seg, rows=4 if S.get('rok') and name in hias.HIAS else 6)
     if S.get('kain') and lod < 2:  # wiron atau ujung sampur di depan
         n, u = by(lod, 6, 3), np.linspace(0, 1, by(lod, 6, 3))[:, None]
         c = np.linspace(-1, 1, by(lod, 5, 2))[None, :]
@@ -201,15 +227,17 @@ def body(name, lod):
     if S.get('zirah'):
         fat = .016 if S['zirah'][0] != IRON else .024
         r = [(1.005, .152 + fat, .122 + fat), (1.06, .146 + fat, .116 + fat), (1.14, .150 + fat, .117 + fat), (1.24, .163 + fat, .124 + fat, .002), (1.33, .176 + fat, .128 + fat, .003), (1.385, .170 + fat * .6, .114 + fat * .6), (1.415, .150, .098, -.004)]
-        full = S.get('penuh')  # rompi utuh sampai pangkal leher
+        full = S.get('penuh') or S['zirah'][0] == STUD  # rompi atau mantel utuh sampai pangkal leher
         if full:
             r = r[:5] + [(1.395, .176 + fat * .6, .114 + fat * .6), (1.440, .150, .098, -.007), (1.468, .104, .088, -.010)]
-        rows = by(lod, r, [(q[0], q[1] * 1.05, q[2] * 1.05, *q[3:]) for q in (r[0], r[4], r[-2])] + [r[-1]] if full else [r[0], r[3], r[6]], [r[0], r[5]])  # LOD1: lingkar dada terlebar ikut, supaya kulit tidak tembus
-        rings(m, rows, by(lod, 20, 9, 5), [hipchest(q[0]) for q in rows], uv_scale=(9, 4), ao=by(lod, [.72, .82, .95, 1, 1, 1] + [.92, .85][-(len(r) - 6):], .95, .95), **kw_of(S['zirah']))
+        susun = lod == 0 and S['zirah'][0] == LAMELLAR and name in hias.HIAS  # lajur pelat yang benar-benar menonjol
+        lajur = hias.bertingkat(r, 7) if susun else r
+        rows = by(lod, lajur, [(q[0], q[1] * 1.05, q[2] * 1.05, *q[3:]) for q in (r[0], r[4], r[-2])] + [r[-1]] if full else [r[0], r[3], r[6]], [r[0], r[5]])  # LOD1: lingkar dada terlebar ikut, supaya kulit tidak tembus
+        rings(m, rows, by(lod, 16 if susun else 20, 9, 5), [hipchest(q[0]) for q in rows], uv_scale=(9, 4), ao=by(lod, [.80, 1.] * 7 if susun else [.72, .82, .95, 1, 1, 1] + [.92, .85][-(len(r) - 6):], .95, .95), **kw_of(S['zirah']))
         if lod == 0:
-            for q in (r[0], r[-1]):
-                rope(m, [((q[1] + .003) * np.sin(t), q[0], (q[2] + .003) * np.cos(t) + (q[3] if len(q) > 3 else 0)) for t in np.linspace(0, 2 * np.pi, 21)], .0062, 'chest' if q[0] > 1.2 else 'hips', layer=LEATHER, color=(.22, .13, .09))
-        if full and lod == 0:  # belahan depan berlis kulit dengan simpul pengikat
+            for q in (r[0], r[-1]) if name not in hias.HIAS else (r[-1],):
+                rope(m, [((q[1] + .003) * np.sin(t), q[0], (q[2] + .003) * np.cos(t) + (q[3] if len(q) > 3 else 0)) for t in np.linspace(0, 2 * np.pi, 16)], .0062, 'chest' if q[0] > 1.2 else 'hips', layer=LEATHER, color=(.22, .13, .09))
+        if S.get('penuh') and lod == 0:  # belahan depan berlis kulit dengan simpul pengikat
             front = lambda y: np.interp(y, [q[0] for q in r], [q[2] + (q[3] if len(q) > 3 else 0) for q in r]) + .004
             m.tube([(0, y, front(y)) for y in (1.01, 1.12, 1.24, 1.33, 1.395, 1.445)], [(.013, .004)] * 6, 6, bones='chest', layer=LEATHER, color=(.30, .17, .10))
             for y in (1.10, 1.20, 1.30, 1.39):
@@ -226,18 +254,16 @@ def body(name, lod):
         elif S.get('rok'):  # rok panjang terbelah untuk menunggang kuda
             for i in range(by(lod, 4, 2, 2)):
                 n = by(lod, 4, 2, 2)
-                a = (i + np.linspace(.03, .97, by(lod, 7, 4, 3))) * 2 * np.pi / n + (0 if lod else 0)
+                a = (i + np.linspace(.03, .97, by(lod, 5 if susun else 7, 4, 3))) * 2 * np.pi / n + (0 if lod else 0)
                 rr = [(1.01, .160, .130), (.90, .186, .158), (.76, .208, .184), (S['rok'], .226, .206)]
-                pts = [np.stack([rx * np.sin(a), np.full(a.size, y), rz * np.cos(a)], 1) for y, rx, rz in by(lod, rr, (rr[0], rr[3]), (rr[0], rr[3]))]
+                rr = [q[:3] for q in hias.bertingkat(rr, 6)[::-1]] if susun else rr
+                pts = [np.stack([rx * np.sin(a), np.full(a.size, y), rz * np.cos(a)], 1) for y, rx, rz in by(lod, rr, (rr[0], rr[-1]), (rr[0], rr[-1]))]
                 m.grid(pts, (2.6, 5), bones=hang(1.0, .6, .8), ao=.95, **kw_of(S['zirah']))
-                if lod == 0:
-                    rope(m, pts[-1], .006, hang(1.0, .6, .8), 4, layer=CLOTH, color=(.66, .20, .12))
+                if lod == 0 and name not in ('tiongkok_2', 'tiongkok_3', 'korea_3', 'stepa_3'):  # yang ini punya lis sendiri
+                    rope(m, pts[-1], .006, hang(1.0, .6, .8), 3, layer=CLOTH, color=(.66, .20, .12))
         if S.get('cermin') and lod < 2:
             disc(m, lod, (0, 1.285, .134 + fat), .082)
             disc(m, lod, (0, 1.285, -.124 - fat), .082, back=True)
-            if name in ('persia_3', 'india_3') and lod == 0:  # pelat samping char-aina
-                for s in (1, -1):
-                    m.box((s * (.166 + fat), 1.17, 0), (.012, .15, .11), 'chest', IRON, color=STEEL)
         if S.get('bilah') and lod < 2 and S['alas'] != 'polos':
             for k in 'LR':  # pelindung tulang kering
                 prof = [(1.08, .070, .078), (1.14, .066, .076), (1.40, .062, .074), (1.84, .047, .055)]
@@ -268,6 +294,8 @@ def body(name, lod):
         R, c = rot('z', -.95), np.array([.02, 1.04, -.152])
         m.tube([c + R @ [0, y, 0] for y in (-.24, -.16, 0, .075)], [(.007, .006), (.014, .008), (.020, .010), (.024, .011)], by(lod, 7, 4), axes=(R @ X, Z), bones='hips', layer=WOOD, color=(.46, .25, .12), cap=(True, True))
         m.box(c + R @ [.004, .085, 0], (.105, .026, .022), 'hips', WOOD, R=R, color=(.36, .19, .10))
+    if name in hias.HIAS and lod < 2:
+        hias.HIAS[name](m, lod, S)
     return m
 
 
@@ -276,7 +304,7 @@ def ring_rows(lod, rows, mid, far):
     return rows if lod == 0 else [rows[i] for i in (mid if lod == 1 else far)]
 
 
-def aventail(m, lod, mat, open_=1.18, rows=((.034, .096, .108), (-.03, .110, .124), (-.09, .130, .142), (-.13, .150, .158))):
+def aventail(m, lod, mat, open_=1.18, rows=((.034, .096, .108), (-.03, .110, .124), (-.09, .130, .142), (-.13, .150, .158)), lis=None):
     """Tirai pelindung leher dan pipi, terbuka lebar di depan wajah."""
     a = np.linspace(open_, 2 * np.pi - open_, by(lod, 17, 7, 4))
     rows = by(lod, rows, (rows[0], rows[2], rows[3]), (rows[0], rows[3]))
@@ -284,6 +312,14 @@ def aventail(m, lod, mat, open_=1.18, rows=((.034, .096, .108), (-.03, .110, .12
     m.grid(pts, (9, 3), bones='head', **kw_of(mat))
     if lod == 0:
         m.grid(pts - [0, .004, 0], (9, 3), flip=True, layer=LEATHER, color=(.34, .16, .11), bones='head')
+        if lis:  # lis di tepi depan dan bawah
+            rope(m, [*pts[:, 0], *pts[-1, 2:-2:2], *pts[::-1, -1]], .0050, 'head', 3, **kw_of(lis))
+
+
+def rusuk(m, P, n, r, mat):
+    """Rusuk logam tegak di tempurung helm, dari hasil `cap`."""
+    for i in range(0, P.shape[1] - 1, n):
+        rope(m, P[:, i] + (P[:, i] - E) * .012, r, 'head', 3, **kw_of(mat))
 
 
 def cap(m, lod, rows, mat, mid=(0, 2, -1), far=(0, -1), **kw):
@@ -353,20 +389,31 @@ def headgear(m, kind, lod):
             for s in (1, -1):
                 m.tube([E + [s * .094, .000, -.010], E + [s * .108, .048, -.030], E + [s * .100, .112, -.064]], [(.006, .012), (.007, .028), (.002, .004)], by(lod, 7, 4), axes=AX, bones='head', layer=GOLD, color=GOLDC)
     elif kind == 'topi_tembaga':  # topi logam prajurit daratan Asia Tenggara
-        cap(m, lod, [(.034, .092, .100, .108), (.050, .096, .104, .112), (.058, .090, .098, .106), (.092, .082, .088, .098), (.122, .050, .052, .060), (.150, .016, .016, .018), (.196, .007, .007, .008), (.208, 0, 0, 0)], (IRON, BRASS, 0), mid=(0, 3, 5, 7), far=(0, 3, 7))
+        _, P = cap(m, lod, [(.034, .092, .100, .108), (.050, .096, .104, .112), (.058, .090, .098, .106), (.092, .082, .088, .098), (.122, .050, .052, .060), (.150, .016, .016, .018), (.196, .007, .007, .008), (.208, 0, 0, 0)], (IRON, BRASS, 0), mid=(0, 3, 5, 7), far=(0, 3, 7))
         if lod < 2:
             band(.030, .054, .095, (CLOTH, (1, 1, 1), 1.))
-    elif kind in ('helm_ming', 'helm_joseon', 'helm_raja_timur'):
+        if lod == 0:  # bilah penutup telinga dan rusuk tempaan
+            rusuk(m, P[2:7], 4, .0030, GOLDM)
+            for s in (1, -1):
+                m.tube([E + [s * .098, .034, -.016], E + [s * .108, -.004, -.018], E + [s * .104, -.050, -.018]], [(.004, .030), (.005, .030), (.003, .012)], 6, axes=AX, bones='head', layer=IRON, color=BRASS, cap=(True, True))
+    elif kind in ('helm_ming', 'helm_istana', 'helm_joseon', 'helm_raja_timur'):
         gold = kind == 'helm_raja_timur'
-        shell = (GOLD, GOLDC, 0) if gold else (IRON, (.58, .60, .63), 0) if kind == 'helm_ming' else (IRON, (.26, .26, .30), 0)
+        shell = (GOLD, GOLDC, 0) if gold else (IRON, (.58, .60, .63), 0) if kind in ('helm_ming', 'helm_istana') else (IRON, (.26, .26, .30), 0)
         rows = [(.036, .096, .104, .112), (.046, .104, .112, .120), (.054, .096, .104, .112), (.086, .091, .098, .107), (.116, .066, .070, .080), (.136, .034, .035, .040), (.142, .014, .014, .015), (.142, 0, 0, 0)]
-        cap(m, lod, rows, shell, mid=(0, 1, 3, 5, 7), far=(0, 3, 7), uv_scale=(8, 2))
+        _, P = cap(m, lod, rows, shell, mid=(0, 1, 3, 5, 7), far=(0, 3, 7), uv_scale=(8, 2))
+        if kind == 'helm_istana' and lod < 2:  # sepasang sayap burung hong di pelipis
+            for s in (1, -1):
+                for h, z, w in ((.115, -.050, .021), (.075, -.085, .018)) if lod == 0 else ((.115, -.050, .034),):
+                    m.tube([E + [s * .098, .034, .020], E + [s * .122, .034 + h * .45, z * .45], E + [s * .126, .034 + h, z]], [(.006, .010), (.005, w), (.002, .003)], by(lod, 5, 4), axes=AX, bones='head', layer=GOLD, color=GOLDC)
         if lod == 0:
+            rusuk(m, P[2:7], 5 if kind == 'helm_ming' else 4, .0034, STEELM if gold else GOLDM if kind != 'helm_ming' else (IRON, IRONC, 0))
+            if kind != 'helm_ming':
+                band(.047, .058, .101, GOLDM if not gold else STEELM)
             a = np.linspace(-1.0, 1.0, 9)  # lidah topi pendek
             o = np.stack([.100 * np.sin(a), np.full(9, .046), .110 * np.cos(a) - .004], 1) + E
             m.grid([o, o + np.stack([.010 * np.sin(a), -.008 + 0 * a, .028 * np.cos(a)], 1)], (3, 1), bones='head', **kw_of(shell))
             m.lathe([(.018, 0), (.014, .006), (0, .009)], 8, E + [0, .076, .098], 'head', GOLD, R=rot('x', np.pi / 2 - .2), color=GOLDC)
-        aventail(m, lod, (STUD, (1, .96, .92), .85))
+        aventail(m, lod, (STUD, (1, .96, .92), .85), lis=(CLOTH, (.66, .12, .09), 0) if kind in ('helm_ming', 'helm_istana') else (FUR, (.34, .23, .15), 0))
         spike(m, lod, .138, .10 if not gold else .13, .006, GOLDM, ((.66, .08, .05), 0, .12))
     elif kind == 'topi_bambu':  # topi bundar prajurit garnisun Ming
         cap(m, lod, [(.030, .094, .102, .110), (.042, .150, .158, .166), (.052, .148, .156, .164), (.066, .090, .096, .104), (.104, .070, .072, .080), (.126, .030, .030, .034), (.130, 0, 0, 0)], (LEATHER, (.80, .62, .34), 0), mid=(0, 1, 3, 4, 6), far=(1, 3, 6))
@@ -408,17 +455,24 @@ def headgear(m, kind, lod):
                 rope(m, [E + v for v in ([s * .020, .080, .130], [s * .070, .070, .108], [s * .112, .062, .050])], .004, 'head', 5, layer=PLAIN, color=(.95, .93, .88))
     elif kind in ('khud', 'khud_emas'):  # helm Persia dan India, ujung runcing, tirai rantai
         gold = kind == 'khud_emas'
-        cap(m, lod, [(.034, .093, .101, .109), (.050, .096, .104, .112), (.058, .092, .100, .108), (.092, .085, .090, .100), (.122, .060, .062, .072), (.146, .030, .030, .034), (.160, .010, .010, .011), (.160, 0, 0, 0)], (GOLD, GOLDC, 0) if gold else STEELM, mid=(0, 3, 5, 7), far=(0, 3, 7), uv_scale=(8, 2))
-        aventail(m, lod, (MAIL, (.62, .62, .65), 0), 1.12)
+        _, P = cap(m, lod, [(.034, .093, .101, .109), (.050, .096, .104, .112), (.058, .092, .100, .108), (.092, .085, .090, .100), (.122, .060, .062, .072), (.146, .030, .030, .034), (.160, .010, .010, .011), (.160, 0, 0, 0)], (GOLD, GOLDC, 0) if gold else STEELM, mid=(0, 3, 5, 7), far=(0, 3, 7), uv_scale=(8, 2))
+        aventail(m, lod, (MAIL, (.62, .62, .65), 0), 1.12, lis=GOLDM)
         spike(m, lod, .156, .075, .006, GOLDM)
         if lod == 0:
+            rusuk(m, P[2:7], 4, .0030, GOLDM if not gold else STEELM)
+            m.tube([E + v for v in ([0, .064, .112], [0, .020, .124], [0, -.012, .128])], [(.006, .003), (.005, .003), (.010, .004)], 5, axes=AX, bones='head', layer=GOLD, color=GOLDC, cap=(True, True))  # batang hidung yang digeser naik
             for s in (1, -1):  # dua jambul bulu
                 m.tube([E + v for v in ([s * .040, .070, .096], [s * .052, .120, .100], [s * .066, .180, .080])], [(.006, .006), (.014, .008), (.003, .003)], 6, bones='head', layer=HAIR, color=WHITE if s > 0 else (.66, .08, .05), cap=(True, True))
             band(.036, .052, .097, GOLDM)
     elif kind == 'khud_serban':  # helm berlilit serban
-        cap(m, lod, [(.070, .090, .098, .106), (.105, .078, .082, .092), (.140, .044, .045, .052), (.185, .014, .014, .016), (.220, 0, 0, 0)], STEELM, mid=(0, 2, 4), far=(0, 2, 4))
+        _, P = cap(m, lod, [(.070, .090, .098, .106), (.105, .078, .082, .092), (.140, .044, .045, .052), (.185, .014, .014, .016), (.220, 0, 0, 0)], STEELM, mid=(0, 2, 4), far=(0, 2, 4))
         cap(m, lod, [(.026, .092, .100, .108), (.038, .112, .120, .128), (.060, .120, .128, .136), (.082, .108, .114, .122), (.094, .084, .090, .098)], (CLOTH, (1, .97, .92), .6), mid=(0, 2, 4), far=(0, 2, 4))
-        aventail(m, lod, (MAIL, (.55, .55, .58), 0), 1.18)
+        aventail(m, lod, (MAIL, (.55, .55, .58), 0), 1.18, lis=(LEATHER, (.36, .18, .11), 0))
+        if lod == 0:  # lilitan kain dan ujungnya di tengkuk
+            rusuk(m, P[:4], 4, .0030, (IRON, IRONC, 0))
+            for y, r, t in ((.044, .118, .012), (.062, .121, -.012), (.078, .113, .010)):
+                a = np.linspace(0, 2 * np.pi, 16)
+                rope(m, np.stack([r * np.sin(a), y + t * np.sin(a), np.where(np.cos(a) > 0, r + .008, r + .016) * np.cos(a) - .004], 1) + E, .0090, 'head', 3, layer=CLOTH, color=(1, .97, .92), team=.6)
     elif kind in ('bulu', 'bulu_raja'):  # topi bulu stepa
         fur = (.40, .27, .17) if kind == 'bulu' else (.52, .36, .20)
         cap(m, lod, [(.022, .092, .100, .108), (.030, .120, .126, .134), (.052, .130, .136, .144), (.074, .118, .122, .130), (.082, .092, .098, .106)], (FUR, fur, 0), mid=(0, 2, 4), far=(0, 2, 4), uv_scale=(9, 1))
@@ -427,11 +481,14 @@ def headgear(m, kind, lod):
         if lod < 2:  # penutup telinga
             for s in (1, -1):
                 m.tube([E + [s * .096, .030, -.026], E + [s * .108, -.020, -.034], E + [s * .104, -.070, -.036]], [(.012, .034), (.014, .038), (.006, .018)], by(lod, 7, 4), axes=AX, bones='head', layer=FUR, color=fur, cap=(True, True))
-    elif kind == 'helm_mongol':
-        cap(m, lod, [(.034, .095, .103, .111), (.048, .100, .108, .116), (.056, .094, .102, .110), (.090, .086, .092, .102), (.124, .056, .058, .066), (.150, .022, .022, .025), (.170, .008, .008, .009), (.172, 0, 0, 0)], (IRON, (.55, .55, .58), 0), mid=(0, 3, 5, 7), far=(0, 3, 7), uv_scale=(8, 2))
+    elif kind in ('helm_mongol', 'helm_kulit'):
+        kulit = kind == 'helm_kulit'
+        _, P = cap(m, lod, [(.034, .095, .103, .111), (.048, .100, .108, .116), (.056, .094, .102, .110), (.090, .086, .092, .102), (.124, .056, .058, .066), (.150, .022, .022, .025), (.170, .008, .008, .009), (.172, 0, 0, 0)], (IRON, (.55, .55, .58), 0) if not kulit else (LEATHER, (.46, .27, .16), 0), mid=(0, 3, 5, 7), far=(0, 3, 7), uv_scale=(8, 2))
         if lod < 2:
             band(.026, .052, .101, (FUR, (.40, .27, .17), 0))
-        aventail(m, lod, (LAMELLAR, (.90, .70, .52), .25), 1.15)
+        if lod == 0:
+            rusuk(m, P[2:7], 4, .0036, GOLDM if not kulit else (IRON, IRONC, 0))
+        aventail(m, lod, (LAMELLAR, (.90, .70, .52), .25) if not kulit else (LEATHER, (.52, .32, .19), 0), 1.15, lis=(LEATHER, (.52, .16, .10), 0) if not kulit else (FUR, (.40, .27, .17), 0))
         spike(m, lod, .164, .05, .006, STEELM, ((.12, .09, .08), 0, .15))
     # topi istana untuk potret
     elif kind == 'wushamao':  # topi kasa hitam pejabat dan kaisar Ming
@@ -480,7 +537,7 @@ def headgear(m, kind, lod):
         raise SystemExit(f'penutup kepala tidak dikenal: {kind}')
 
 
-HATS = ('jamang', 'ikat', 'destar', 'hachimaki', 'kabuto', 'enggang', 'burung', 'caping', 'caping_besi', 'chada', 'topi_tembaga', 'helm_ming', 'helm_joseon', 'helm_raja_timur', 'topi_bambu', 'jeonrip', 'ikat_putih', 'kerudung', 'gundul', 'serban', 'serban_putih', 'serban_faksi', 'khud', 'khud_emas', 'khud_serban', 'bulu', 'bulu_raja', 'helm_mongol', 'makuta', 'serban_raja')
+HATS = ('jamang', 'ikat', 'destar', 'hachimaki', 'kabuto', 'enggang', 'burung', 'caping', 'caping_besi', 'chada', 'topi_tembaga', 'helm_ming', 'helm_istana', 'helm_joseon', 'helm_raja_timur', 'topi_bambu', 'jeonrip', 'ikat_putih', 'kerudung', 'gundul', 'serban', 'serban_putih', 'serban_faksi', 'khud', 'khud_emas', 'khud_serban', 'bulu', 'bulu_raja', 'helm_mongol', 'helm_kulit', 'makuta', 'serban_raja')
 COURT = ('makuta', 'eboshi', 'gelung', 'chada_raja', 'wushamao', 'yishan', 'ikseon', 'taj', 'boqta', 'bhre', 'gache', 'kerudung_ratu')
 
 
@@ -498,7 +555,7 @@ def plate_shield(m, lod, outline, bulge, mat, rim, boss=None, marks=(), thick=.0
         m.grid([front[0], front[0] - [thick, 0, 0]], (9, 1), bones='hand_L', **kw_of(rim))
         m.grid([p - [thick, 0, 0] for p in front], uv=np.array(uv), layer=WOOD, color=(.40, .28, .18), bones='hand_L', ao=.8)
     if lod == 0:
-        rope(m, front[0] - [thick * .5, 0, 0], .009, 'hand_L', 5, **kw_of(rim))
+        rope(m, front[0] - [thick * .5, 0, 0], .009, 'hand_L', 4, **kw_of(rim))
         m.tube([c + [.0, 0, z] if abs(z) > .07 else c + [-.050, -.02, z] for z in (-.10, -.05, .05, .10)], [.011] * 4, 6, bones='hand_L', layer=LEATHER, color=LEATHERC)
         for (z, y, r) in marks:
             m.lathe([(r, 0), (r * .7, r * .35), (0, r * .5)], 7, c + [thick + bulge * (1 - min(1, np.hypot(z / max(o[:, 0]), y / max(o[:, 1]))) ** 2) - .001, y, z], 'hand_L', rim[0], R=rot('z', -np.pi / 2), color=rim[1])
@@ -524,6 +581,10 @@ def shield(m, kind, lod):
         plate_shield(m, lod, line, .055, (LEATHER, (.60, .48, .42), .70), (GOLD, GOLDC, 0), .070, [(0, .30, .030), (0, -.30, .030), (.11, .15, .02), (-.11, .15, .02), (.11, -.15, .02), (-.11, -.15, .02)])
     elif kind == 'dang':  # perisai lonjong daratan dan stepa
         plate_shield(m, lod, round_line(lod, .235, .46), .070, (LEATHER, (.62, .50, .44), .80), (IRON, IRONC, 0), .060, [(.12 * np.sin(a), .27 * np.cos(a), .016) for a in np.arange(6) * np.pi / 3])
+        if lod == 0:  # gelang lonjong bercat di sekeliling tombol
+            c, a = rig.J['hand_L'] + rig.FIST + [.050 + .014, .02, 0], np.linspace(0, 2 * np.pi, 23)
+            for k, w in ((.80, (.92, .88, .78)), (.40, (.86, .60, .24))):
+                rope(m, np.stack([np.full(23, .070 * (1 - k * k) + .001), .46 * k * np.cos(a), .235 * k * np.sin(a)], 1) + c, .0065, 'hand_L', 4, layer=PLAIN, color=w)
     elif kind == 'rotan':  # perisai rotan besar
         plate_shield(m, lod, round_line(lod, .40, .40), .095, (CLOTH, (.80, .60, .32), .08), (WOOD, (.62, .42, .20), 0), None)
         if lod < 2:
@@ -536,7 +597,12 @@ def shield(m, kind, lod):
             m.lathe([(.265, .056), (.235, .066), (.205, .074)][:: by(lod, 1, 2)], by(lod, 22, 9), c, 'hand_L', CLOTH, R=rot('z', -np.pi / 2), color=(1, 1, 1), team=1.)  # gelang warna faksi
             m.lathe([(.075, .092), (.070, .100), (.045, .120), (0, .128)][:: by(lod, 1, 3)], by(lod, 14, 6), c, 'hand_L', IRON, R=rot('z', -np.pi / 2), color=IRONC)  # tombol besi
     elif kind == 'dhal':  # perisai baja bundar berbenjol empat
-        plate_shield(m, lod, round_line(lod, .29, .29), .085, (IRON, (.62, .58, .54), .55), (GOLD, GOLDC, 0), None, [(.10, .10, .028), (-.10, .10, .028), (.10, -.10, .028), (-.10, -.10, .028)])
+        plate_shield(m, lod, round_line(lod, .29, .29), .085, (LEATHER, (.66, .56, .52), .60), (GOLD, GOLDC, 0), None, [(.10, .10, .026), (-.10, .10, .026), (.10, -.10, .026), (-.10, -.10, .026)])
+        if lod < 2:  # kulit berpernis dengan gelang dan bunga tengah dari kuningan
+            c = rig.J['hand_L'] + rig.FIST + [.050 + .014, .02, 0]
+            kubah = lambda r: .085 * (1 - (r / .29) ** 2)
+            for r0, r1 in ((.232, .250), (.058, .0)) if lod == 0 else ((.075, .0),):
+                m.lathe([(r0, kubah(r0) + .001), ((r0 + r1) / 2, kubah((r0 + r1) / 2) + .008), (r1, kubah(r1) + .002)][:: 1 if r1 < r0 else -1], by(lod, 18 if r1 else 10, 6), c, 'hand_L', GOLD, R=rot('z', -np.pi / 2), color=GOLDC)
     elif kind == 'salawaku':  # perisai Maluku berpinggang ramping, bertatah kerang
         plate_shield(m, lod, closed([(.02, .42), (.115, .43), (.085, .22), (.048, 0), (.085, -.22), (.115, -.42), (.02, -.41)] if lod == 0 else [(.115, .43), (.048, 0), (.115, -.42)]), .030, (WOOD, (.12, .08, .07), 0), (WOOD, (.92, .90, .84), 0), None, [(0, y, .024) for y in (-.33, -.22, -.11, 0, .11, .22, .33)])
     elif kind == 'talawang':  # perisai Dayak segi enam panjang
@@ -972,12 +1038,16 @@ def bake_man(m, parts, pose, at, body, arm):
         m.parts.append(q)
 
 
-def riders(culture, lod, face):
-    """Pawang di tengkuk dan penombak di atas pelana gajah."""
+def riders(culture, lod, face, panglima=False):
+    """Pawang di tengkuk dan penombak, atau panglima, di atas pelana gajah."""
     m = Mesh()
     sit = dict(foot_L=(.42, .62, .16), foot_R=(-.42, .62, .16), leg_front=(0, .45, 1), splay=.4, hips=(0, 0, 0), chest_pitch=.06, hold_R=0, edge=(0, 0, 1), elbow_R=(-.8, -.4, -.3))
     crew = [('tenggara_1' if culture != 'india' else 'india_1', 'topi_tembaga' if culture != 'india' else 'serban_faksi', None, dict(sit, grip=(-.26, 1.24, .30), shaft=(.1, .5, 1), fist_L=(.16, 1.08, .34)), (0, 1.46, .72), 'm1', 'm1_arm'),
             ({'tenggara': 'tenggara_2', 'india': 'india_2', 'nusantara': 'nusantara_2'}[culture], {'tenggara': 'caping', 'india': 'khud', 'nusantara': 'jamang'}[culture], 'tombakpanjang', dict(foot_L=(.16, .085, .10), foot_R=(-.16, .085, -.10), hips=(0, -.06, 0), chest_pitch=.04, grip=(-.34, 1.22, .16), shaft=(-.12, .62, .78), edge=(0, 0, 1), hold_R=0, fist_L=(.30, .98, .26), elbow_L=(.8, -.3, -.3)), (0, 2.60, -.30), 'm2', 'm2_arm')]
+    if panglima:
+        crew[1] = (f'{culture}_{3 if lod < 2 else 2}', {'tenggara': 'chada', 'india': 'serban_raja'}[culture], *crew[1][2:])
+        if lod == 2 and culture == 'tenggara':  # hemat segitiga di jarak jauh
+            crew[0] = (crew[0][0], 'jamang', *crew[0][2:])
     for bodyname, hat, arms, pose, at, b, arm in crew:
         k = Mesh()
         ag.neck_and_head(k, max(lod, 1), face)  # dari jarak gajah, kepala LOD1 sudah cukup rinci

@@ -6,6 +6,14 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Prajurit enam budaya dan benteng pengepungan
+
+- Prajurit Asia Tenggara, Ming, Joseon, India, Persia, dan stepa, serta Dayak dan pesisir, sekarang sedetail Majapahit dan Ashikaga: pelat dan lapisan zirah, sabuk, helm terbuka, perisai khas, dan hiasan pangkatnya.
+- Celah di bahu, pinggul, dan mata kaki prajurit sudah tertutup, dan panglima di atas gajah memakai zirah dan mahkotanya sendiri.
+- Pengepungan 3D memakai tembok, menara, gerbang, pendobrak, menara kepung, dan tangga yang dibuat seukuran prajurit, dengan bentuk dan bahan menurut budayanya. Sebelumnya semuanya miniatur peta yang diperbesar.
+- Tembok terlihat retak, lalu rusak, lalu runtuh; daun gerbang pecah sebelum jebol. Aturan pengepungan tidak berubah.
+- Berkas model 3D dimampatkan, jadi permainan lebih kecil walaupun asetnya bertambah.
+
 ### Hutan lebih lega dan laga lebih ringan
 
 - Di dalam hutan, daun yang menutupi kamera menghilang lembar demi lembar, jadi prajurit dan batang pohon terlihat. Kartu grafis juga bekerja jauh lebih sedikit di sana.

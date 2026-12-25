@@ -5,7 +5,7 @@
 | Job | Yang dikerjakan | Hasil | Runtime |
 | --- | --- | --- | --- |
 | A. Aset 3D | `build:models` dengan `MANDALA_MUTU=2`, lalu `pack:models` (Meshopt). Gagal bila `game/assets/models/` lebih dari 24 MB | `mandala-pasang.zip` | CPU, High-RAM |
-| B. Foto periksa | 8 budaya × tier 1, 2, 3, dan panglima dari depan dan 45°, wajah dari dekat, meja putar, benteng, alat perang, alat kepung, dan kapal. Tampil langsung di notebook | `mandala-laporan.zip` | GPU lebih cepat, CPU juga bisa |
+| B. Foto periksa | 8 budaya × tier 1, 2, 3, dan panglima dari depan dan 45°, wajah dari dekat, meja putar, benteng peta, benteng medan laga dengan tiap tingkat kerusakan, alat perang, alat kepung, dan kapal. Tampil langsung di notebook | `mandala-laporan.zip` | GPU lebih cepat, CPU juga bisa |
 | C. WebAssembly | Tes Rust, `wasm-pack --release` dengan LTO penuh, `wasm-opt -O4`, lalu tes WASM | `mandala-pasang.zip` | CPU |
 | D. Sapuan | 16 kampanye × 300 giliran dibagi ke semua inti, laga cermin dan antarbudaya 12 benih, `test_siege`. Hasilnya tabel Markdown dan CSV kesehatan tiap kerajaan | `mandala-laporan.zip` | CPU dengan banyak inti |
 
@@ -20,7 +20,7 @@ Kembali ke aset semula: `git checkout -- game/assets/models`. Aset yang dimampat
 
 ## Membaca hasilnya
 
-- `periksa-visual/`: `pasukan_*.jpg`, `wajah_*.jpg`, `putar_*.gif`, `benteng_*.jpg`, `alat_perang.jpg`, `alat_kepung.jpg`, `kapal.jpg`. Pasukannya dirakit dengan resep permainan (`look3d.js` dan `gerak.bin`), jadi yang terlihat sama dengan yang dipakai di laga. Cahayanya bukan cahaya permainan.
+- `periksa-visual/`: `pasukan_*.jpg`, `wajah_*.jpg`, `putar_*.gif`, `benteng_*.jpg` (miniatur peta), `laga_*.jpg` (benteng dan alat kepung di pertempuran), `alat_perang.jpg`, `alat_kepung.jpg`, `kapal.jpg`. Pasukannya dirakit dengan resep permainan (`look3d.js` dan `gerak.bin`), jadi yang terlihat sama dengan yang dipakai di laga. Cahayanya bukan cahaya permainan.
 - `sapuan/laporan.md`, `kesehatan-kerajaan.csv` (peluang bertahan, provinsi akhir, giliran runtuh), `riwayat-wilayah.csv` (wilayah dan kas per 10 giliran), dan `laga.csv`.
 
 ## Tanpa Colab

@@ -15,7 +15,7 @@ Setiap aset lahir dari skrip yang bisa dijalankan ulang dan memberi berkas yang 
 ## File Kunci Proyek
 
 - `docs/architecture/engine-3d.md`: anggaran segitiga tiap LOD, satuan, dan arah sumbu.
-- `tools/blender/build_kit.py`: potongan pasukan, kepala, wajah, dan gerak; `build_faces.py`: potret; `build_map.py`: peta. `kit_gen.py`, `armor_gen.py`, dan `face_gen.py` membuat bentuk, `rig.py` dan `poses.py` membuat gerak, `common.py` alat bersama dan tekstur bahan.
+- `tools/blender/build_kit.py`: potongan pasukan, kepala, wajah, dan gerak; `build_faces.py`: potret; `build_map.py`: peta; `build_siege.py`: benteng dan alat kepung medan laga. `kit_gen.py`, `armor_gen.py`, `hias_gen.py`, `face_gen.py`, dan `siege_gen.py` membuat bentuk, `rig.py` dan `poses.py` membuat gerak, `common.py` alat bersama dan tekstur bahan.
 - `game/src/data/look3d.js`: resep tiap unit dari potongan. `game/src/data/portraits.js`: umur, janggut, topi, dan busana tiap tokoh.
 - `game/src/render3d/kit.js`: memuat dan merakit potongan. `game/src/render3d/skin.js`: menggerakkannya dari `gerak.bin`.
 - `tests/sim3d/test_models.mjs`: memeriksa isi `.glb` tanpa Blender.
@@ -27,7 +27,7 @@ Setiap aset lahir dari skrip yang bisa dijalankan ulang dan memberi berkas yang 
 | Hal | Aturan |
 | --- | --- |
 | Satuan | Meter, tinggi prajurit 1,75; telapak kaki di y = 0; menghadap +z setelah ekspor |
-| LOD | 7.000 / 1.000 / 140 segitiga; dibuat dari model yang sama, bukan tiga model berbeda |
+| LOD | 7.000 / 1.000 / 200 segitiga; dibuat dari model yang sama, bukan tiga model berbeda |
 | Wajah | LOD0 (di bawah 14 m) mata, hidung, mulut, dan telinga nyata; LOD1 bentuk hidung dan rongga mata; LOD2 warna wajah dari tekstur |
 | Ekspresi | Lima: fokus, teriak, sakit, panik, gugur; nomornya sama dengan `Face` di Rust |
 | Helm | Mata, hidung, dan mulut selalu terlihat dari depan dan dari 45 derajat |

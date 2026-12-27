@@ -1,7 +1,7 @@
 // Creating, saving and loading campaign state.
 import { T, toSource } from '../i18n/index.js';
 import { PROV, PROV_IDS, pairKey } from './world.js';
-import { FACTIONS, CULTURES, START_RELATIONS, START_WARS, START_VASSALS, START_TRADE, GENERAL_NAMES, fmod } from '../data/factions.js';
+import { FACTIONS, CULTURES, START_RELATIONS, START_WARS, START_VASSALS, START_PACTS, START_TRADE, GENERAL_NAMES, fmod } from '../data/factions.js';
 import { newGeneral, generalFx, upgradeGenerals } from './generals.js';
 import { FIGURE_NAMES } from '../data/figures.js';
 import { UNITS, UNITS_BY_CULTURE } from '../data/units.js';
@@ -97,6 +97,7 @@ export function newGame(playerId, opts = {}) {
   // starting wars
   for (const [a, b] of START_WARS) setWar(s, a, b);
   Object.assign(s.vassals, START_VASSALS);
+  for (const [a, b] of START_PACTS) s.alliances[pairKey(a, b)] = 'def';
   for (const [a, b] of START_TRADE) s.trade[pairKey(a, b)] = true;
   initPolitics(s);
   s.rng = rng.state();

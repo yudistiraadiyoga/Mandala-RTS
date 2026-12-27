@@ -1,8 +1,10 @@
 // Pertempuran laut: aturan angin, tubruk, naik kapal, meriam, dan panah api; seed yang sama memberi laga yang sama. Tanpa WebAssembly.
 import assert from 'node:assert/strict';
 import { NavalSim, hullGap, playNaval, shipKey, windPush } from '../../game/src/battle/naval.js';
-import { FLEETS, GUNS, SHIPS, STANCES, WIND } from '../../game/src/data/naval.js';
+import { FLEET, FLEETS, GRADE, GUNS, SHIPS, STANCES, WIND } from '../../game/src/data/naval.js';
 import { UNITS, GENERAL_UNIT } from '../../game/src/data/units.js';
+import { newGame } from '../../game/src/core/state.js';
+import * as R from '../../game/src/core/rules.js';
 import { CULTURES } from '../../game/src/data/factions.js';
 
 const G = { majapahit: 'nusantara', ming: 'tiongkok', ayutthaya: 'tenggara', portugis: 'portugal' };
@@ -58,6 +60,12 @@ const TESTS = {
     const inf = side('majapahit', many(8, 'nus_keris')), arc = side('majapahit', many(8, 'nus_pemanah')), cav = side('majapahit', many(8, 'nus_kav'));
     assert.ok(wins(inf, cav, wind(0)) >= 10, 'armada pengangkut kuda mudah direbut'); const down = wins(arc, inf, wind(-UP)), up = wins(arc, inf, wind(UP)); assert.ok(up >= down, `pemanah dengan angin ${up}, tanpa ${down}`);
     assert.ok(wins(side('majapahit', mix, { sea: 6 }), side('majapahit', mix, { sea: 2 }), wind(0)) >= 9, 'pelaut ulung unggul');
+  },
+  mutu_dan_sewa_kapal() { // kapal milisi lebih lemah daripada kapal pasukan terlatih, dan setiap kapal di laut disewa per giliran
+    const gold = n => list => list.reduce((t, k) => t + UNITS[k].cost, 0) <= n, fill = (t, n) => { const l = []; while (gold(n)([...l, t]) && l.length < 19) l.push(t); return l; };
+    assert.ok(GRADE.hull[1] < GRADE.hull[2] && GRADE.hull[2] < GRADE.hull[3]); const w = wins(side('ming', fill('chn_busursilang', 3000)), side('ming', fill('chn_pemanah', 3000)), wind(0)); assert.ok(w <= 3, `busur silang murah menang ${w}/12`);
+    const s = newGame('majapahit', { seed: 1 }), a = R.factionArmies(s, 'majapahit')[0]; assert.equal(R.shipHire('majapahit', a), 0); const before = R.factionIncome(s, 'majapahit'); a.sea = true; const hire = R.shipHire('majapahit', a);
+    assert.ok(hire >= a.units.length * FLEET.hire[1] && hire <= a.units.length * FLEET.hire[0]); R.touch(s); assert.equal(R.factionIncome(s, 'majapahit').ships, hire); assert.equal(before.ships, 0); assert.equal(R.shipHire('portugis', a), 0, 'Portugis memiliki kapalnya sendiri');
   },
   deterministik_dan_hasil() {
     const run = () => { const s = playNaval({ seed: 77, sides: [side('majapahit', mix), side('ming', ['chn_tombak', 'chn_perisai', 'chn_pemanah', 'chn_busursilang'])], naval: wind(0.4) }); return JSON.stringify([s.time, s.result(), s.ships.map(q => [q.x, q.y, q.hull])]); }; assert.equal(run(), run());

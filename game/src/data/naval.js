@@ -26,6 +26,8 @@ export const FLEETS = {
   nusantara: ['jong', 'lancaran'], tenggara: ['jung', 'perahu'], tiongkok: ['jung', 'duolu'], korea: ['maengseon', 'geomseon'], jepang: ['kenminsen', 'hayabune'],
   india: ['dau', 'parau'], persia: ['dau', 'terrada'], stepa: ['dau', 'terrada'], portugal: ['nau', 'karavel'],
 };
+// Kapal menurut mutu pasukannya (tingkat 1 sampai 3): milisi mendapat kapal kecil sewaan, pasukan elite kapal pilihan. Pengali lambung, laju, meriam, dan tempat bagi pemanah di tepi geladak.
+export const GRADE = { hull: [0, 0.7, 1, 1.25], spd: [0, 0.94, 1, 1.03], guns: [0, 0.5, 1, 1.25], room: [0, 0.7, 1, 1.15] };
 // Kelas pasukan yang naik kapal dayung; sisanya, juga panglima, naik kapal layar.
 export const ROWERS = ['spear', 'sword'];
 // Pasukan yang bertempur buruk di geladak: kuda dan gajah ditambatkan, awak meriam sibuk dengan meriamnya. Nilai: bagian orang yang ikut berkelahi.
@@ -68,6 +70,7 @@ export const FLEET_WORTH = { ship: 0.15, guns: 15, men: 0.55, heavy: 1.3, crew: 
 // Di peta kampanye. zoc: jari-jari jagaan armada; blockade: jarak armada musuh yang menutup pelabuhan; join: armada kawan yang ikut bertempur
 export const FLEET = {
   zoc: 18, blockade: 22, join: 24, retreat: 40, attrition: 0.015,
+  hire: [30, 18], // emas per giliran untuk tiap kapal layar dan kapal dayung selama pasukannya di laut
   storm: { chance: 0.16, loss: [0.03, 0.12], skill: 0.14, seas: [{ lon: [40, 95], lat: [4, 40], season: 'timur' }, { lon: [105, 160], lat: [14, 60], season: 'timur' }] }, // badai; skill: tiap jangkauan pelayaran mengurangi kerugian; laut lain berbadai pada Musim Barat
   ai: { foe: 28, home: 30, blockade: 0.8, busy: 0.6, skill: 2, tired: 0.72 }, // nilai menyerang armada musuh, tambahannya bila armada itu menutup pelabuhan sendiri; peluang pasukan pelaut (jangkauan >= skill) memblokade, bagian peluang itu bila ada kota yang bisa dituju lewat darat (busy), dan sisa kekuatan yang membuatnya pulang
 };

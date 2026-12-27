@@ -10,6 +10,7 @@ import * as R from './rules.js';
 import * as D from './diplomacy.js';
 import * as M from './military.js';
 import * as S from './siege.js';
+import { addMem } from './state.js';
 import { makeRng, hashStr } from './util.js';
 import { M as Msg } from '../i18n/index.js';
 import * as G from './geo.js';
@@ -140,7 +141,9 @@ function aiCoalition(s, f, foe) {
 function bendKnee(s, f, e, rng) {
   const L0 = AI_PEACE.submit, mine = R.factionPower(s, f), theirs = R.factionPower(s, e); if (f === s.player || !R.atWar(s, f, e) || mine * L0.ratio >= theirs || rng() >= L0.chance) return false;
   const d = { from: f, to: e, items: [{ k: 'vassal', by: f }] }, v = D.dealValue(s, d, f), long = s.turn - (s.wars[[f, e].sort().join('|')]?.start ?? s.turn) >= L0.turns, dire = R.ownedProvinces(s, f).length <= L0.last || long && mine * L0.crush < theirs || s.turn - (s.factions[f].lostCapital ?? -99) <= L0.fallen;
-  return (dire || long && !R.vassalsOf(s, f).length) && !v.blocked && v.score >= (dire ? L0.floor : 0) && offerDeal(s, d); // its own vassals follow it to the new overlord
+  if (!(dire || long && !R.vassalsOf(s, f).length) || v.blocked || v.score < (dire ? L0.floor : 0) || !offerDeal(s, d)) return false; // its own vassals follow it to the new overlord
+  if (s.vassals[f] === e) addMem(s, f, e, 'ampun', 'Mengampuni kami saat kalah', L0.oath); // spared, it keeps its oath for a generation
+  return true;
 }
 
 function aiDiplomacy(s, f, rng) {

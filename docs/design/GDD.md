@@ -148,6 +148,7 @@ Event di bawah dipicu oleh kondisi, bukan tanggal pasti. Jika pemain sudah mengu
 | 1404–1406 | Perang Paregreg | Majapahit mulai dengan pemberontak Blambangan di wilayah timur |
 | 1405–1433 | Pelayaran Zheng He | Armada Ming singgah di pelabuhan; peluang upeti dan dagang |
 | 1406–1407 | Ming menyerbu Dai Viet | Dai Viet terancam diduduki; peluang gerakan perlawanan |
+| 1418–1427 | Pemberontakan Lam Sơn | Bila Đại Việt sudah jatuh atau menjadi vassal, Lê Lợi mengangkat senjata: Đại Việt berdiri kembali dengan 13 pasukan dan langsung memerangi penguasanya. Tidak terjadi bila Đại Việt masih merdeka atau dimainkan pemain |
 | 1467 | Perang Ōnin | Jepang pecah menjadi klan-klan; faksi baru muncul |
 | 1475 | Bangkitnya Demak | Pesisir utara Jawa memberontak dari pusat Majapahit |
 | 1526 | Babur menyeberang ke India | Faksi Mughal muncul di utara jika India Utara lemah |
@@ -176,7 +177,7 @@ Game rilis dengan 12 faksi yang dapat dimainkan, tiga per kawasan, ditambah faks
 | Ayutthaya | AT daratan | Ayutthaya | Ekspansi darat lembah sungai | Gajah perang; panen padi berlimpah | Mudah |
 | Dai Viet | AT daratan | Thăng Long | Bertahan, lalu ekspansi ke selatan | Senjata api awal; bonus bertahan di hutan dan bukit | Sulit |
 | Ava | AT daratan | Inwa | Perang panjang dengan tetangga | Pasukan sungai; gajah; bonus rekrut cepat | Sedang |
-| Ming | Asia Timur | Nanjing | Raksasa birokrasi | Pasukan terbesar dan senjata api; korupsi tinggi | Sedang |
+| Ming | Asia Timur | Nanjing | Raksasa birokrasi | Pasukan terbesar dan senjata api; korupsi +18% di semua lingkar | Sedang |
 | Joseon | Asia Timur | Hanseong | Bertahan dan teknologi | Pemanah terbaik; kapal tempur berlapis | Sedang |
 | Keshogunan Ashikaga | Asia Timur | Kyōto | Mempertahankan kesatuan Jepang | Samurai elit; risiko pecah menjadi klan | Sulit |
 | Timuriyah | Asia Tengah | Samarkand | Penaklukan cepat | Kavaleri berat dan pengepungan; mulai dengan perang suksesi | Sulit |
@@ -488,6 +489,8 @@ Pertempuran laut memakai simulasi sendiri ([ADR-004](../adr/004-pertempuran-laut
 - **Tiga sikap:** Tembak (Z), Tubruk (X), dan Naik kapal (C). Tubrukan paling kuat ke lambung samping. Saat naik kapal, geladak yang lebih tinggi untung, dan pasukan di atasnya bertempur dengan rumus jarak dekat yang sama seperti di darat.
 - **Meriam kapal** zaman ini kecil: tiap kapal membawa mesiu untuk 8 salvo, dan pelurunya merobek layar serta menggerus lambung, bukan menenggelamkan sekali tembak. Setelah mesiu habis, kapal kembali mengandalkan panah dan geladak.
 - **Panah api** membakar layar dan geladak, tetapi membunuh lebih sedikit orang dan lemah saat hujan.
+- **Mutu kapal mengikuti mutu pasukannya.** Kapal milisi lambungnya 70% dan meriamnya setengah kapal pasukan reguler, dengan tempat pemanah lebih sempit; kapal pasukan elite lebih kokoh dan bermeriam lebih banyak. Angkanya `GRADE`.
+- **Sewa kapal:** selama di laut, tiap kapal layar disewa 30 emas dan tiap kapal dayung 18 emas per giliran. Biayanya tampil di panel armada dan di rincian pendapatan. Portugis memakai kapalnya sendiri, jadi tidak menyewa.
 - **Akhir laga:** kapal bisa tenggelam, direbut, atau lari. Kapal rampasan memberi emas, dan sebagian awak kapal karam selamat.
 - **Hasil otomatis** menjalankan simulasi yang sama dengan AI di kedua pihak, jadi tidak ada rumus terpisah.
 
@@ -516,43 +519,43 @@ Unit dikelompokkan ke 8 kelompok budaya Asia, ditambah Portugis sebagai kelompok
 - Setiap faksi punya satu kekuatan jelas dan satu kelemahan yang bisa dimanfaatkan lawan.
 - Unit khas mahal dan dibatasi jumlahnya (misalnya maksimal 4 unit gajah per pasukan).
 - Angka statistik disimpan di file data, bukan di kode, supaya penyeimbangan bisa diubah tanpa membangun ulang game.
+- Pasukan tembak milisi berharga 280 emas, dan busur silang Tiongkok 380 karena regunya 120 orang. Dengan harga lama (210 dan 320), pasukan tembak milisi mengalahkan pemanah terlatih pada jumlah emas yang sama.
 - Nama unit memakai istilah asli dengan keterangan bahasa Indonesia dan Inggris di tooltip.
 
 ### Ukuran kesehatan kampanye
 
-Semua kerajaan dijalankan AI. "Sebelum" adalah versi Wave 3, "Sesudah" versi Wave 4 (2026-12-25). Dengan 16 benih, selisih di bawah sekitar 20 poin persen belum tentu nyata.
+Semua kerajaan dijalankan AI. "Sebelum" adalah versi Wave 4 (2026-12-25), "Sesudah" versi dengan sewa kapal dan pemberontakan Lam Sơn (2026-12-27). Kerajaan yang menjadi vassal dihitung bertahan. Dengan 16 benih, selisih di bawah sekitar 20 poin persen belum tentu nyata.
 
 | 16 benih, 300 giliran, peta 3D | Sebelum | Sesudah |
 | --- | --- | --- |
-| Ayutthaya bertahan, giliran 100 | 38% | 69% |
-| Ayutthaya bertahan, giliran 200 | 38% | 44% |
-| Ming bertahan, giliran 100 | 88% | 100% |
-| Ming bertahan, giliran 200 | 44% | 100% |
+| Ayutthaya bertahan, giliran 100 | 69% | 88% |
+| Ayutthaya bertahan, giliran 200 | 44% | 69% |
+| Ming bertahan, giliran 100 | 100% | 94% |
+| Ming bertahan, giliran 200 | 100% | 88% |
 | Majapahit bertahan, giliran 100 | 100% | 100% |
-| Majapahit bertahan, giliran 200 | 69% | 100% |
-| Kerajaan hidup, giliran 100 | 17.4 | 36.4 |
-| Kerajaan hidup, giliran 200 | 9.8 | 32.8 |
-| Kerajaan hidup, giliran 300 | 7.4 | 29.6 |
-| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 100 | 39 / 65 | 34 / 50 |
-| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 200 | 64 / 93 | 39 / 57 |
-| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 300 | 77 / 113 | 42 / 61 |
-| Perang per kampanye | 197 | 226 |
-| Pertempuran darat per kampanye | 1943 | 924 |
-| Pertempuran laut per kampanye | 6 | 30 |
-| Blokade per kampanye | 89 | 125 |
-| Malaka bertahan, giliran 100 | 19% | 44% |
-| Đại Việt bertahan, giliran 100 | 25% | 25% |
-| Ava bertahan, giliran 100 | 31% | 69% |
-| Joseon bertahan, giliran 100 | 63% | 69% |
-| Vijayanagara bertahan, giliran 100 | 69% | 88% |
-| Timuriyah bertahan, giliran 100 | 88% | 100% |
-| Ashikaga bertahan, giliran 100 | 81% | 100% |
-| Bahmani bertahan, giliran 100 | 31% | 63% |
-| Mongol Utara bertahan, giliran 100 | 13% | 25% |
+| Majapahit bertahan, giliran 200 | 100% | 100% |
+| Kerajaan hidup, giliran 100 | 36.4 | 37.9 |
+| Kerajaan hidup, giliran 200 | 32.8 | 33.7 |
+| Kerajaan hidup, giliran 300 | 29.6 | 29.6 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 100 | 34 / 50 | 31 / 53 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 200 | 39 / 57 | 37 / 61 |
+| Provinsi kerajaan terbesar (rata-rata / tertinggi), giliran 300 | 42 / 61 | 40 / 60 |
+| Perang per kampanye | 226 | 220 |
+| Pertempuran darat per kampanye | 924 | 824 |
+| Pertempuran laut per kampanye | 30 | 31 |
+| Blokade per kampanye | 125 | 121 |
+| Malaka bertahan, giliran 100 | 44% | 94% |
+| Đại Việt bertahan, giliran 100 | 25% | 81% |
+| Ava bertahan, giliran 100 | 69% | 69% |
+| Joseon bertahan, giliran 100 | 69% | 88% |
+| Vijayanagara bertahan, giliran 100 | 88% | 81% |
+| Timuriyah bertahan, giliran 100 | 100% | 100% |
+| Ashikaga bertahan, giliran 100 | 100% | 88% |
+| Bahmani bertahan, giliran 100 | 63% | 75% |
+| Mongol Utara bertahan, giliran 100 | 25% | 56% |
 
-- Ming menjadi kerajaan terbesar di 11 dari 16 kampanye, rata-rata dengan kurang dari sepertiga peta.
-- Pertempuran darat berkurang karena kerajaan yang kalah menjadi vassal, bukan dikejar sampai kota terakhir. Jumlah perang justru naik.
-- Masih lemah: Đại Việt, Malaka, dan Mongol Utara, ketiganya bertetangga dengan kekuatan besar.
+- Ming tetap kerajaan terbesar di 11 dari 16 kampanye, karena sudah memulai dengan wilayah terluas. Rata-rata wilayahnya 28 provinsi di giliran 100 (sebelumnya 34) dan 33 dari 138 di giliran 300 (sebelumnya 34).
+- Masih lemah: Mongol Utara (31% hidup di giliran 300) dan Đại Việt setelah giliran 200 (44% di giliran 300).
 
 ### Pasukan khas wilayah
 
@@ -647,7 +650,7 @@ AI dibangun dua lapis: AI kampanye yang memilih tujuan berdasarkan kepribadian f
 - AI diplomasi memakai daftar alasan sikap yang sama dengan yang dilihat pemain, jadi keputusannya bisa dipahami.
 - AI kaya yang sudah tidak punya proyek menurunkan pajak, lalu membelanjakan emas di atas kira-kira dua giliran pendapatan untuk monumen dan perayaan (Wibawa +0,5).
 - **AI menghormati Sistem Mandala.** Kota di lingkar luar menambah korupsi dan menurunkan ketertiban, jadi pasukan AI hanya sesekali mengejarnya, dan AI jarang memulai perang melawan kerajaan yang seluruhnya berada di lingkar itu. Tanah miskin milik bangsa lain juga kurang menarik. Angkanya `AI_REACH` di `game/src/data/diplomacy.js`.
-- **Tunduk daripada lenyap.** Kerajaan AI yang kalah jauh menawarkan diri menjadi vassal bila syaratnya bisa ia terima, dengan Deal Value yang sama seperti saat pemain memintanya. Biasanya setelah empat giliran perang. Syaratnya lebih longgar, dan bisa seketika, bila tersisa 2 provinsi atau ibu kotanya baru jatuh; juga setelah empat giliran melawan pihak yang enam kali lebih kuat. Vassalnya ikut berpindah ke penguasa baru. Tawaran yang sama bisa datang kepada pemain.
+- **Tunduk daripada lenyap.** Kerajaan AI yang kalah jauh menawarkan diri menjadi vassal bila syaratnya bisa ia terima, dengan Deal Value yang sama seperti saat pemain memintanya. Biasanya setelah empat giliran perang. Syaratnya lebih longgar, dan bisa seketika, bila tersisa 2 provinsi atau ibu kotanya baru jatuh; juga setelah empat giliran melawan pihak yang enam kali lebih kuat. Vassalnya ikut berpindah ke penguasa baru. Kerajaan yang baru diampuni memegang sumpahnya: rasa terima kasihnya menutup dendam perang, jadi ia tidak langsung memberontak (`AI_PEACE.submit.oath`). Tawaran yang sama bisa datang kepada pemain.
 
 ### AI pertempuran
 

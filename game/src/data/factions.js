@@ -90,7 +90,7 @@ export const FACTIONS = {
     marry: false, // istana Ming tidak menjalankan pernikahan politik (heqin) dengan penguasa asing
     difficulty: 'Sedang', gold: 4500, wibawa: 85, techs: ['mesiu', 'formasi'], capitalBuildings: { istal: 3, bengkel: 1 }, startBuildings: { beiping: { bengkel: 1 } },
     style: 'Raksasa birokrasi',
-    trait: 'Pasukan terbesar dan senjata api; korupsi tinggi (+10% korupsi di semua lingkar).',
+    trait: 'Pasukan terbesar dan senjata api; korupsi tinggi (+18% korupsi di semua lingkar).',
     intro: 'Kaisar Yongle baru merebut takhta dan memindahkan perhatian ke seluruh dunia: armada harta Zheng He siap berlayar, bangsa Mongol masih mengancam di utara, dan Đại Việt menolak tunduk.',
     goal: { text: 'Kuasai Karakorum, Kherlen, dan Thăng Long, serta terima upeti dari 4 vassal.', provinces: ['karakorum', 'kherlen', 'thanglong'], vassals: 4 },
     armies: [
@@ -139,14 +139,15 @@ export const FACTIONS = {
   },
   mongol: {
     name: 'Mongol Utara', color: '#7c5326', culture: 'stepa', religion: 'stepa', playable: true, personality: 'ekspansionis',
-    difficulty: 'Sulit', gold: 1800, wibawa: 55, techs: [], capitalBuildings: { istal: 3 },
+    difficulty: 'Sulit', gold: 2900, wibawa: 55, techs: [], capitalBuildings: { istal: 3, tembok: 1 },
     style: 'Nomaden penyerbu',
     trait: 'Pemanah berkuda ringan dari stepa; pasukan berkudanya paling cepat di Asia.',
     intro: 'Dinasti Yuan sudah terusir dari Tiongkok, tetapi keturunan Khan masih berkuasa di stepa. Satukan suku-suku, tundukkan Oirat, lalu kembalilah ke tembok besar.',
     goal: { text: 'Bangkitkan Yuan: kuasai Beiping, Ordos, Shanxi, dan wilayah Oirat (Khovd, Jungaria).', provinces: ['beiping', 'ordos', 'shanxi', 'khovd', 'jungaria'] },
     armies: [
       { prov: 'karakorum', units: ['stp_kavberat', 'stp_pemanahkuda', 'stp_pemanahkuda', 'stp_pemanahkuda', 'stp_pemanahkuda', 'stp_kavtombak', 'stp_kavtombak', 'stp_pengintai', 'stp_bangsawanpanah'] },
-      { prov: 'kherlen', units: ['stp_pemanahkuda', 'stp_pemanahkuda', 'stp_kavtombak', 'stp_pengintai'] },
+      { prov: 'kherlen', units: ['stp_pemanahkuda', 'stp_pemanahkuda', 'stp_pemanahkuda', 'stp_kavtombak', 'stp_kavtombak', 'stp_pengintai'] },
+      { prov: 'ordos', units: ['stp_pemanahkuda', 'stp_pemanahkuda', 'stp_kavtombak', 'stp_pengintai'] },
     ],
   },
   vijayanagara: {
@@ -237,6 +238,7 @@ export const START_RELATIONS = [
 
 // treaties and wars already running in 1405
 export const START_WARS = [['ava', 'hanthawaddy'], ['vijayanagara', 'bahmani'], ['ming', 'mongol']];
+export const START_PACTS = [['ming', 'malaka']]; // defensive alliances: Yongle recognised Malaka in 1405 and warned its neighbours off
 export const START_VASSALS = { ryukyu: 'ming' }; // vassal: overlord
 export const START_TRADE = [['ming', 'joseon'], ['malaka', 'pasai']];
 
@@ -270,7 +272,7 @@ export const FACTION_TRAITS = {
   ayutthaya: FT(['Lumbung Padi & Gajah Raja', 'Rice Bowl & Royal Elephants'], { sawahIncome: 0.15, eleMor: 8 }, { seaRange: -1 }),
   daiviet: FT(['Benteng Rimba', 'Jungle Fortress'], { forestMor: 10, forestAtk: 4, gunAcc: 0.15 }, { diplo: -10 }),
   ava: FT(['Wajib Militer', 'Levy Rolls'], { levyCost: -0.2, replen: 0.25 }, { corruption: 0.05 }),
-  ming: FT(['Kekaisaran Langit', 'Celestial Empire'], { tribute: 60, garrison: 0.25, gunAcc: 0.1 }, { corruption: 0.1 }),
+  ming: FT(['Kekaisaran Langit', 'Celestial Empire'], { tribute: 60, garrison: 0.25, gunAcc: 0.1 }, { corruption: 0.18 }),
   joseon: FT(['Akademi & Busur Komposit', 'Academy & Composite Bow'], { research: 0.25, acc: 0.1 }, { income: -0.05 }),
   ashikaga: FT(['Kehormatan Samurai', 'Samurai Honour'], { mor: 5, bodyguard: 6 }, { order: -1 }),
   timuriyah: FT(['Warisan Timur', 'Legacy of Timur'], { chg: 8, cavAtk: 4, siegeDmg: 0.25 }, { order: -1 }),

@@ -34,7 +34,7 @@ Data MANDALA berupa modul JavaScript di `game/src/data/`, bukan berkas JSON, sup
 | `goal` | Kemenangan sejarah: teks dan daftar provinsi |
 | `armies` | Pasukan awal: `prov` dan daftar id unit |
 
-Perang, vassal, dan perjanjian dagang awal ada di `START_WARS`, `START_VASSALS`, dan `START_TRADE`.
+Perang, vassal, dan perjanjian dagang awal ada di `START_WARS`, `START_PACTS` (pakta pertahanan), `START_VASSALS`, dan `START_TRADE`.
 
 ## Trait faksi: `FACTION_TRAITS` di `game/src/data/factions.js`
 
@@ -233,6 +233,7 @@ Kesepakatan adalah satu objek. Nilainya dihitung `dealValue(s, d)` dari sisi `to
 | Isi | Arti |
 | --- | --- |
 | `LOYAL` | Setiap sebab yang menaikkan atau menurunkan Loyalitas |
+| `LAM_SON` | Pemberontakan Lam Sơn: giliran, kota asal, dan pasukan awalnya |
 | `PLOT`, `SECEDE` | Ambang persekongkolan, peringatan, peluang, dan ukuran pemisahan |
 | `ACTS`, `AI_COURT` | Hadiah, gelar, pemecatan, dan kapan AI memakainya |
 | `HEART` | Loyalitas dan Ambisi awal tokoh sejarah tertentu |
@@ -261,9 +262,10 @@ s.agents.g7 = { id: 'g7', faction: 'majapahit', kind: 'duta', name: 'Dang Cempak
 | Isi | Arti |
 | --- | --- |
 | `SHIPS` | 14 kapal: `rig` (`layar` atau `dayung`), ukuran, daya tahan, laju, meriam, tenaga tubruk |
+| `GRADE` | Pengali lambung, laju, meriam, dan tempat pemanah menurut mutu pasukan (`rank` unit, atau `tier` bila tidak ada) |
 | `FLEETS`, `ROWERS` | Dua kapal tiap budaya, dan kelas unit yang naik kapal kedua |
 | `WIND`, `OARS`, `GUNS`, `BOWS`, `FIRE`, `RAM`, `BOARD`, `NERVE` | Angka aturan laga |
-| `FLEET` | Zone of Control, blokade, badai, dan AI di peta kampanye |
+| `FLEET` | Zone of Control, blokade, sewa kapal per giliran (`hire`), badai, dan AI di peta kampanye |
 | `FLEET_WORTH` | Taksiran kekuatan armada untuk AI dan layar sebelum laga |
 
 Budaya baru di `CULTURES` wajib punya baris di `FLEETS`.

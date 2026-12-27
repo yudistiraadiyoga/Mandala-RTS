@@ -6,6 +6,16 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Biaya kapal dan kerajaan yang mudah runtuh
+
+- Kapal sekarang disewa selama pasukan berada di laut: 30 emas per giliran untuk kapal layar dan 18 emas untuk kapal dayung. Biayanya tampil di panel armada dan di rincian pendapatan.
+- Kapal milisi lebih rapuh, meriamnya lebih sedikit, dan muat lebih sedikit pemanah. Kapal pasukan elite lebih kokoh. Armada murah tidak lagi mengalahkan armada pasukan terlatih dengan biaya yang sama.
+- Busur Silang Tiongkok naik dari 320 menjadi 380 emas, dan pasukan tembak milisi budaya lain dari 210 menjadi 280 emas. Biaya perawatannya ikut naik.
+- Đại Việt yang jatuh atau menjadi vassal bisa bangkit lagi antara 1418 dan 1427 di bawah Lê Lợi, lewat pemberontakan Lam Sơn.
+- Malaka memulai kampanye dengan aliansi pertahanan bersama Ming. Mongol Utara mulai dengan 6 pasukan tambahan, tembok di Karakorum, dan 2.900 emas.
+- Korupsi Ming naik dari +10% menjadi +18%, dan komputer lebih jarang mengejar tanah miskin milik bangsa lain.
+- Kerajaan yang menyerah dan menjadi vassal tidak lagi langsung memberontak karena dendam perang.
+
 ### Kerajaan besar lebih tahan dan armada lebih seimbang
 
 - Kerajaan yang diperintah komputer menjaga wilayah di sekitar ibu kotanya. Mereka jarang lagi merebut kota yang sangat jauh, atau memerangi kerajaan di luar lingkar Mandala mereka.

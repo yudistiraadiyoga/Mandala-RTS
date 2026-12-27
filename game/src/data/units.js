@@ -52,10 +52,12 @@ function u(id, culture, cls, name, tier, req, extra = {}) {
 }
 // tier scaling helpers (applied as extra)
 const T1 = { hp: -10, atk: -6, def: -8, arm: -12, mor: -12, cost: -170, upk: -40, men: 20 };
+// Militia shoot as well as trained archers, so their bows are not as cheap as their spears.
+const T1_SHOT = { ...T1, cost: -100, upk: -25 };
 const T3 = { hp: 75, atk: 10, def: 10, arm: 18, mor: 22, cost: 550, upk: 110, men: -40 };
 function tier(cls, t, extra = {}) {
-  const b = BASE[cls]; const m = t === 1 ? T1 : t === 3 ? T3 : {};
-  const o = {};
+  const b = BASE[cls]; const m = t === 1 ? (cls === 'archer' || cls === 'xbow' ? T1_SHOT : T1) : t === 3 ? T3 : {};
+  const o = { rank: t }; // the training behind the numbers; the unit's own tier says when it can be recruited
   for (const k of ['hp', 'atk', 'def', 'arm', 'mor', 'cost', 'upk']) o[k] = b[k] + (m[k] || 0);
   if (m.men && b.mount === 'foot') o.men = b.men + m.men;
   if (t === 3 && b.mount === 'horse') o.men = b.men - 10;
@@ -94,7 +96,7 @@ u('chn_milisi', 'tiongkok', 'spear', 'Prajurit Garnisun', 1, ['barak', 1], tier(
 u('chn_tombak', 'tiongkok', 'spear', 'Infanteri Tombak', 2, ['barak', 2], tier('spear', 2));
 u('chn_perisai', 'tiongkok', 'sword', 'Infanteri Perisai Rotan', 2, ['barak', 2], tier('sword', 2, { def: 8, shield: HEAVY }));
 u('chn_pengawal', 'tiongkok', 'sword', 'Pengawal Istana', 3, ['barak', 3], { ...tier('sword', 3), res: ['besi'] });
-u('chn_busursilang', 'tiongkok', 'xbow', 'Busur Silang', 1, ['panahan', 1], tier('xbow', 1, { men: 120, cost: 70, upk: 10 }));
+u('chn_busursilang', 'tiongkok', 'xbow', 'Busur Silang', 1, ['panahan', 1], tier('xbow', 1, { men: 120, cost: 60, upk: 10 }));
 u('chn_pemanah', 'tiongkok', 'archer', 'Pemanah', 2, ['panahan', 2], tier('archer', 2));
 u('chn_senapan', 'tiongkok', 'gun', 'Senapan Tangan', 2, ['bengkel', 1], { tech: 'mesiu', res: ['sendawa'] });
 u('chn_roket', 'tiongkok', 'rocket', 'Roket Panah Api', 2, ['bengkel', 1], { tech: 'mesiu', res: ['sendawa'] });

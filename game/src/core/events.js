@@ -8,6 +8,8 @@ import * as D from './diplomacy.js';
 import { createArmy, addMem, yearOf } from './state.js';
 import { makeRng, clamp } from './util.js';
 import { PORTUGIS } from '../data/portugis.js';
+import { LAM_SON } from '../data/politics.js';
+import { TRUST } from '../data/diplomacy.js';
 import { checkDestroyed, captureProvince } from './military.js';
 import { besiege } from './siege.js';
 import { updateFigures } from './figures.js';
@@ -46,6 +48,23 @@ function landPortugis(s) {
   if (s.geo && G.hasEngine()) { G.survey(s, fleet); const at = G.offshore(s, pid); if (at) G.place(s, fleet, at.x, at.y); }
   besiege(s, army, pid); // sesudah armada di tempatnya, supaya perkiraan pangan sudah menghitung pelabuhan yang tertutup
   R.touch(s); return old;
+}
+
+// ---------- Lam Sơn ----------
+// Kota Đại Việt yang bisa direbut kembali: milik penguasa asing dan sedang tidak dijaga pasukannya.
+const lamSonCity = s => LAM_SON.homes.find(p => { const o = s.provinces[p].owner; return o !== 'daiviet' && o !== 'rebels' && !R.siegeOf(s, p) && !R.factionArmies(s, o).some(a => a.prov === p); });
+function riseLamSon(s) {
+  const H = s.factions.daiviet, L0 = LAM_SON, rng = makeRng(s.seed + 1418), lord = H.alive ? s.vassals.daiviet : s.provinces[lamSonCity(s)].owner;
+  let seat = H.alive ? H.capital || R.ownedProvinces(s, 'daiviet')[0] : lamSonCity(s);
+  if (H.alive) D.releaseVassal(s, 'daiviet');
+  else {
+    Object.assign(H, { alive: true, capital: seat, gold: L0.gold, wibawa: L0.wibawa, trust: TRUST.start, research: null, tax: 'normal', governors: {}, lostCapital: undefined });
+    const P = s.provinces[seat]; Object.assign(P, { owner: 'daiviet', recent: 0, unrest: 0, build: null, garrisonDmg: 0 }); P.orderMods = [{ text: 'Takhta sendiri kembali', v: L0.order, turns: 10 }];
+  }
+  R.touch(s);
+  const a = createArmy(s, 'daiviet', seat, rosterPick('tenggara', u => u.tier <= 2 && u.cls !== 'art' && u.cls !== 'ele', L0.units, rng), rng); for (const u of a.units) u.xp = L0.xp;
+  D.declareWar(s, 'daiviet', lord, { noCascade: true }); addMem(s, 'daiviet', lord, 'jajah', 'Pernah memerintah kami', -30); updateFigures(s); R.touch(s);
+  return { lord, seat };
 }
 
 const EVENTS = [
@@ -99,6 +118,14 @@ const EVENTS = [
       s.log.push({ turn: s.turn, msg: M("Armada harta Zheng He singgah di {0}.", { prov: port }), fac: [f, 'ming'], type: 'event' });
       if (f === s.player) popup(s, M("Armada Harta Zheng He"), M("Ratusan kapal jung raksasa Ming berlabuh di {0}. Para pedagang mendapat untung besar: +250 emas, dan istana Ming memandang kita lebih baik.", { prov: port }), 'good');
       if (s.player === 'ming' && s.turn === 1) popup(s, M("Armada Harta Berlayar"), M("Laksamana Zheng He memimpin armada harta ke Samudra Barat. Selama 30 tahun ke depan, armada ini akan singgah di pelabuhan-pelabuhan Asia dan menambah Wibawa Ming."), 'good');
+    },
+  },
+  {
+    id: 'lam_son', when: s => s.player !== 'daiviet' && s.turn >= LAM_SON.from + Math.floor(makeRng(s.seed + 1418)() * LAM_SON.span) && s.turn < LAM_SON.from + LAM_SON.span * 2 && (s.factions.daiviet.alive ? !!s.vassals.daiviet && R.ownedProvinces(s, 'daiviet').length > 0 : !!lamSonCity(s)),
+    fire(s) {
+      const { lord, seat } = riseLamSon(s), city = { prov: seat };
+      if (involves(s, lord)) popup(s, M("Pemberontakan Lam Sơn"), M("Lê Lợi mengangkat senjata di Lam Sơn dan menolak kekuasaan kita. {0} sudah di tangannya, dan rakyat Đại Việt bangkit bersamanya.", city), 'war', 'daiviet');
+      else popup(s, M("Pemberontakan Lam Sơn"), M("Lê Lợi mengangkat senjata di Lam Sơn melawan {0}. Đại Việt berdiri kembali di {1}.", { fac: lord }, city), 'news', 'daiviet');
     },
   },
   {

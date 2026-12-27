@@ -5,6 +5,7 @@ import { generalFx, commandFx } from './generals.js';
 import { UNITS, UNITS_BY_CULTURE, GENERAL_UNIT } from '../data/units.js';
 import { BUILDINGS, TECHS, RESOURCES, TERRAIN } from '../data/buildings.js';
 import { GARRISON, SIEGE, WALL_GAIN, fortOf } from '../data/siege.js';
+import { FLEET, ROWERS } from '../data/naval.js';
 import { clamp } from './util.js';
 import { seasonOf } from './state.js';
 import { realmCount, rulerOf, courtOf, figOfArmy } from './figures.js';
@@ -195,6 +196,8 @@ export function unitUpkeep(s, f, u, army = null) {
   k *= 1 + fmod(f, 'upkeep') + (army?.general ? generalFx(army.general).upkeep || 0 : 0);
   return d.upk * k * (0.5 + 0.5 * u.men / d.men);
 }
+// Gold per turn for the ships that carry an army at sea. A seaborne realm sails its own.
+export const shipHire = (f, army) => !army.sea || FACTIONS[f]?.seaborne ? 0 : army.units.reduce((t, u) => t + (UNITS[u.t] ? FLEET.hire[ROWERS.includes(UNITS[u.t].cls) ? 1 : 0] : 0), 0);
 export function factionIncome(s, f) {
   const c = C(s); const k = 'inc:' + f;
   if (c[k]) return c[k];
@@ -210,16 +213,16 @@ export function factionIncome(s, f) {
   let tribute = 0;
   for (const v of vassalsOf(s, f)) tribute += 0.25 * (1 + fmod(f, 'vassalTax')) * Math.max(0, grossOf(s, v));
   tribute += fmod(f, 'tribute') * Object.keys(s.tributeMing).filter(x => s.factions[x]?.alive).length;
-  let upkeep = 0;
-  for (const a of factionArmies(s, f)) for (const u of a.units) upkeep += unitUpkeep(s, f, u, a);
+  let upkeep = 0, ships = 0;
+  for (const a of factionArmies(s, f)) { ships += shipHire(f, a); for (const u of a.units) upkeep += unitUpkeep(s, f, u, a); }
   const ov = overlordOf(s, f);
   const paid = ov ? 0.25 * Math.max(0, prov) : 0;
   const diffMult = s.factions[f].isPlayer ? 1 : ({ mudah: 0.9, normal: 1, sulit: 1.2, maharaja: 1.4 }[s.difficulty] || 1);
   prov *= 1 + 0.1 * realmCount(s, f, 'income');
   let deals = 0; for (const p of s.payments || []) deals += p.to === f ? p.n : p.from === f ? -p.n : 0; // gold per turn agreed in deals
   const ag = agentMoney(s, f);
-  const net = (prov + trade + tribute + ag.earn) * diffMult - upkeep - paid + deals - ag.pay;
-  return (c[k] = { prov, trade, tribute, upkeep, paid, deals, merchants: ag.earn, agents: ag.pay, net, diffMult });
+  const net = (prov + trade + tribute + ag.earn) * diffMult - upkeep - ships - paid + deals - ag.pay;
+  return (c[k] = { prov, trade, tribute, upkeep, ships, paid, deals, merchants: ag.earn, agents: ag.pay, net, diffMult });
 }
 function grossOf(s, f) { let v = 0; for (const p of ownedProvinces(s, f)) v += provinceIncome(s, p).total; return v; }
 export function tradeValue(s, f) {

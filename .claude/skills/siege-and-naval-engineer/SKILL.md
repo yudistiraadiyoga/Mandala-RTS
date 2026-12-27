@@ -28,7 +28,7 @@ Mengubah kota dan laut dari latar menjadi sistem yang bertahap: tekanan di peta 
 - `s.sieges[pid]` menyimpan pengepungan, `T.parts` menyimpan ruas benteng. `wallPower()` dan `wallWorth()` menilai tembok untuk AI dan hasil otomatis; cocokkan ulang `WALL_GAIN` setelah mengubah HP tembok.
 - Tes: `node tests/sim/test_siege.mjs`.
 - Laut sejak Wave 3: `battle/naval.js` (aturan), `battle/naval-ai.js`, `core/naval.js` (angin, taksiran, hasil otomatis), `data/naval.js` (semua angka), `core/geo.js` (Zone of Control, blokade, badai). Tampilan: `battle/naval-view.js` dan `battle3d/sea3d.js`. Tes: `node tests/sim/test_naval.mjs`.
-- Armada hanya ada bila `s.geo` aktif (peta 3D).
+- Armada hanya ada bila `s.geo` aktif (peta 3D). Selama di laut kapalnya disewa (`FLEET.hire`, `shipHire()` di `core/rules.js`), dan mutu kapal mengikuti `rank` pasukannya (`GRADE`). Bandingkan armada pada **emas yang sama**, bukan jumlah kapal yang sama.
 - Meriam kapal dibatasi `GUNS.shots`. Kerusakan per peluru adalah tuas utama layar lawan dayung: 36 membuat layar bermeriam menang 100%, 10 membuatnya sekitar setengah sampai tiga perempat. Setelah mengubahnya, cocokkan ulang `FLEET_WORTH`.
 
 ## Langkah Kerja Wajib

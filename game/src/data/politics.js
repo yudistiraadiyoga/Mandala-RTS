@@ -16,6 +16,8 @@ export const ACTS = {
   title: { wibawa: 5, now: 12, amb: 6, wait: 8, max: 3 },
   sack: { risk: 0.5 }, // a plotter who is dismissed may rise at once
 };
+// The Lam Sơn rising: the turns it can begin in (1418-1427), the cities it can begin in, and what it starts with.
+export const LAM_SON = { from: 26, span: 18, homes: ['thanhhoa', 'thuanhoa', 'thanglong'], units: 13, xp: 2, gold: 2200, wibawa: 45, order: 10 };
 export const SECEDE = { size: 5, army: 3, gold: 1500, wibawa: 35, defect: 0.6, order: 6 }; // most provinces that leave at once; soldiers in each of them; what a reborn realm starts with
 export const START = { loyal: [58, 74], amb: [20, 72], fig: [74, 32] }; // new people, and historical commanders without a mark of their own
 export const HEART = { // [loyalty, ambition] of commanders whose history says more

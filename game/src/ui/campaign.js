@@ -642,6 +642,7 @@ export class CampaignUI {
       el('span', { class: 'gname' }, a.general.name), stars ? el('span', { class: 'stars', title: T('{0} bintang', stars), html: uiIcon('star', 14).repeat(Math.min(5, stars)) }) : null,
       figOfArmy(a) ? el('span', { class: 'fig-badge', title: L(figOfArmy(a).bio) || '' }, T('Tokoh sejarah')) : null,
       el('span', { class: 'meta' }, T("{0}, {1}/{2} unit, {3} prajurit", F.name, a.units.length, R.MAX_UNITS, fmt(total))),
+      mine && R.shipHire(this.me, a) ? el('span', { class: 'meta', title: T('Selama di laut, tiap kapal disewa per giliran.') }, T('Sewa kapal {0} emas', fmt(R.shipHire(this.me, a)))) : null,
       mine && this.is3d ? apBar(a) : mine ? el('span', { class: 'moves', title: T("Langkah tersisa giliran ini") }, T("Langkah"), ...Array.from({ length: M_MAX(a) }, (_, i) => el('i', { class: i < a.moves ? 'on' : '' }))) : null,
       el('button', { class: 'x', title: T("Tutup (Esc)"), onclick: () => this.clearSelection(), html: uiIcon('close', 16) })));
     const gp = mine && PO.personOf(s, this.me, 'gen:' + a.id), gtr = generalTraitChips(a.general); if (gp) p.append(el('div', { class: 'ap-gen' }, gtr, personBox(this, gp, () => { if (s.armies[a.id]?.faction !== this.me) this.clearSelection(); this.refresh(); }, { traits: false }))); else if (gtr) p.append(gtr);
@@ -806,7 +807,7 @@ export class CampaignUI {
 }
 
 // Lines of income that only some realms have.
-const extraMoney = inc => [[T('Emas dari kesepakatan'), inc.deals], [T('Saudagar'), inc.merchants], [T('Gaji agen'), -inc.agents]].filter(x => x[1]).map(([t, v]) => [t, (v < 0 ? '−' : '+') + fmt(Math.abs(v))]);
+const extraMoney = inc => [[T('Emas dari kesepakatan'), inc.deals], [T('Sewa kapal'), -inc.ships], [T('Saudagar'), inc.merchants], [T('Gaji agen'), -inc.agents]].filter(x => x[1]).map(([t, v]) => [t, (v < 0 ? '−' : '+') + fmt(Math.abs(v))]);
 // Three classes of people: how many there are, how many can live here, and how fast they come back.
 function popBars(s, pid) {
   const P = s.provinces[pid];

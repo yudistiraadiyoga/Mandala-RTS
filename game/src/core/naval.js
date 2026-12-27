@@ -1,9 +1,9 @@
 // Armada di peta kampanye: siapa yang bertemu di laut, angin saat bertemu, kekuatan, badai, dan persiapan laganya.
 // Setiap pasukan yang berlayar menjadi armada: satu unit satu kapal (data/naval.js). Laganya sendiri di battle/naval.js.
-import { FLEET, FLEET_WORTH, RESCUE, SHIPS, WIND } from '../data/naval.js';
+import { FLEET, FLEET_WORTH, GRADE, RESCUE, SHIPS, WIND } from '../data/naval.js';
 import { UNITS } from '../data/units.js';
 import { FACTIONS } from '../data/factions.js';
-import { deckPower0, gunsOf, playNaval, shipKey } from '../battle/naval.js';
+import { gradeOf, deckPower0, gunsOf, playNaval, shipKey } from '../battle/naval.js';
 import * as R from './rules.js';
 import * as G from './geo.js';
 import { realmCount } from './figures.js';
@@ -18,7 +18,7 @@ const armed = (s, f) => ({ techs: s.factions[f]?.techs || [], fx: R.factionMods(
 // Nilai satu kapal beserta isinya, dalam satuan yang sama dengan R.unitPower().
 export function shipPower(u, culture, techs, fx, sea = 2) {
   const d = UNITS[u.t]; if (!d) return 0; const K = SHIPS[shipKey(culture, u.t)], guns = gunsOf(K, d, u.men, techs, fx);
-  return (K.hull * K.stout * FLEET_WORTH.ship + guns * FLEET_WORTH.guns * (techs.includes('meriam') ? FLEET_WORTH.heavy : 1) + R.unitPower(u) * deckPower0(d) * FLEET_WORTH.men) * (FLEET_WORTH.crew[0] + FLEET_WORTH.crew[1] * u.men / d.men) * (1 + FLEET_WORTH.skill * clamp(sea - 2, -2, 5));
+  return (K.hull * GRADE.hull[gradeOf(d)] * K.stout * FLEET_WORTH.ship + guns * FLEET_WORTH.guns * (techs.includes('meriam') ? FLEET_WORTH.heavy : 1) + R.unitPower(u) * deckPower0(d) * FLEET_WORTH.men) * (FLEET_WORTH.crew[0] + FLEET_WORTH.crew[1] * u.men / d.men) * (1 + FLEET_WORTH.skill * clamp(sea - 2, -2, 5));
 }
 export function fleetPower(s, a) { const { techs, fx } = armed(s, a.faction), cul = cultureOf(a), sea = seamanship(s, a); return a.units.reduce((t, u) => t + shipPower(u, cul, techs, fx, sea), 0) * (1 + FLEET_WORTH.star * (a.general?.stars || 0)) + FLEET_WORTH.flag; }
 export function sidePower(s, desc, units) { const { techs, fx } = armed(s, desc.faction), lead = s.armies[desc.armies[0]], sea = lead ? seamanship(s, lead) : 2; return units.reduce((t, u) => t + shipPower(u, cultureOf(s.armies[u.army], u.faction), techs, fx, sea), 0); }

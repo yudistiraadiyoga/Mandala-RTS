@@ -84,7 +84,7 @@ export const FACTIONS_EN = {
   },
   ming: {
     style: 'Bureaucratic giant',
-    trait: 'The largest armies and firearms; high corruption (+10% in every ring).',
+    trait: 'The largest armies and firearms; high corruption (+18% in every ring).',
     intro: 'The Yongle Emperor has just seized the throne and turns his gaze to the whole world: Zheng He\'s treasure fleet is ready to sail, the Mongols still threaten the north, and Đại Việt refuses to bow.',
     goal: { text: 'Hold Karakorum, Kherlen and Thăng Long, and receive tribute from 4 vassals.' },
   },

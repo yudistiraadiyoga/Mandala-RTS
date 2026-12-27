@@ -5,7 +5,7 @@ import { T, L } from '../i18n/index.js';
 import { GUARD_AFLOAT, UNITS, RANGED } from '../data/units.js';
 import { factionMods, FACTIONS } from '../data/factions.js';
 import { GEN_TRAITS, addFx } from '../data/traits.js';
-import { ABOARD, BOARD, BOWS, FIRE, FLEETS, GUNS, NERVE, OARS, RAM, RESCUE, ROWERS, SEA, SEAMAN, SHIPS, WIND } from '../data/naval.js';
+import { ABOARD, BOARD, BOWS, FIRE, FLEETS, GRADE, GUNS, NERVE, OARS, RAM, RESCUE, ROWERS, SEA, SEAMAN, SHIPS, WIND } from '../data/naval.js';
 import { clamp, makeRng } from '../core/util.js';
 import * as CM from './combat-math.js';
 import { NavalAI } from './naval-ai.js';
@@ -20,7 +20,8 @@ export const shipKey = (culture, t) => { const [sail, oar] = FLEETS[culture] || 
 // Seberapa baik satu unit bertempur di geladak, untuk perkiraan kekuatan.
 export const deckPower0 = def => ABOARD[def.cls] ?? 1;
 // Jumlah meriam yang siap di satu kapal: butuh teknologi Mesiu, kecuali kerajaan cetbang; unit artileri membawa miliknya sendiri.
-export const gunsOf = (ship, def, men, techs, fx) => (techs?.includes('mesiu') || fx?.cetbang ? ship.guns : 0) + (def.cls === 'art' ? Math.ceil(men / (def.crewPer || 8)) : 0);
+export const gradeOf = def => def.rank || def.tier; // mutu pasukan menentukan kapalnya, lihat GRADE
+export const gunsOf = (ship, def, men, techs, fx) => (techs?.includes('mesiu') || fx?.cetbang ? Math.max(1, Math.round(ship.guns * GRADE.guns[gradeOf(def)])) : 0) + (def.cls === 'art' ? Math.ceil(men / (def.crewPer || 8)) : 0);
 
 // Jarak terdekat dua lambung, masing-masing garis tengah bertepi bulat. Mengembalikan celah di antara keduanya.
 function pointGap(px, py, s) { const c = Math.cos(s.a), n = Math.sin(s.a), h = s.half, k = clamp((px - s.x) * c + (py - s.y) * n, -h, h); return Math.hypot(px - s.x - c * k, py - s.y - n * k); }
@@ -48,7 +49,7 @@ export class NavalSim {
     const aboard = ABOARD[def.cls] ?? 1, zirah = sd.techs?.includes('zirah') && def.tier >= 2 ? 8 : 0, ranged = RANGED.has(def.cls) && def.cls !== 'art' && def.range ? def : null;
     const s = {
       id: this.ships.length + 1, side: sd.index, src, def, key, ship: K, rig: K.rig, isGen: !!src.general, name: src.general ? `${L(K.name)} (${src.genName || T('Panglima')})` : `${L(K.name)}: ${def.name}`,
-      men, startMen: men, heads, fight: aboard, hull: K.hull * skill, maxHull: K.hull * skill, sail: 1, fire: 0, spd: K.spd * (1 + SEAMAN.spd * sd.sea), half: (K.len - K.beam) / 2, rad: K.beam / 2,
+      men, startMen: men, heads, fight: aboard, hull: K.hull * skill * GRADE.hull[gradeOf(own)], maxHull: K.hull * skill * GRADE.hull[gradeOf(own)], sail: 1, fire: 0, spd: K.spd * GRADE.spd[gradeOf(own)] * (1 + SEAMAN.spd * sd.sea), half: (K.len - K.beam) / 2, rad: K.beam / 2,
       atk: def.atk + xp * 3 + (fx.atk || 0) + (fx.coastMor || 0) * 0.4, defn: def.def + xp * 3 + (fx.def || 0), arm: def.arm + zirah, mor: def.mor + xp * 4 + (fx.mor || 0) + (fx.coastMor || 0) + SEAMAN.mor * sd.sea + (sd.techs?.includes('formasi') ? 5 : 0),
       ranged, reach: ranged ? ranged.range * BOWS.scale : 0, acc: ranged ? ranged.acc * (1 + (fx.acc || 0)) : 0, ammo: ranged ? ranged.ammo : 0, load: 1 + this.rng() * 3,
       guns: gunsOf(K, def, men, sd.techs, fx), powder: GUNS.shots, gunLoad: [4 + this.rng() * 8, 4 + this.rng() * 8], heavy: sd.techs?.includes('meriam') || def.cls === 'art' && def.tier >= 3,
@@ -182,7 +183,7 @@ export class NavalSim {
   nearest(s) { let best = null, top = 1e9; for (const e of this.ships) if (e.side !== s.side && this.alive(e)) { const d = this.dist(s, e) + (this.linked(s, e) ? -60 : 0) + (e.state === 'flee' ? 90 : 0); if (d < top) { top = d; best = e; } } return best; }
   volley(s, t) {
     if (!t) return; const d = this.dist(s, t); if (d > s.reach || s.def.fire && this.rain && this.rng() < (s.def.rainFail || 0)) { if (d <= s.reach) s.load = s.def.reload; return; }
-    const D = s.def, men = s.men * s.fight * (s.holds ? 0.45 : BOWS.share), shots = D.shots ? D.shots * (s.men / D.men) * 0.35 : men, fire = s.flame && !D.fire;
+    const D = s.def, men = s.men * s.fight * (s.holds ? 0.45 : BOWS.share * GRADE.room[gradeOf(D)]), shots = D.shots ? D.shots * (s.men / D.men) * 0.35 : men, fire = s.flame && !D.fire;
     const p = clamp(s.acc * BOWS.hit * (1 + BOWS.wind * this.wind.v * Math.cos(Math.atan2(t.y - s.y, t.x - s.x) - this.wind.a)) * (1 - 0.55 * d / s.reach) * Math.max(0.3, 1 - BOWS.cover * t.ship.high) * (1 - (t.def.shield || 0) * 0.5), 0.02, 0.8), lethal = CM.lethality(D.mleth, t.arm), kill = lethal + (1 - lethal) * Math.min(1, CM.meanDamage(D.mdmg * D.rdmg, D.rap || 0, t.arm) / t.def.hp);
     const mean = shots * p * kill * (fire ? BOWS.fire.kills : 1), dead = Math.floor(mean * (0.7 + 0.6 * this.rng()) + this.rng()), fly = 0.35 + d / (D.fire ? 180 : 62);
     this.pending.push({ at: this.time + fly, s, t, dead, burn: (fire ? BOWS.fire.set : D.fire ? BOWS.fire.set * BOWS.gun : 0) * shots * p * 2.4 * (this.rain ? BOWS.fire.rain : 1), hull: 0 });

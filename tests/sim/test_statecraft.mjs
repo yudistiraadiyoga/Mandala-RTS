@@ -1,6 +1,7 @@
 // Population, bargaining, court politics and agents: the rules of the campaign beyond war, and how the computer uses them.
 import assert from 'node:assert/strict';
-import { newGame, serialize, deserialize } from '../../game/src/core/state.js';
+import { addMem, newGame, serialize, deserialize } from '../../game/src/core/state.js';
+import { runEvents } from '../../game/src/core/events.js';
 import * as R from '../../game/src/core/rules.js';
 import * as M from '../../game/src/core/military.js';
 import * as D from '../../game/src/core/diplomacy.js';
@@ -19,7 +20,7 @@ import { PROV_REGION } from '../../game/src/data/regions.js';
 import { CLASSES, POP_RULES } from '../../game/src/data/population.js';
 import { AI_PEACE, DEAL, TRUST, ITEMS, MARRY } from '../../game/src/data/diplomacy.js';
 import { GARRISON } from '../../game/src/data/siege.js';
-import { PLOT, ACTS } from '../../game/src/data/politics.js';
+import { PLOT, ACTS, LAM_SON } from '../../game/src/data/politics.js';
 import { AGENTS, ACTIONS, AGENT_RULES } from '../../game/src/data/agents.js';
 
 const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;
@@ -77,7 +78,7 @@ const deal = (from, to, ...items) => ({ from, to, items });
   const dc = s.factions[me].capital; assert(D.blocked(s, deal(me, to, { k: 'prov', by: me, p: dc }), { k: 'prov', by: me, p: dc }), 'a capital is not for sale');
 }
 { // Reliability: breaking a promise costs once, keeping it heals; a loose word is worth less
-  const s = newGame('ming', { seed: 4 }), f = 'ming', [a, b] = Object.keys(s.factions).filter(x => x !== f && x !== 'rebels' && s.factions[x].alive && !R.atWar(s, f, x));
+  const s = newGame('ming', { seed: 4 }), f = 'ming', [a, b] = Object.keys(s.factions).filter(x => x !== f && x !== 'rebels' && s.factions[x].alive && !R.atWar(s, f, x) && !R.allied(s, f, x));
   const nap = x => D.dealValue(s, deal(f, x, { k: 'nap' })).score, v0 = nap(b); D.signDeal(s, deal(f, a, { k: 'nap' })); assert.equal(s.naps[[f, a].sort().join('|')], s.turn + DEAL.nap);
   const t0 = D.trust(s, f); D.declareWar(s, f, a); assert.equal(D.trust(s, f), t0 + TRUST.war.nap); assert(!D.napOf(s, f, a)); assert(nap(b) < v0, 'others trust us less');
   const t1 = D.trust(s, f); D.dealsTurn(s); assert(near(D.trust(s, f), t1 + TRUST.heal)); for (let i = 0; i < 300; i++) D.dealsTurn(s); assert(D.trust(s, f) <= TRUST.calm);
@@ -190,6 +191,21 @@ function court(seed = 8) { // a realm with a governor
     for (const w of R.warsOf(s, b)) delete s.wars[pairKey(b, w)]; D.declareWar(s, a, b, { noCascade: true }); s.turn += AI_PEACE.submit.turns; await aiTurn(s, b, h); if (s.vassals[b] === a && !R.atWar(s, a, b)) served++;
   } assert(served >= 1, 'nobody bent the knee');
   const s = newGame('ming', { seed: 3 }), cap = s.factions.ming.capital, n = R.garrisonUnits(s, cap).length; s.factions.ming.capital = R.ownedProvinces(s, 'ming').find(p => p !== cap); R.touch(s); assert(n - R.garrisonUnits(s, cap).length >= GARRISON.capital);
+}
+
+{ // a realm that was spared keeps its oath for a while, even to an old enemy
+  const s = newGame('majapahit', { seed: 9 }); D.makeVassal(s, 'daiviet', 'ming'); const bitter = D.vassalLoyalty(s, 'daiviet'); addMem(s, 'daiviet', 'ming', 'ampun', 'Mengampuni kami saat kalah', AI_PEACE.submit.oath); assert(D.vassalLoyalty(s, 'daiviet') >= bitter + AI_PEACE.submit.oath * 0.8 && D.vassalLoyalty(s, 'daiviet') > -15);
+}
+
+{ // 1405: Ming protects Melaka
+  const s = newGame('majapahit', { seed: 9 }); assert(s.alliances[pairKey('ming', 'malaka')], 'pakta Ming dan Malaka'); assert(!R.atWar(s, 'ming', 'malaka'));
+}
+
+{ // Lam Sơn: a conquered Đại Việt rises once between 1418 and 1427 with an army of its own; a free one does not
+  const lost = newGame('majapahit', { seed: 9 }); for (const p of R.ownedProvinces(lost, 'daiviet').slice()) lost.provinces[p].owner = 'ming'; for (const a of R.factionArmies(lost, 'daiviet')) delete lost.armies[a.id]; lost.factions.daiviet.alive = false; for (const a of R.factionArmies(lost, 'ming')) if (LAM_SON.homes.includes(a.prov)) a.prov = 'nanjing';
+  R.touch(lost); lost.turn = LAM_SON.from - 1; runEvents(lost); assert(!lost.factions.daiviet.alive); lost.turn = LAM_SON.from + LAM_SON.span; runEvents(lost);
+  assert(lost.factions.daiviet.alive && R.atWar(lost, 'daiviet', 'ming') && LAM_SON.homes.includes(lost.factions.daiviet.capital)); assert.equal(R.factionArmies(lost, 'daiviet')[0].units.length, LAM_SON.units); assert.equal(deserialize(JSON.stringify(lost)).factions.daiviet.alive, true);
+  const free = newGame('majapahit', { seed: 9 }), n = R.factionArmies(free, 'daiviet').length; free.turn = LAM_SON.from + LAM_SON.span; runEvents(free); assert.equal(R.factionArmies(free, 'daiviet').length, n);
 }
 
 { // two campaigns of 45 turns: the same limits hold for every realm, and all four kinds of agents, pacts, marriages and plots are in use (one campaign alone can pass without a plot)

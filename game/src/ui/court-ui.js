@@ -5,7 +5,7 @@ import { PLOT, ACTS } from '../data/politics.js';
 import * as PO from '../core/politics.js';
 import { generalTraitChips } from './traitsui.js';
 import { portrait } from './portrait-ui.js';
-import { confirmBox, toast } from './modal.js';
+import { confirmDanger, toast } from './modal.js';
 import { uiIcon } from './icons.js';
 import { audio } from '../audio.js';
 import { el, fmt, sign, clamp } from '../core/util.js';
@@ -27,7 +27,7 @@ export function personBox(ui, p, done, { traits = true } = {}) {
     const i = PO.actInfo(s, p, k), name = { gift: T('Beri hadiah ({0} emas)', fmt(i.gold)), title: T('Anugerahi gelar ({0} Wibawa)', i.wibawa), sack: T('Copot') }[k];
     const tip = { gift: T('Loyalitas langsung +{0}, lalu +{1} yang pudar 1 tiap giliran.', ACTS.gift.now, ACTS.gift.fav), title: T('Loyalitas langsung +{0} dan menetap, tetapi ambisi +{1}.', ACTS.title.now, ACTS.title.amb), sack: i.risk ? T('Ia bisa langsung memberontak: peluang {0}%.', i.risk * 100) : T('Digantikan orang baru.') }[k];
     return el('button', { class: 'small' + (k === 'sack' ? ' btn-danger' : ''), disabled: !!i.reason, title: tip + (i.reason ? '\n' + i.reason : ''), onclick: async () => {
-      if (k === 'sack' && !await confirmBox(T('Copot {0}?', w.name), tip, T('Copot'))) return;
+      if (k === 'sack' && !await confirmDanger(T('Copot {0}?', w.name), tip, T('Copot'))) return;
       const r = PO.act(s, ui.me, p.key, k); if (r.rose) { toast(T('{0} memberontak!', w.name), 'bad'); audio.stinger('war', 0.8); } else { audio.play(k === 'gift' ? 'coin' : 'notify'); toast(k === 'sack' ? T('{0} dicopot.', w.name) : T('{0} berterima kasih.', w.name), 'good'); }
       done();
     } }, name);

@@ -46,7 +46,7 @@ async def main():
         await pg.keyboard.press('t'); await pg.wait_for_timeout(500)
         await pg.screenshot(path='shots/v2_12_tech.png')
         await closeall(pg)
-        await pg.click('.tb-btns button[title="Pengaturan suara"]'); await pg.wait_for_timeout(400)
+        await pg.click('.tb-btns button[title="Pengaturan"]'); await pg.wait_for_timeout(400)
         await pg.screenshot(path='shots/v2_13_settings.png')
         await closeall(pg)
         await pg.evaluate("setTimeout(()=>app.campaign.doEndTurn(),0)"); await pg.wait_for_timeout(300); b2 = await pg.query_selector("text=Akhiri saja"); await (b2.click() if b2 else asyncio.sleep(0)); await pg.wait_for_timeout(400)

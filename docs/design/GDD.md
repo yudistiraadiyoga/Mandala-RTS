@@ -692,10 +692,13 @@ Arah visualnya adalah 2D semi-3D (2.5D) yang dilukis tangan: peta kampanye berga
 
 ### Antarmuka
 
-- **Kampanye:** bar sumber daya di atas, panel faksi di kiri, panel pasukan atau kota terpilih di bawah, peta mini dan notifikasi event di kanan.
-- **Pertempuran:** kartu unit di bawah, tombol formasi dan perintah, peta mini, timer, tombol jeda dan kecepatan.
+- **Kampanye:** bar sumber daya di atas, pilihan mode peta di bawahnya, panel provinsi di kanan, panel pasukan di bawah. Kolom kiri menjawab "apa yang harus kulakukan sekarang" dengan tiga kotak: Langkah pertama, Urusan giliran ini, dan Kabar terbaru.
+- **Langkah pertama:** enam langkah untuk pemain baru, dari membuka ibu kota sampai mengakhiri giliran. Tiap langkah punya tombol yang membuka tempatnya, dan kotaknya bisa ditutup.
+- **Urusan giliran ini:** hal yang belum ditangani, misalnya riset kosong, pasukan tanpa perintah, atau kas yang akan habis. Klik membuka tempatnya, `N` pindah ke urusan berikutnya. Daftarnya dihitung di `core/agenda.js`. Mengakhiri giliran saat riset kosong atau kas akan habis memunculkan pengingat yang bisa dimatikan.
+- **Tindakan yang sulit dibatalkan** (menimpa simpanan, menghapus simpanan, membubarkan pasukan, menyatakan perang, mundur) selalu meminta konfirmasi, dan pilihan amannya yang terpilih lebih dulu.
+- **Pertempuran:** kartu unit di bawah, tombol formasi dan perintah bertulisan dan bertanda tombol pintas, nama formasi yang sedang dipakai, peta mini, timer, tombol jeda dan kecepatan, serta panel Kontrol yang bisa dibuka lagi lewat tombol tanda tanya.
 - Bingkai UI memakai ornamen budaya faksi yang dimainkan, misalnya motif batik dan ukiran untuk Nusantara.
-- Aksesibilitas: palet ramah buta warna, ukuran UI bisa diubah, tombol bisa diatur ulang, teks bisa dibaca dengan ukuran besar.
+- Aksesibilitas: palet ramah buta warna (biru dan jingga menggantikan hijau dan merah, juga di mode peta) dan ukuran UI 90–150% ada di Pengaturan. Keterangan tombol muncul saat ditunjuk, difokus dengan keyboard, atau ditekan lama. Semua dialog bisa dijalankan dengan keyboard. Pengaturan ulang tombol belum ada.
 
 ### Audio
 

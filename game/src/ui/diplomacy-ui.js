@@ -8,7 +8,7 @@ import * as D from '../core/diplomacy.js';
 import { rulerOf, figTitle } from '../core/figures.js';
 import { portrait } from './portrait-ui.js';
 import { envoyAt } from '../core/agents.js';
-import { modal, confirmBox, toast } from './modal.js';
+import { modal, confirmDanger, toast } from './modal.js';
 import { uiIcon } from './icons.js';
 import { audio } from '../audio.js';
 import { el, fmt, sign, clamp } from '../core/util.js';
@@ -75,7 +75,7 @@ export function openDiplomacy(ui, focus = null, tab = 'negeri') {
       for (const amt of [200, 500, 1000]) if (s.factions[me].gold >= amt) btn(T('Hadiah {0}', amt), () => { D.sendGift(s, me, f, amt); audio.play('coin'); toast(T('Hadiah {0} emas dikirim.', amt)); });
       btn(T('Nyatakan perang'), async () => {
         const broken = R.allied(s, me, f) ? 'alliance' : D.napOf(s, me, f) ? 'nap' : s.vassals[f] === me ? 'vassal' : D.truceUntil(s, me, f) > s.turn ? 'truce' : null, kin = R.inLaws(s, me, f);
-        if (await confirmBox(T('Nyatakan Perang'), T('Nyatakan perang kepada {0}?', F.name) + (broken ? `<br><br><span class="neg">${T('Ini melanggar janji kita: Keandalan {0}.', TRUST.war[broken])}</span>` : '') + (kin ? `<br><br><span class="neg">${T('Mereka besan kita: Keandalan {0}, Wibawa {1}, dan ikatan pernikahan putus.', TRUST.war.marriage, MARRY.betray)}</span>` : ''), T('Nyatakan perang'))) { D.declareWar(s, me, f); ui.warSound(F.name); }
+        if (await confirmDanger(T('Nyatakan Perang'), T('Nyatakan perang kepada {0}?', F.name) + (broken ? `<br><br><span class="neg">${T('Ini melanggar janji kita: Keandalan {0}.', TRUST.war[broken])}</span>` : '') + (kin ? `<br><br><span class="neg">${T('Mereka besan kita: Keandalan {0}, Wibawa {1}, dan ikatan pernikahan putus.', TRUST.war.marriage, MARRY.betray)}</span>` : ''), T('Nyatakan perang'))) { D.declareWar(s, me, f); ui.warSound(F.name); }
       }, 'btn-danger');
     }
     box.append(acts); return box;

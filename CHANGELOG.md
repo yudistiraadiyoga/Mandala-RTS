@@ -6,6 +6,19 @@ Versi terbaru di atas. Tanggal rilis v0.1–v0.4 tidak tercatat di repo, jadi ti
 
 Simpanan lama tetap bisa dibuka.
 
+### Antarmuka yang lebih mudah dipahami
+
+- Pemain baru dipandu oleh kotak "Langkah pertama" di peta kampanye. Tombol "Tunjukkan" membuka tempat yang dimaksud.
+- Kotak "Urusan giliran ini" menyebut hal yang belum ditangani: riset kosong, pasukan tanpa perintah, provinsi yang bisa membangun, provinsi yang resah, dan kas yang akan habis. Tekan `N` untuk pindah ke urusan berikutnya.
+- Mengakhiri giliran saat riset kosong atau kas akan habis memunculkan pengingat. Pengingat ini bisa dimatikan di Pengaturan.
+- Pengaturan baru: ukuran tampilan 90–150%, warna yang aman untuk buta warna, pengingat giliran, dan panduan langkah pertama.
+- Tombol zoom, ibu kota, dan pasukan berikutnya ada di peta. Keterangan tombol muncul lebih cepat dan juga terbaca lewat keyboard.
+- Layar Kerajaan dibagi menjadi empat tab dengan tabel provinsi yang bisa diurutkan. Daftar bangunan dan unit menyebut alasan bila belum tersedia.
+- Layar pilih kerajaan menampilkan semua pilihan beserta penjelasannya, dan panduan F1 dibagi per bab dengan bab "Giliran pertama".
+- Menimpa simpanan, membubarkan pasukan, dan mundur meminta konfirmasi dengan pilihan aman yang terpilih lebih dulu. Semua dialog punya tombol tutup.
+- Di pertempuran, nama formasi yang dipakai tertulis di atas tombolnya, dan panel Kontrol bisa dibuka lagi lewat tombol tanda tanya.
+- Panel tidak lagi bertumpuk di layar 1280×720 atau dengan tulisan besar.
+
 ### Biaya kapal dan kerajaan yang mudah runtuh
 
 - Kapal sekarang disewa selama pasukan berada di laut: 30 emas per giliran untuk kapal layar dan 18 emas untuk kapal dayung. Biayanya tampil di panel armada dan di rincian pendapatan.

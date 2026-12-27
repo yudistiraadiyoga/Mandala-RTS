@@ -27,7 +27,10 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 
 - Mode peta: Politik, Diplomasi, Mandala, Ketertiban, Medan & sumber, Kepercayaan, Wilayah pasukan, Populasi, Loyalitas.
 - Diplomasi (`ui/diplomacy-ui.js`): Kesepakatan Cepat, daftar negeri, dan meja perundingan dengan rincian nilai.
-- Pengaturan hanya bahasa dan suara. **Skala UI, palet buta warna, dan pengaturan tombol belum ada.** Bingkai belum berbeda per budaya.
+- `ui/prefs.js` menyimpan pilihan tampilan dan menulis `--ui` serta kelas `w-1440`…`w-1000`, `h-700`, dan `safe-colors` di akar halaman. Ukur lebar layar dengan `--vw` dan `--vh`, bukan `vw`.
+- `ui/tips.js` mengubah setiap `title` menjadi keterangan. `ui/steps.js` memuat Langkah pertama. `core/agenda.js` dan `ui/agenda-ui.js` memuat Urusan giliran ini.
+- Tindakan yang sulit dibatalkan memakai `confirmDanger()`.
+- **Pengaturan tombol belum ada**, dan bingkai belum berbeda per budaya.
 
 ## Langkah Kerja Wajib
 
@@ -70,4 +73,5 @@ Mewah seperti naskah berlapis emas, tetapi setiap angka bisa ditelusuri asalnya.
 - [ ] Tangkapan layar EN dan ID pada dua resolusi; tidak ada teks terpotong.
 - [ ] Bisa dijalankan dengan keyboard saja.
 - [ ] Dicek dengan emulasi deuteranopia di Chrome DevTools.
+- [ ] `node tests/ui/ui_ramah.mjs` lolos: tidak ada panel bertumpuk pada tujuh ukuran.
 - [ ] `node tests/sim/test_i18n.mjs` dan `node scripts/check-i18n.mjs` lolos; tidak ada galat konsol.

@@ -33,8 +33,10 @@ SUARA DAN NARATOR
 KONTROL SINGKAT
 Peta kampanye: klik provinsi/bendera pasukan untuk memilih; klik kanan provinsi
 tujuan untuk bergerak atau menyerang; tarik, WASD, atau arahkan mouse ke tepi
-layar untuk geser; roda mouse untuk zoom; Tab = pasukan berikutnya;
-Ctrl+Enter = akhiri giliran; Q diplomasi, T teknologi, K kerajaan.
+layar untuk geser; roda mouse atau + dan - untuk zoom; Tab = pasukan
+berikutnya; N = urusan berikutnya; Home = ibu kota; Ctrl+Enter = akhiri
+giliran; Q diplomasi, T teknologi, K kerajaan.
+Tulisan terlalu kecil atau warna sulit dibedakan: buka Pengaturan.
 Pertempuran: klik/tarik kotak untuk memilih; klik kanan = gerak/serang; klik
 kanan 2x = lari; tarik klik kanan = bentuk barisan; Spasi jeda; 1-3 kecepatan;
 R lari/jalan; H berhenti; F tembak bebas; klik peta kecil untuk pindah kamera.

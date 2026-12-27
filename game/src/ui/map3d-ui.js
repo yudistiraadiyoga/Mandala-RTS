@@ -10,6 +10,7 @@ import { NODES, RAID } from '../data/geo.js';
 import { maxMoves } from '../core/state.js';
 import { confirmBox, toast } from './modal.js';
 import { uiIcon } from './icons.js';
+import { markStep } from './steps.js';
 import { audio } from '../audio.js';
 import { el, fmt, clamp } from '../core/util.js';
 import { T, L } from '../i18n/index.js';
@@ -53,7 +54,7 @@ export async function orderAt(ui, t) {
   const foe = t.army && t.army !== a && t.army.faction !== ui.me ? t.army : null, owner = foe ? foe.faction : t.pid ? s.provinces[t.pid]?.owner : null; if (t.pid && PROV[t.pid].wild) { toast(T('Wilayah liar, tidak bisa dilalui')); return; }
   if (!await openWay(ui, owner)) return;
   const goal = foe ? foe.at ? { city: foe.at } : { foe: foe.id } : t.army && t.army !== a ? { x: t.army.x, y: t.army.y } : t.city ? { city: t.city } : t.node ? { node: [t.node.pid, t.node.kind] } : { x: t.x, y: t.y };
-  const res = M.march(s, a, goal); if (res.error) { toast(res.error); return; }
+  const res = M.march(s, a, goal); if (res.error) { toast(res.error); return; } markStep(ui, 'gerak');
   audio.play(a.sea ? 'page' : 'march'); if (res.battle) { await Promise.race([ui.map.waitMoves(), new Promise(r => setTimeout(r, 2600))]); await ui.battleFlow(res.battle, true); } else if (!res.done && a.goal) toast(T('Perjalanan dilanjutkan saat giliran berakhir.'));
   if (s.armies[a.id]) ui.selectArmy(a.id); else ui.clearSelection(); ui.refresh(); ui.checkDefeat();
 }

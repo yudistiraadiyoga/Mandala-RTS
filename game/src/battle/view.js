@@ -13,6 +13,7 @@ import { canForm, canMode, docBonus } from './formations.js';
 import { moraleReasons } from './morale.js';
 import { fatigueOf, chargeLeft, CHARGE_SECS } from './combat-math.js';
 import { Scene, quant } from './scene.js';
+import { helpPanel, placeTip } from './hud.js';
 import { partName, siegeTask } from './siege.js';
 import { GEAR, STAGES } from '../data/siege.js';
 
@@ -65,7 +66,8 @@ export class BattleView {
       this.timeEl = el('span', { class: 'clock' }, '0:00'),
       ...(this.speedBtns = [['pause', T("Jeda (Spasi)")], ['play', T("Normal (1)")], ['ff', T("Cepat (2)")], ['fff', T("Sangat cepat (3)")]].map(([ic, t], i) =>
         el('button', { class: 'ib', title: t, 'data-sfx': 'none', html: uiIcon(ic, 18), onclick: () => this.setSpeed(i) }))),
-      el('button', { class: 'ib', title: T("Pengaturan suara"), html: uiIcon('gear', 18), onclick: () => this.opts.settings?.() }),
+      el('button', { class: 'ib', title: T("Pengaturan"), html: uiIcon('gear', 18), onclick: () => this.opts.settings?.() }),
+      el('button', { class: 'ib help-btn', title: T("Kontrol"), html: uiIcon('help', 18), onclick: () => this.help.classList.toggle('hidden') }),
       el('button', { class: 'retreat', onclick: () => this.askRetreat() }, T("Mundur")));
     this.cards = el('div', { class: 'bhud-cards' });
     const ob = (ic, label, key, fn) => el('button', { class: 'ob', title: `${label}${key ? ` (${key})` : ''}`, onclick: fn, html: T("{0}<span>{1}</span>{2}", uiIcon(ic, 20), label, key ? T("<kbd>{0}</kbd>", key) : '') });
@@ -78,7 +80,7 @@ export class BattleView {
       ob('all', T("Pilih semua"), T("Ctrl+A"), () => this.selectAll()));
     const fb = (d, fn, k) => { const b = ob(d.icon, L(d.name), d.key, fn); b.title += `\n${L(d.desc)}`; b.dataset.k = k; return b; };
     this.formBtns = Object.keys(FORMATIONS).map(k => fb(FORMATIONS[k], () => this.cmdForm(k), k)); this.modeBtns = Object.keys(MODES).map(k => fb(MODES[k], () => this.cmdMode(k), k));
-    this.orders.prepend(this.formBox = el('div', { class: 'ob-forms' }, ...this.formBtns, ...this.modeBtns));
+    this.orders.prepend(this.formNow = el('div', { class: 'ob-now' }), this.formBox = el('div', { class: 'ob-forms', role: 'group', 'aria-label': T('Formasi') }, ...this.formBtns, ...this.modeBtns));
     this.msgs = el('div', { class: 'bhud-msgs' });
     this.tip = el('div', { class: 'bhud-tip hidden' });
     this.deployBox = el('div', { class: 'deploy-box' },
@@ -90,9 +92,8 @@ export class BattleView {
     this.miniBase = document.createElement('canvas'); this.miniBase.width = 220; this.miniBase.height = 154;
     this.miniBase.getContext('2d').drawImage(this.scene.mini, 0, 0, 220, 154);
     this.paintMiniTown();
-    this.helpBtn = el('button', { class: 'ib help-btn', title: T("Kontrol"), html: uiIcon('help', 18), onclick: () => this.help.classList.toggle('hidden') });
-    this.help = el('div', { class: 'bhud-help hidden' }, el('div', { html: this.helpText() }));
-    this.wrap.append(this.canvas, this.hudTop, this.timeBar, this.cards, this.orders, this.msgs, this.tip, this.deployBox, this.mini, this.helpBtn, this.help);
+    this.help = helpPanel(this.helpText());
+    this.wrap.append(this.canvas, this.hudTop, this.timeBar, this.cards, this.orders, this.msgs, this.tip, this.deployBox, this.mini, this.help);
     this.root.append(this.wrap);
     this.resize();
     this.onResize = () => this.resize(); window.addEventListener('resize', this.onResize);
@@ -182,6 +183,7 @@ export class BattleView {
   updateForms() {
     const s = this.selected();
     for (const b of this.formBtns) { const k = b.dataset.k, can = s.filter(u => canForm(u, k)); put(b, 'disabled', !can.length); b.classList.toggle('on', can.length > 0 && can.every(u => u.form === k)); }
+    const names = [...new Set(s.map(u => L(FORMATIONS[u.form]?.name) || ''))], text = !s.length ? T('Pilih unit untuk mengatur formasi') : names.length === 1 ? T('Formasi: {0}', names[0]) : T('Formasi: campuran'); if (this.formText !== text) this.formNow.textContent = this.formText = text;
     for (const b of this.modeBtns) { const k = b.dataset.k, can = s.filter(u => canMode(u, k)); put(b, 'disabled', !can.length); b.classList.toggle('on', can.length > 0 && can.every(u => u[k])); }
   }
   cmdWidth(f) { for (const u of this.selected()) { this.sim.setFiles(u, u.files * f); if (this.sim.phase === 'deploy') this.sim.snapSoldiers(u); } }
@@ -251,13 +253,11 @@ export class BattleView {
     if (d && d.b === 2 && Math.hypot(this.mouse.x - d.sx, this.mouse.y - d.sy) > 12) d.line = true;
     const u = !d ? this.unitAt(this.mouse.wx, this.mouse.wy) : null;
     const part = !u && !d && e.target === this.canvas ? this.partAt(this.mouse.wx, this.mouse.wy) : null, sel = part && this.player === 0 ? this.selected() : []; this.hoverPart = sel.some(x => siegeTask(this.sim, x, part)) ? part : null;
-    if (part) { this.tip.classList.remove('hidden'); this.tip.style.left = (this.mouse.x + 16) + 'px'; this.tip.style.top = (this.mouse.y + 12) + 'px'; this.tip.innerHTML = partTip(this, part, sel); }
+    if (part) { this.tip.classList.remove('hidden'); this.tip.innerHTML = partTip(this, part, sel); placeTip(this.tip, this.mouse.x, this.mouse.y, this.W, this.H); }
     else if (u && e.target === this.canvas) {
       this.tip.classList.remove('hidden');
-      this.tip.style.left = (this.mouse.x + 16) + 'px'; this.tip.style.top = (this.mouse.y + 12) + 'px';
       this.tip.innerHTML = unitTip(this, u);
-      const H = this.tip.offsetHeight, W = this.tip.offsetWidth; // keep the long card on the screen
-      if (this.mouse.y + 12 + H > this.H - 6) this.tip.style.top = Math.max(6, this.H - 6 - H) + 'px'; if (this.mouse.x + 16 + W > this.W - 6) this.tip.style.left = (this.mouse.x - 12 - W) + 'px';
+      placeTip(this.tip, this.mouse.x, this.mouse.y, this.W, this.H); // keep the long card on the screen
     } else this.tip.classList.add('hidden');
   }
   onMouseUp(e) {

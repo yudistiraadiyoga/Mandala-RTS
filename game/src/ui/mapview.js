@@ -1,4 +1,5 @@
 // Campaign map rendering and input.
+import { safeColors } from './prefs.js';
 import { cityStyle, citySprite, cityFoot } from './citysprites.js';
 import { relief, reliefSprite, reliefBox } from './mapart.js';
 import { drawStandard, drawEmblem, emblemOf, inkOn } from './heraldry.js';
@@ -27,17 +28,21 @@ const RAMPS = {
   ketertiban: [[220, 70, 60], [214, 170, 60], [70, 190, 90]],
   loyalitas: [[205, 45, 40], [226, 176, 70], [50, 150, 170]],
   populasi: [[238, 220, 160], [222, 130, 62], [122, 28, 62]],
+  aman: [[205, 100, 10], [236, 224, 190], [30, 110, 205]], // orange to blue, for players who cannot tell red from green
 };
-const ramp = (k, t, a = 0.72) => { t = clamp(t, 0, 1) * 2; const i = Math.min(1, Math.floor(t)), f = t - i, A = RAMPS[k][i], B = RAMPS[k][i + 1]; return `rgba(${A.map((v, j) => Math.round(v + (B[j] - v) * f)).join(',')},${a})`; };
+const SAFE_RAMPS = { ketertiban: 'aman', loyalitas: 'aman' };
+const ramp = (k, t, a = 0.72) => { if (safeColors() && SAFE_RAMPS[k]) k = SAFE_RAMPS[k]; t = clamp(t, 0, 1) * 2; const i = Math.min(1, Math.floor(t)), f = t - i, A = RAMPS[k][i], B = RAMPS[k][i + 1]; return `rgba(${A.map((v, j) => Math.round(v + (B[j] - v) * f)).join(',')},${a})`; };
 export function legendOf(mode) {
   if (RAMPS[mode]) return { gradient: [0, 0.5, 1].map(t => ramp(mode, t, 1)), ends: mode === 'populasi' ? [T('Jarang'), T('Padat')] : [T('Rendah'), T('Tinggi')] };
-  if (mode === 'mandala') return { chips: R.RING_NAMES.map((n, i) => [RING_FILL[i], n]) };
-  if (mode === 'diplomasi') return { chips: [['perang', T('Perang')], ['sekutu', T('Sekutu')], ['vassal', T('Vassal')], ['dagang', T('Dagang')]].map(([k, n]) => [DIPLO_FILL[k], n]) };
+  if (mode === 'mandala') return { chips: R.RING_NAMES.map((n, i) => [ringFill()[i], n]) };
+  if (mode === 'diplomasi') return { chips: [['perang', T('Perang')], ['sekutu', T('Sekutu')], ['vassal', T('Vassal')], ['dagang', T('Dagang')]].map(([k, n]) => [diploFill()[k], n]) };
   if (mode === 'kepercayaan') return { chips: Object.entries(REL_COLORS).map(([k, c]) => [c, RELIGIONS[k].name]) };
   return null;
 }
 const RING_FILL = ['rgba(70,170,80,0.65)', 'rgba(220,190,60,0.65)', 'rgba(210,80,50,0.65)'];
 const DIPLO_FILL = { perang: 'rgba(210,60,45,0.62)', sekutu: 'rgba(70,120,210,0.6)', vassal: 'rgba(150,90,200,0.6)', penguasa: 'rgba(110,60,160,0.6)', dagang: 'rgba(90,170,110,0.55)' };
+const RING_SAFE = ['rgba(30,110,205,0.65)', 'rgba(236,224,190,0.65)', 'rgba(205,100,10,0.68)'], ringFill = () => safeColors() ? RING_SAFE : RING_FILL;
+const DIPLO_SAFE = { ...DIPLO_FILL, perang: 'rgba(214,94,0,0.7)', sekutu: 'rgba(0,90,190,0.65)', dagang: 'rgba(110,200,235,0.6)' }, diploFill = () => safeColors() ? DIPLO_SAFE : DIPLO_FILL;
 const REL_COLORS = { hindubuddha: '#d08a3a', islam: '#3f9a5a', theravada: '#e0b030', mahayana: '#c0504a', shinto: '#d870a0', stepa: '#6a7ab8', kristen: '#e8e2cf' };
 
 export class MapView {
@@ -251,7 +256,7 @@ export class MapView {
     switch (this.mode) {
       case 'mandala': {
         if (o !== me) return 'rgba(120,110,90,0.25)';
-        return RING_FILL[R.mandalaRing(s, me, pid)];
+        return ringFill()[R.mandalaRing(s, me, pid)];
       }
       case 'ketertiban': {
         if (o !== me) return 'rgba(120,110,90,0.25)';
@@ -270,8 +275,8 @@ export class MapView {
       case 'diplomasi': {
         if (o === me) return 'rgba(230,190,70,0.7)';
         const st = D.status(s, me, o);
-        if (DIPLO_FILL[st]) return DIPLO_FILL[st];
-        if (R.trading(s, me, o)) return DIPLO_FILL.dagang;
+        const fill = diploFill(); if (fill[st]) return fill[st];
+        if (R.trading(s, me, o)) return fill.dagang;
         return 'rgba(140,130,110,0.35)';
       }
       default: {

@@ -42,7 +42,13 @@ node tools/dev.mjs 8765 &
 python tests/ui/ui_smoke.py
 ```
 
-Tes itu memakai Chrome di `/usr/bin/google-chrome`. `ui_save.py` memakai launcher di port 8899 (`MANDALA_PORT=8899`).
+`tests/ui/ui_ramah.mjs` memakai Playwright untuk Node. Tes ini memeriksa keyboard, dialog, dan panel yang bertumpuk pada tujuh ukuran layar dan tulisan:
+
+```sh
+node tests/ui/ui_ramah.mjs
+```
+
+Tes Python memakai Chrome di `/usr/bin/google-chrome`. `ui_save.py` memakai launcher di port 8899 (`MANDALA_PORT=8899`).
 
 ## Membangun Mandala.exe
 

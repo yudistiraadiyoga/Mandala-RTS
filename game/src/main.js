@@ -16,6 +16,9 @@ import { audio } from './audio.js';
 import { openSettings } from './ui/settings.js';
 import { loadMap3D, mapChoice, openBattle3D, setMapChoice } from './ui/map3d-ui.js';
 import { ready, leave } from './core/geo.js';
+import { initPrefs } from './ui/prefs.js';
+import { initTips } from './ui/tips.js';
+initPrefs(); initTips();
 document.title = T('MANDALA: Perang Kerajaan Asia'); document.documentElement.lang = LANG;
 
 class App {
@@ -87,7 +90,7 @@ class App {
       const host = el('div', { class: 'battle-host' }); this.root.append(host);
       const view = new (setup.naval ? NavalView : kit?.View || BattleView)(host, setup, {
         title: setup.title, settings: () => openSettings({ inBattle: true }),
-        confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), buttons: [{ text: T("Batal"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
+        confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), safe: true, kind: 'bad', buttons: [{ text: T("Lanjut bertempur"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
         onEnd: async (res, info) => {
           await modal({
             title: info.won ? T("Kemenangan") : info.retreated ? T("Mundur") : T("Kekalahan"), kind: info.won ? 'good' : 'bad', dismiss: false,
@@ -110,7 +113,7 @@ class App {
     await new Promise(resolve => {
       const view = new (setup.naval ? NavalView : kit?.View || BattleView)(host, setup, {
         title: setup.title, settings: () => openSettings({ inBattle: true }),
-        confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), buttons: [{ text: T("Batal"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
+        confirm: (t, txt, ok) => modal({ title: t, body: T("<p>{0}</p>", txt), safe: true, kind: 'bad', buttons: [{ text: T("Lanjut bertempur"), value: false }, { text: T("Mundur"), value: true, danger: true }] }).then(v => v && ok()),
         onEnd: async (res, info) => {
           await modal({ title: info.won ? T("Kemenangan") : T("Kekalahan"), kind: info.won ? 'good' : 'bad', dismiss: false, body: T("<p>Prajurit tersisa: {0} dari {1}. Musuh dikalahkan: {2}.</p>", info.me.men, info.me.start, info.me.kills), buttons: [{ text: T("Menu utama"), primary: true }] });
           audio.stopVoice();
@@ -122,7 +125,7 @@ class App {
     this.battle = null;
     this.showMenu();
   }
-  showHelp() { modal({ title: T("Panduan bermain"), body: helpContent(), wide: true, buttons: [{ text: T("Tutup"), primary: true }] }); }
+  showHelp() { modal({ title: T("Panduan bermain"), body: helpContent(), wide: true, kind: 'help', buttons: [{ text: T("Tutup"), primary: true }] }); }
 }
 
 window.addEventListener('error', e => {

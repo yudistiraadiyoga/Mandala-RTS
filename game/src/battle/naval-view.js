@@ -8,6 +8,7 @@ import { iconSVG, uiIcon } from '../ui/icons.js';
 import { audio } from '../audio.js';
 import { clamp, el, fmt } from '../core/util.js';
 import { SeaScene } from './sea-scene.js';
+import { helpPanel, placeTip } from './hud.js';
 
 const put = (e, k, v) => { const was = e.shown ||= {}; if (was[k] === v) return; was[k] = v; if (k in e) e[k] = v; else e.style.setProperty(k, v); };
 const TINT = p => p > 0.5 ? '#79c86a' : p > 0.25 ? '#e8c04a' : '#e0702a', row = (n, v, c = '') => `<div class="tip-row"><span>${n}</span><b class="${c}">${v}</b></div>`, bar = p => `<div class="tip-bar"><i style="width:${Math.round(clamp(p, 0, 1) * 100)}%;background:${TINT(p)}"></i></div>`;
@@ -32,7 +33,7 @@ export class NavalView {
       el('div', { class: 'bt-side en', style: { '--c': this.colors[en] } }, this.numEn = el('span', { class: 'num' }), el('b', {}, sd[en].name), el('i', { class: 'sw' })));
     this.timeBar = el('div', { class: 'bhud-time' }, this.timeEl = el('span', { class: 'clock' }, '0:00'),
       ...(this.speedBtns = [['pause', T('Jeda (Spasi)')], ['play', T('Normal (1)')], ['ff', T('Cepat (2)')], ['fff', T('Sangat cepat (3)')]].map(([ic, t], i) => el('button', { class: 'ib', title: t, 'data-sfx': 'none', html: uiIcon(ic, 18), onclick: () => this.setSpeed(i) }))),
-      el('button', { class: 'ib', title: T('Pengaturan suara'), html: uiIcon('gear', 18), onclick: () => this.opts.settings?.() }), el('button', { class: 'retreat', onclick: () => this.askRetreat() }, T('Mundur')));
+      el('button', { class: 'ib', title: T('Pengaturan'), html: uiIcon('gear', 18), onclick: () => this.opts.settings?.() }), el('button', { class: 'ib help-btn', title: T('Kontrol'), html: uiIcon('help', 18), onclick: () => this.help.classList.toggle('hidden') }), el('button', { class: 'retreat', onclick: () => this.askRetreat() }, T('Mundur')));
     const ob = (ic, label, key, fn, tip = '') => el('button', { class: 'ob', title: `${label}${key ? ` (${key})` : ''}${tip ? '\n' + tip : ''}`, onclick: fn, html: `${uiIcon(ic, 20)}<span>${label}</span>${key ? `<kbd>${key}</kbd>` : ''}` });
     this.stanceBtns = Object.keys(STANCES).map(k => { const D = STANCES[k], b = ob(D.icon, L(D.name), D.key, () => this.cmdStance(k), L(D.desc)); b.dataset.k = k; return b; });
     this.orders = el('div', { class: 'bhud-orders' }, el('div', { class: 'sea-stances' }, ...this.stanceBtns),
@@ -41,8 +42,8 @@ export class NavalView {
     this.cards = el('div', { class: 'bhud-cards' }); this.msgs = el('div', { class: 'bhud-msgs' }); this.tip = el('div', { class: 'bhud-tip hidden' });
     this.windEl = el('div', { class: 'sea-wind', title: T('Angin mendorong kapal layar dari belakang dan menahannya dari depan. Kapal dayung tidak terpengaruh.') }, this.needle = el('i', { html: '<svg viewBox="-20 -20 40 40" width="40" height="40"><circle r="18" fill="none" stroke="currentColor" stroke-opacity=".35"/><path d="M14 0 -8 -8 -3 0 -8 8Z" fill="currentColor"/></svg>' }), el('div', {}, el('b', {}, T('Angin')), this.windText = el('span')));
     this.deployBox = el('div', { class: 'deploy-box' }, el('h3', {}, T('Atur armada')), el('p', {}, T('Pilih kapal, lalu klik kanan di perairan kita untuk memindahkannya. Kapal layar yang mendapat angin dari belakang jauh lebih cepat.')), el('p', { class: 'dim' }, this.windAdvice()), el('button', { class: 'btn-primary', 'data-sfx': 'none', onclick: () => this.begin() }, T('Mulai pertempuran')));
-    this.mini = el('canvas', { class: 'minimap', width: 220, height: 154, title: T('Klik untuk memindah kamera') }); this.help = el('div', { class: 'bhud-help hidden' }, el('div', { html: this.helpText() }));
-    this.wrap.append(...this.scene.canvases, this.pad, this.hudTop, this.timeBar, this.windEl, this.cards, this.orders, this.msgs, this.tip, this.deployBox, this.mini, el('button', { class: 'ib help-btn', title: T('Kontrol'), html: uiIcon('help', 18), onclick: () => this.help.classList.toggle('hidden') }), this.help);
+    this.mini = el('canvas', { class: 'minimap', width: 220, height: 154, title: T('Klik untuk memindah kamera') }); this.help = helpPanel(this.helpText());
+    this.wrap.append(...this.scene.canvases, this.pad, this.hudTop, this.timeBar, this.windEl, this.cards, this.orders, this.msgs, this.tip, this.deployBox, this.mini, this.help);
     this.root.append(this.wrap); this.resize(); const on = (o, k, f, q) => { o.addEventListener(k, f, q); this.off.push(() => o.removeEventListener(k, f, q)); }, c = this.pad; this.off = [];
     on(window, 'resize', () => this.resize()); on(c, 'contextmenu', e => e.preventDefault()); on(c, 'mousedown', e => this.onDown(e)); on(c, 'mouseleave', () => { this.mouse.inside = false; }); on(window, 'mousemove', e => this.onMove(e)); on(window, 'mouseup', e => this.onUp(e)); on(window, 'blur', () => { this.keys.clear(); this.mouse.inside = false; });
     on(c, 'wheel', e => { e.preventDefault(); this.scene.zoom(e.offsetX, e.offsetY, Math.pow(1.0015, -e.deltaY)); }, { passive: false }); on(window, 'keydown', e => this.onKey(e)); on(window, 'keyup', e => this.keys.delete(e.key.toLowerCase()));
@@ -83,7 +84,7 @@ export class NavalView {
   onMove(e) {
     const r = this.pad.getBoundingClientRect(), m = this.mouse, d = m.down; m.x = e.clientX - r.left; m.y = e.clientY - r.top; m.inside = e.target === this.pad; [m.wx, m.wy] = this.scene.toWorld(m.x, m.y);
     if (d?.b === 1) this.scene.drag(m.x - d.sx, m.y - d.sy); if (d && d.b !== 1 && Math.hypot(m.x - d.sx, m.y - d.sy) > 8) d.moved = true;
-    const s = !d && m.inside ? this.shipAt(m.wx, m.wy) : null; this.hover = s; this.tip.classList.toggle('hidden', !s); if (s) { this.tip.innerHTML = this.shipTip(s); const w = this.tip.offsetWidth, h = this.tip.offsetHeight; this.tip.style.left = Math.min(m.x + 16, this.W - w - 6) + 'px'; this.tip.style.top = Math.max(6, Math.min(m.y + 12, this.H - h - 6)) + 'px'; }
+    const s = !d && m.inside ? this.shipAt(m.wx, m.wy) : null; this.hover = s; this.tip.classList.toggle('hidden', !s); if (s) { this.tip.innerHTML = this.shipTip(s); placeTip(this.tip, m.x, m.y, this.W, this.H); }
   }
   onUp(e) {
     const m = this.mouse, d = m.down, S = this.sim; m.down = null; if (!d || d.b === 1) return;

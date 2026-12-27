@@ -6,7 +6,7 @@ import { AGENTS, KINDS, ACTIONS, AGENT_RULES } from '../data/agents.js';
 import { portrait } from './portrait-ui.js';
 import * as A from '../core/agents.js';
 import { uiIcon } from './icons.js';
-import { toast, confirmBox } from './modal.js';
+import { toast, confirmDanger } from './modal.js';
 import { audio } from '../audio.js';
 import { el, fmt, sign } from '../core/util.js';
 import { T, L, msgText } from '../i18n/index.js';
@@ -45,5 +45,5 @@ export function agentPanel(ui, p, a) {
       const r = A.perform(s, a, k); toast(r.reason || msgText(r.msg), r.ok ? 'good' : 'bad'); audio.play(r.ok ? 'notify' : 'ui_error'); if (!s.agents[a.id]) ui.clearSelection(); else ui.selectAgent(a.id); ui.refresh();
     } }, el('span', { html: uiIcon(C.icon, 22) }), el('span', { class: 'nm' }, el('b', {}, L(C.name)), el('small', {}, why || L(C.desc))), c ? el('b', { class: 'pct ' + (c.value >= 60 ? 'pos' : c.value < 35 ? 'neg' : '') }, c.value + '%') : null));
   }
-  p.append(acts, el('div', { class: 'ap-actions' }, el('button', { class: 'small btn-danger', onclick: async () => { if (await confirmBox(T('Berhentikan agen?'), T('{0} akan pulang dan tidak kembali.', a.name), T('Berhentikan'))) { A.dismissAgent(s, a.id); ui.clearSelection(); ui.refresh(); } } }, T('Berhentikan')), el('span', { class: 'dim' }, a.moves > 0 ? T('Klik kanan provinsi tujuan untuk berjalan.') : a.acted === s.turn ? T('Sudah bertindak giliran ini.') : T('Langkah habis giliran ini.'))));
+  p.append(acts, el('div', { class: 'ap-actions' }, el('button', { class: 'small btn-danger', onclick: async () => { if (await confirmDanger(T('Berhentikan agen?'), T('{0} akan pulang dan tidak kembali.', a.name), T('Berhentikan'))) { A.dismissAgent(s, a.id); ui.clearSelection(); ui.refresh(); } } }, T('Berhentikan')), el('span', { class: 'dim' }, a.moves > 0 ? T('Klik kanan provinsi tujuan untuk berjalan.') : a.acted === s.turn ? T('Sudah bertindak giliran ini.') : T('Langkah habis giliran ini.'))));
 }

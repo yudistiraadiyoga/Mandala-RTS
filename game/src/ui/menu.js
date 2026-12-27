@@ -11,7 +11,7 @@ import { FACTIONS, CULTURES, fmod } from '../data/factions.js';
 import { UNITS_BY_CULTURE, UNITS_BY_REGION, GENERAL_UNIT, RANGED, MOUNTED } from '../data/units.js';
 import { TERRAIN, WALL_NAMES } from '../data/buildings.js';
 import { el, fmt, makeRng, VERSION } from '../core/util.js';
-import { modal, confirmBox } from './modal.js';
+import { modal, confirmBox, confirmDanger, closeTop } from './modal.js';
 import { listSaves, loadGame, deleteSave, quitApp, isDesktop } from '../storage.js';
 import { iconSVG } from './icons.js';
 import { audio } from '../audio.js';
@@ -84,8 +84,9 @@ export class MainMenu {
     const list = el('div', { class: 'fac-list' }, el('h1', {}, T("Pilih kerajaan")));
     const main = el('div', { class: 'fac-main' });
     const cv = el('canvas', { class: 'fac-map' });
-    const info = el('div', { class: 'fac-info' });
-    main.append(cv, el('div', { class: 'shade' }), info);
+    const info = el('div', { class: 'fac-info' }), go = el('div', { class: 'fac-go' });
+    main.append(cv, el('div', { class: 'shade' }), el('div', { class: 'fac-foot' }, info, go));
+    const option = (label, list, now, set, note) => el('div', { class: 'fac-opt' }, el('span', { class: 'lbl' }, label), el('div', { class: 'seg', role: 'group', 'aria-label': label }, ...list.map(([k, t]) => el('button', { class: now === k ? 'on' : '', 'aria-pressed': String(now === k), onclick: () => { set(k); render(); } }, t))), el('small', {}, note));
     const view = { x: 0, y: 0, z: 1, tx: 0, ty: 0, tz: 1 };
     let art = null, first = true;
     const regions = [[T("Nusantara"), ['nusantara']], [T("Asia Tenggara daratan"), ['tenggara']], [T("Asia Timur"), ['tiongkok', 'korea', 'jepang']], [T("Asia Selatan dan Tengah"), ['india', 'persia', 'stepa']]];
@@ -126,15 +127,12 @@ export class MainMenu {
         el('p', { class: 'intro' }, F.intro),
         (FIGURES[cur] || []).length ? el('div', { class: 'fac-figs' }, el('span', { class: 'lbl' }, T('Tokoh')), ...famousOf(cur).map(x => el('span', { class: 'chip', title: L(x.bio) }, figTitle(x)))) : null,
         el('div', { class: 'facts' }, el('div', {}, el('h4', {}, T("Ciri khas")), factionTraitBlock(cur)), el('div', {}, el('h4', {}, T("Tujuan sejarah")), el('p', {}, F.goal.text))),
-        el('div', { class: 'fac-actions' },
-          el('button', { onclick: () => { audio.stopVoice(); this.home(); } }, T("Kembali")),
-          el('span', { class: 'grow' }),
-          el('span', { class: 'dim' }, T("Tingkat kesulitan")),
-          el('div', { class: 'seg' }, ...diffs.map(([k, t]) => el('button', { class: diff === k ? 'on' : '', onclick: () => { diff = k; render(); } }, t))),
-          el('span', { class: 'dim' }, T('Peta')), el('div', { class: 'seg' }, ...[['3d', '3D'], ['2.5d', '2.5D']].map(([k, t]) => el('button', { class: mapChoice() === k ? 'on' : '', title: k === '3d' ? T('Daratan Asia 3D: pasukan bergerak bebas dengan Action Points.') : T('Peta lukisan per provinsi, untuk komputer yang lebih lama.'), onclick: () => { setMapChoice(k); render(); } }, t))),
-          el('span', { class: 'dim' }, T('Portugis 1511')), el('div', { class: 'seg' }, ...[[true, T('Datang')], [false, T('Tidak datang')]].map(([k, t]) => el('button', { class: portugis === k ? 'on' : '', title: k ? T('Armada Portugis tiba di Selat Malaka pada 1511 dan mengincar kota-kota pelabuhan.') : T('Sejarah tanpa kekuatan Eropa: seluruh permainan murni antar kerajaan Asia.'), onclick: () => { portugis = k; render(); } }, t))),
-          el('div', { class: 'fac-go' }, el('div', { class: 'note' }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff]),
-            el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff, undefined, { portugis }); } }, T("Mulai sebagai {0}", F.name)))));
+        el('div', { class: 'fac-opts' },
+          option(T("Tingkat kesulitan"), diffs, diff, k => { diff = k; }, { mudah: T("AI pasif dan lebih lambat menyerang."), normal: T("Tanpa bonus untuk AI."), sulit: T("Pendapatan AI +20% dan AI lebih curiga."), maharaja: T("Pendapatan AI +40% dan AI sangat curiga.") }[diff]),
+          option(T('Peta'), [['3d', '3D'], ['2.5d', '2.5D']], mapChoice(), setMapChoice, mapChoice() === '3d' ? T('Daratan Asia 3D: pasukan bergerak bebas dengan Action Points.') : T('Peta lukisan per provinsi, untuk komputer yang lebih lama.')),
+          option(T('Portugis 1511'), [[true, T('Datang')], [false, T('Tidak datang')]], portugis, k => { portugis = k; }, portugis ? T('Armada Portugis tiba di Selat Malaka pada 1511 dan mengincar kota-kota pelabuhan.') : T('Sejarah tanpa kekuatan Eropa: seluruh permainan murni antar kerajaan Asia.'))));
+      go.replaceChildren(el('button', { onclick: () => { audio.stopVoice(); this.home(); } }, T("Kembali")), el('span', { class: 'grow' }),
+        el('button', { class: 'btn-primary', 'data-sfx': 'gong', onclick: () => { audio.stopVoice(); this.app.newCampaign(cur, diff, undefined, { portugis }); } }, T("Mulai sebagai {0}", F.name)));
       if (this.spoken !== cur) { this.spoken = cur; audio.say(`${F.name}. ${F.intro}`, { interrupt: true }); }
     };
     this.wrap.append(el('div', { class: 'fac-screen' }, list, main));
@@ -150,8 +148,8 @@ export class MainMenu {
       const d = sv.time ? new Date(sv.time) : null;
       list.append(el('div', { class: 'save-row' },
         el('div', {}, el('b', {}, sv.name === 'autosave' ? T("Simpanan otomatis") : sv.name), el('small', {}, T("{0} · tahun {1}{2}", sv.faction || '', sv.year || '?', d ? ' · ' + d.toLocaleString(NUM_LOCALE) : ''))),
-        el('button', { class: 'btn-primary', onclick: () => { document.querySelector('.modal-back')?.remove(); this.app.loadSave(sv.name); } }, T("Muat")),
-        el('button', { class: 'btn-danger', onclick: async e => { if (await confirmBox(T("Hapus"), T("Hapus simpanan \"{0}\"?", sv.name), T("Hapus"))) { await deleteSave(sv.name); e.target.closest('.save-row').remove(); } } }, T("Hapus"))));
+        el('button', { class: 'btn-primary', onclick: () => { closeTop(); this.app.loadSave(sv.name); } }, T("Muat")),
+        el('button', { class: 'btn-danger', onclick: async e => { if (await confirmDanger(T("Hapus"), T("Hapus simpanan \"{0}\"?", sv.name), T("Hapus"))) { await deleteSave(sv.name); e.target.closest('.save-row').remove(); } } }, T("Hapus"))));
     }
     modal({ title: T("Muat permainan"), body: list, wide: true, buttons: [{ text: T("Tutup"), primary: true }] });
   }
@@ -217,10 +215,28 @@ export class MainMenu {
   }
 }
 
-export function helpContent() {
-  if (LANG === 'id') return HELP_ID;
+// The guide in chapters: contents on the left, one chapter at a time on the right.
+export function helpContent(open = 0) {
+  const src = el('div', { html: LANG === 'id' ? HELP_ID : helpEn() }).querySelector('.help'), chapters = [];
+  for (const n of [...src.children]) if (n.tagName === 'H3') chapters.push([n]); else chapters.at(-1).push(n);
+  const page = el('div', { class: 'help help-page', tabindex: '0' }), nav = el('div', { class: 'help-nav', role: 'tablist' });
+  const show = i => { page.replaceChildren(...chapters[i]); page.scrollTop = 0; [...nav.children].forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-selected', String(k === i)); }); };
+  chapters.forEach(([h], i) => nav.append(el('button', { role: 'tab', onclick: () => show(i) }, h.textContent))); show(open);
+  return el('div', { class: 'help-book' }, nav, page);
+}
+const helpEn = () => {
   return `
   <div class="help">
+  <h3>Your first turns</h3>
+  <ol>
+    <li><b>Click your capital.</b> Its panel opens on the right. Press <b>Home</b> to come back to it at any time.</li>
+    <li>In the <b>Build</b> tab, start one building. Fields and markets bring gold.</li>
+    <li>In the <b>Recruit</b> tab, raise a unit or two. They join the army in the city.</li>
+    <li>Press <b>T</b> and choose a technology. Research then runs by itself.</li>
+    <li>Click an army's banner, then <b>right-click</b> where it should go.</li>
+    <li>Press the <b>red seal</b> at the bottom right to end the turn.</li>
+  </ol>
+  <p>The list <b>Matters of this turn</b> on the left shows what is still waiting for you: click a line, or press <b>N</b>, to go there. Rest the mouse on any number or button to see what it means.</p>
   <h3>Goal</h3>
   <p>Lead one of Asia's kingdoms from the year 1405. Win by <b>conquest</b> (55 provinces and 3 capitals of great realms), <b>Mandala</b> (8 vassals and Prestige 80), <b>trade</b> (200,000 gold and 8 trade agreements), or by reaching your realm's <b>historic goal</b>.</p>
   <h3>Campaign map</h3>
@@ -229,7 +245,7 @@ export function helpContent() {
     <li>With an army selected, <b>right-click</b> a destination to move, sail or attack. Reachable provinces are highlighted.</li>
     <li>Pan by dragging with the left button, with WASD/arrows, or by moving the mouse to the screen edge. Zoom with the wheel. <b>Tab</b> selects the next army.</li>
     <li><b>Ctrl+Enter</b> ends the turn. One turn is one monsoon season (6 months).</li>
-    <li>Shortcuts: Q diplomacy, T technology, K kingdom, F1 guide, Esc deselect.</li>
+    <li>Shortcuts: <b>N</b> next matter, <b>Home</b> capital, <b>+</b> / <b>−</b> zoom, <b>Q</b> diplomacy, <b>T</b> technology, <b>K</b> kingdom, <b>F1</b> guide, <b>Esc</b> deselect. <b>F6</b> moves the keyboard to the buttons at the top.</li>
   </ul>
   <h3>Regional troops</h3>
   <p>Every province belongs to a recruitment region with its own signature troops: Dayak headhunters in Borneo, Rajput cavalry in Rajputana, wakō in western Japan and more. Whoever holds the province can raise them, as long as its people are of the same culture or order is 0 or higher. They need no strategic resources. The <b>Recruitment regions</b> map mode shows the regions.</p>
@@ -254,7 +270,8 @@ export function helpContent() {
   <h3>Sieges</h3>
   <p>Attack a walled city and choose <b>Besiege the city</b> to surround it over several turns. Its granaries run down, siege works (ladders, a ram, a siege tower, sapping) are built outside, and the escalation meter climbs from hunger to cracked walls to a burning city. A harbour that is not blockaded keeps feeding it. The besieged can sally out, and a relief army fights the besiegers together with the garrison.</p>
   <p>In the assault, <b>right-click</b> a gate or a stretch of wall to break, climb or bombard it. Taking a gate opens it for your riders and stops the hot oil. Hold the <b>city centre</b> for two minutes and the city falls. Fire spreads from house to house with the wind; rain holds it back. Stone cities need engines, terraced castles can be climbed without ladders, moated towns can only be reached over their gate bridges until a wall comes down, and an ordu defends itself in the open field.</p>
-  <h3>Sound and narrator</h3>
+  <h3>Settings and sound</h3>
+  <p><b>Settings</b> also holds the size of text and buttons (90–150%), colours that are safe for colour blindness, and the reminders for new players.</p>
   <p>Set music, effects and narrator volume in <b>Settings</b>, where you can also switch the language. The narrator uses the voices of Windows/Edge; online Edge voices need an internet connection.</p>
   <h3>Real-time battles</h3>
   <ul>
@@ -270,9 +287,19 @@ export function helpContent() {
     <li>Morale decides everything: attacks on the flank or rear, the death of the general and fleeing comrades all lower it. A general nearby raises it.</li>
   </ul>
   </div>`;
-}
+};
 const HELP_ID = `
   <div class="help">
+  <h3>Giliran pertama</h3>
+  <ol>
+    <li><b>Klik ibu kotamu.</b> Panelnya terbuka di kanan. Tekan <b>Home</b> untuk kembali ke sana kapan saja.</li>
+    <li>Di tab <b>Bangun</b>, mulai satu bangunan. Sawah dan pasar menghasilkan emas.</li>
+    <li>Di tab <b>Rekrut</b>, ambil satu atau dua unit. Mereka bergabung dengan pasukan di kota itu.</li>
+    <li>Tekan <b>T</b> lalu pilih satu teknologi. Riset berjalan sendiri setelah itu.</li>
+    <li>Klik bendera pasukan, lalu <b>klik kanan</b> tempat tujuannya.</li>
+    <li>Tekan <b>segel merah</b> di kanan bawah untuk mengakhiri giliran.</li>
+  </ol>
+  <p>Daftar <b>Urusan giliran ini</b> di kiri menunjukkan apa yang masih menunggumu: klik barisnya, atau tekan <b>N</b>, untuk langsung ke sana. Diamkan kursor di atas angka atau tombol mana pun untuk melihat artinya.</p>
   <h3>Tujuan</h3>
   <p>Pimpin satu kerajaan Asia mulai tahun 1405. Menangkan dengan <b>penaklukan</b> (55 provinsi dan 3 ibu kota kerajaan besar), <b>Mandala</b> (8 vassal dan Wibawa 80), <b>perdagangan</b> (200.000 emas dan 8 perjanjian dagang), atau capai <b>tujuan sejarah</b> kerajaanmu.</p>
   <h3>Peta kampanye</h3>
@@ -281,7 +308,7 @@ const HELP_ID = `
     <li>Dengan pasukan terpilih, <b>klik kanan</b> provinsi tujuan untuk bergerak, berlayar, atau menyerang. Provinsi terjangkau disorot.</li>
     <li>Geser peta dengan menarik klik kiri, WASD/panah, atau mengarahkan mouse ke tepi layar. Zoom dengan roda mouse. <b>Tab</b> memilih pasukan berikutnya.</li>
     <li><b>Ctrl+Enter</b> mengakhiri giliran. Satu giliran = satu musim monsun (6 bulan).</li>
-    <li>Pintasan: Q diplomasi, T teknologi, K kerajaan, F1 panduan, Esc batal pilih.</li>
+    <li>Pintasan: <b>N</b> urusan berikutnya, <b>Home</b> ibu kota, <b>+</b> / <b>−</b> zoom, <b>Q</b> diplomasi, <b>T</b> teknologi, <b>K</b> kerajaan, <b>F1</b> panduan, <b>Esc</b> batal pilih. <b>F6</b> memindahkan keyboard ke tombol di atas.</li>
   </ul>
   <h3>Pasukan khas wilayah</h3>
   <p>Setiap provinsi termasuk satu wilayah rekrutmen dengan pasukan khasnya: pengayau Dayak di Kalimantan, kavaleri Rajput di Rajputana, wakō di Jepang Barat, dan lainnya. Siapa pun yang menguasai provinsi itu dapat merekrut mereka, asalkan penduduknya sebudaya atau ketertibannya 0 atau lebih. Pasukan khas tidak butuh sumber daya strategis. Mode peta <b>Wilayah pasukan</b> menampilkan wilayah-wilayahnya.</p>
@@ -306,7 +333,8 @@ const HELP_ID = `
   <h3>Pengepungan</h3>
   <p>Serang kota bertembok lalu pilih <b>Kepung kota</b> untuk mengurungnya selama beberapa giliran. Lumbungnya menipis, alat kepung (tangga, pendobrak, menara kepung, terowongan) dibuat di luar, dan meter eskalasi naik dari kelaparan, tembok retak, sampai kota terbakar. Pelabuhan yang tidak diblokade terus mengirim pangan. Pihak yang dikepung bisa keluar menyerang, dan pasukan bantuan melawan pengepung bersama garnisun.</p>
   <p>Saat menyerbu, <b>klik kanan</b> gerbang atau ruas tembok untuk mendobrak, memanjat, atau membombardirnya. Gerbang yang direbut terbuka bagi kavaleri dan menghentikan minyak panas. Pertahankan <b>pusat kota</b> selama dua menit maka kota jatuh. Api menjalar dari rumah ke rumah mengikuti angin; hujan menahannya. Kota batu butuh alat kepung, kastel berteras bisa dipanjat tanpa tangga, kota berparit hanya bisa dicapai lewat jembatan gerbang sampai temboknya runtuh, dan ordu bertahan di lapangan terbuka.</p>
-  <h3>Suara dan narator</h3>
+  <h3>Pengaturan dan suara</h3>
+  <p>Di <b>Pengaturan</b> kamu bisa mengubah ukuran tulisan dan tombol (90–150%), memakai warna yang aman untuk buta warna, dan mengatur pengingat bagi pemain baru.</p>
   <p>Atur volume musik, efek, dan narator di <b>Pengaturan</b>, tempat kamu juga bisa mengganti bahasa. Narator memakai suara bahasa Indonesia milik Windows/Edge: sambungkan internet untuk suara daring Microsoft Edge, atau pasang paket ucapan bahasa Indonesia di Windows.</p>
   <h3>Pertempuran real-time</h3>
   <ul>
